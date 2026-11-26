@@ -14,6 +14,23 @@ export const SHAPES: ShapeKind[] = ["rect", "rounded", "ellipse", "diamond", "tr
 
 export type Align = "left" | "center" | "right";
 
+export type Font = "sans" | "mono" | "display" | "serif" | "hand";
+export const FONTS: Font[] = ["sans", "mono", "display", "serif", "hand"];
+
+/** Whole-item text styling (notes, text, shapes and line labels). Unset means the default look. */
+export interface TextStyle {
+  font?: Font;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  /** Text colour (text items use `color` instead). */
+  ink?: Color;
+  /** A highlight behind the text (text items and line labels). */
+  highlight?: Fill;
+  align?: Align;
+}
+
 interface Base {
   id: string;
   x: number;
@@ -25,20 +42,20 @@ interface Base {
   locked?: boolean;
 }
 
-export interface NoteItem extends Base {
+export interface NoteItem extends Base, TextStyle {
   kind: "note";
   text: string;
   color: Color;
   size: number;
 }
-export interface TextItem extends Base {
+export interface TextItem extends Base, Omit<TextStyle, "align"> {
   kind: "text";
   text: string;
   color: Color;
   size: number;
   align: Align;
 }
-export interface ShapeItem extends Base {
+export interface ShapeItem extends Base, TextStyle {
   kind: "shape";
   shape: ShapeKind;
   text: string;
@@ -85,7 +102,16 @@ export interface DrawItem extends Base {
   width: number;
 }
 
-export type Item = NoteItem | TextItem | ShapeItem | ImageItem | VideoItem | LinkItem | MermaidItem | FrameItem | DrawItem;
+export interface IconItem extends Base {
+  kind: "icon";
+  /** A key in the shared icon catalogue (lucide names). */
+  name: string;
+  color: Color;
+  /** Line weight in the icon's 24-unit grid. */
+  width: number;
+}
+
+export type Item = IconItem | NoteItem | TextItem | ShapeItem | ImageItem | VideoItem | LinkItem | MermaidItem | FrameItem | DrawItem;
 export type ItemKind = Item["kind"];
 
 export type Side = "top" | "right" | "bottom" | "left";
@@ -93,7 +119,7 @@ export type Side = "top" | "right" | "bottom" | "left";
 export type End = { item: string; side?: Side } | { x: number; y: number };
 export type Route = "straight" | "curve" | "elbow";
 
-export interface Edge {
+export interface Edge extends Omit<TextStyle, "align"> {
   id: string;
   from: End;
   to: End;
@@ -104,12 +130,16 @@ export interface Edge {
   color: Color;
   dash: boolean;
   width: number;
+  /** Label text size. */
+  size?: number;
 }
 
 export type Background = "dots" | "grid" | "plain";
 
 export interface BoardData {
   background: Background;
+  /** "fixed": attached line ends stay on the side they were drawn to. "auto" (default): the facing side. */
+  sides?: "auto" | "fixed";
   /** Where the board opens the first time on a device (each device then remembers its own). */
   viewport: { x: number; y: number; zoom: number };
   items: Item[];

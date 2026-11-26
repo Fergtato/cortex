@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COLORS, LIMITS, SHAPES } from "../shared/types";
+import { COLORS, FONTS, LIMITS, SHAPES } from "../shared/types";
 
 /* Validation for a whole board document. Unknown fields are dropped. */
 
@@ -12,12 +12,24 @@ const TEXT = z.string().max(LIMITS.text);
 const FONT = z.number().int().min(8).max(400);
 const SRC = z.string().max(2000).regex(/^(cortex-file:[\w-]+|https?:\/\/\S+)?$/i);
 
+const ALIGN = z.enum(["left", "center", "right"]);
+const style = {
+  font: z.enum(FONTS as [string, ...string[]]).optional(),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
+  strike: z.boolean().optional(),
+  ink: COLOR.optional(),
+  highlight: FILL.optional(),
+};
+
 const base = { id: ID, x: N, y: N, w: SIZE, h: SIZE, z: z.number().finite(), locked: z.boolean().optional() };
 
 export const item = z.discriminatedUnion("kind", [
-  z.object({ ...base, kind: z.literal("note"), text: TEXT, color: COLOR, size: FONT }),
-  z.object({ ...base, kind: z.literal("text"), text: TEXT, color: COLOR, size: FONT, align: z.enum(["left", "center", "right"]) }),
-  z.object({ ...base, kind: z.literal("shape"), shape: z.enum(SHAPES as [string, ...string[]]), text: TEXT, fill: FILL, stroke: FILL, dash: z.boolean(), size: FONT }),
+  z.object({ ...base, kind: z.literal("note"), text: TEXT, color: COLOR, size: FONT, ...style, align: ALIGN.optional() }),
+  z.object({ ...base, kind: z.literal("text"), text: TEXT, color: COLOR, size: FONT, align: ALIGN, ...style }),
+  z.object({ ...base, kind: z.literal("shape"), shape: z.enum(SHAPES as [string, ...string[]]), text: TEXT, fill: FILL, stroke: FILL, dash: z.boolean(), size: FONT, ...style, align: ALIGN.optional() }),
+  z.object({ ...base, kind: z.literal("icon"), name: z.string().regex(/^[a-z0-9-]{1,64}$/), color: COLOR, width: z.number().min(0.25).max(6) }),
   z.object({ ...base, kind: z.literal("image"), src: SRC, fit: z.enum(["cover", "contain"]) }),
   z.object({ ...base, kind: z.literal("video"), url: SRC }),
   z.object({ ...base, kind: z.literal("link"), url: z.string().max(2000).regex(/^https?:\/\//i), title: z.string().max(500), description: z.string().max(2000), image: SRC }),
@@ -39,10 +51,13 @@ export const edge = z.object({
   color: COLOR,
   dash: z.boolean(),
   width: z.number().min(0.5).max(32),
+  size: FONT.optional(),
+  ...style,
 });
 
 export const boardData = z.object({
   background: z.enum(["dots", "grid", "plain"]),
+  sides: z.enum(["auto", "fixed"]).optional(),
   viewport: z.object({ x: N, y: N, zoom: z.number().min(0.05).max(8) }),
   items: z.array(item).max(LIMITS.items),
   edges: z.array(edge).max(LIMITS.edges),

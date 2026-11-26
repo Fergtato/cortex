@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Icon, type IconName } from "@cortex/ui";
-import { COLORS, SHAPES, type Color, type Edge, type Fill, type Item, type ShapeKind } from "../../shared/types";
-import { css, shapePath, type Viewport } from "./geometry";
+import { COLORS, FONTS, SHAPES, type Align, type Color, type Edge, type Fill, type Font, type Item, type ShapeKind, type TextStyle } from "../../shared/types";
+import { css, FONT_LABEL, shapePath, type Viewport } from "./geometry";
 import type { Tool } from "./Stage";
 
 /* The floating tool bar, the style panel for the selection, and the zoom controls. */
@@ -29,7 +29,7 @@ function ShapeIcon({ shape, size = 18 }: { shape: ShapeKind; size?: number }) {
   );
 }
 
-export function Toolbar({ tool, setTool, shapeKind, setShapeKind, onImage, onEmbed }: { tool: Tool; setTool: (t: Tool) => void; shapeKind: ShapeKind; setShapeKind: (s: ShapeKind) => void; onImage: () => void; onEmbed: () => void }) {
+export function Toolbar({ tool, setTool, shapeKind, setShapeKind, onImage, onEmbed, onIcon, iconOpen }: { tool: Tool; setTool: (t: Tool) => void; shapeKind: ShapeKind; setShapeKind: (s: ShapeKind) => void; onImage: () => void; onEmbed: () => void; onIcon: () => void; iconOpen: boolean }) {
   return (
     <div className="cv-toolbar" data-ui role="toolbar" aria-label="Tools" onPointerDown={(e) => e.stopPropagation()}>
       {TOOLS.map((t) => (
@@ -38,6 +38,9 @@ export function Toolbar({ tool, setTool, shapeKind, setShapeKind, onImage, onEmb
         </button>
       ))}
       <span className="cv-toolbar__sep" />
+      <button type="button" className={`cv-tool${iconOpen ? " is-on" : ""}`} title="Icon (I)" aria-label="Add an icon" aria-expanded={iconOpen} onClick={onIcon}>
+        <Icon name="star" size={18} />
+      </button>
       <button type="button" className="cv-tool" title="Image (upload)" aria-label="Add an image" onClick={onImage}>
         <Icon name="image" size={18} />
       </button>
@@ -59,11 +62,11 @@ export function Toolbar({ tool, setTool, shapeKind, setShapeKind, onImage, onEmb
 
 /* ------------------------------------------------------------ style panel */
 
-function Swatches({ value, onChange, none, label }: { value: Fill; onChange: (c: Fill) => void; none?: boolean; label: string }) {
+function Swatches({ value, onChange, none, label, noneLabel = "None" }: { value: Fill; onChange: (c: Fill) => void; none?: boolean; label: string; noneLabel?: string }) {
   return (
     <div className="cv-swatches" role="radiogroup" aria-label={label}>
       {none && (
-        <button type="button" role="radio" aria-checked={value === "none"} className={`cv-swatch cv-swatch--none${value === "none" ? " is-on" : ""}`} title="None" aria-label="None" onClick={() => onChange("none")} />
+        <button type="button" role="radio" aria-checked={value === "none"} className={`cv-swatch cv-swatch--none${value === "none" ? " is-on" : ""}`} title={noneLabel} aria-label={noneLabel} onClick={() => onChange("none")} />
       )}
       {COLORS.map((c) => (
         <button key={c} type="button" role="radio" aria-checked={value === c} className={`cv-swatch${value === c ? " is-on" : ""}`} style={{ background: css(c) }} title={c} aria-label={c} onClick={() => onChange(c)} />
@@ -91,6 +94,96 @@ const SIZES = [
   { v: 36, label: "XL" },
 ];
 
+/** Whole-item text styling: font, size, bold/italic/underline/strike, alignment, colour and highlight. */
+type Texty = Extract<Item, { kind: "note" | "text" | "shape" }>;
+const isTexty = (i: Item): i is Texty => i.kind === "note" || i.kind === "text" || i.kind === "shape";
+
+function TextSection({ items, edges, act }: { items: Texty[]; edges: Edge[]; act: StyleActions }) {
+  const t0: (TextStyle & { size?: number; kind?: string; color?: Color }) | undefined = items[0] ?? edges[0];
+  if (!t0) return null;
+  const set = (patch: Partial<TextStyle> & { size?: number }, forText?: Partial<Item>) => {
+    if (items.length) act.items((i) => (isTexty(i) ? (i.kind === "text" && forText ? forText : patch) : {}));
+    if (edges.length) act.edges(patch as Partial<Edge>);
+  };
+  const size = t0.size ?? 13;
+  const ink: Fill = t0.kind === "text" ? (t0.color ?? "ink") : (t0.ink ?? "none");
+  const canAlign = items.length > 0;
+  const canHighlight = items.some((i) => i.kind === "text") || edges.length > 0;
+  const toggles: { k: "bold" | "italic" | "underline" | "strike"; label: string; title: string }[] = [
+    { k: "bold", label: "B", title: "Bold" },
+    { k: "italic", label: "I", title: "Italic" },
+    { k: "underline", label: "U", title: "Underline" },
+    { k: "strike", label: "S", title: "Strikethrough" },
+  ];
+  return (
+    <>
+      <div className="cv-row">
+        <span className="cv-row__label">Font</span>
+        <select className="cv-select cv-select--grow" aria-label="Font" value={t0.font ?? "sans"} onChange={(e) => set({ font: e.target.value === "sans" ? undefined : (e.target.value as Font) })}>
+          {FONTS.map((f) => (
+            <option key={f} value={f}>
+              {FONT_LABEL[f]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="cv-row">
+        <span className="cv-row__label">Size</span>
+        <Seg label="Text size" value={size} options={SIZES} onChange={(v) => set({ size: v })} />
+        <input
+          className="cv-num"
+          type="number"
+          min={8}
+          max={400}
+          aria-label="Text size in pixels"
+          value={size}
+          onChange={(e) => {
+            const v = Math.round(Number(e.target.value));
+            if (v >= 8 && v <= 400) set({ size: v });
+          }}
+        />
+      </div>
+      <div className="cv-row">
+        <span className="cv-row__label">Style</span>
+        <div className="cv-seg" role="group" aria-label="Text style">
+          {toggles.map((x) => (
+            <button key={x.k} type="button" aria-pressed={!!t0[x.k]} title={x.title} aria-label={x.title} className={`cv-seg__btn cv-fmt cv-fmt--${x.k}${t0[x.k] ? " is-on" : ""}`} onClick={() => set({ [x.k]: t0[x.k] ? undefined : true })}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {canAlign && (
+        <div className="cv-row">
+          <span className="cv-row__label">Align</span>
+          <Seg<Align>
+            label="Align"
+            value={t0.align ?? (t0.kind === "shape" ? "center" : "left")}
+            options={[{ v: "left", label: "Left" }, { v: "center", label: "Centre" }, { v: "right", label: "Right" }]}
+            onChange={(v) => set({ align: v }, { align: v } as Partial<Item>)}
+          />
+        </div>
+      )}
+      <div className="cv-row">
+        <span className="cv-row__label">Text</span>
+        <Swatches
+          label="Text colour"
+          none={t0.kind !== "text"}
+          noneLabel="Default"
+          value={ink}
+          onChange={(c) => set({ ink: c === "none" ? undefined : c }, c === "none" ? {} : ({ color: c } as Partial<Item>))}
+        />
+      </div>
+      {canHighlight && (
+        <div className="cv-row">
+          <span className="cv-row__label">Highlight</span>
+          <Swatches label="Highlight" none value={t0.highlight ?? "none"} onChange={(c) => set({ highlight: c === "none" ? undefined : c })} />
+        </div>
+      )}
+    </>
+  );
+}
+
 export interface StyleActions {
   items: (patch: Partial<Item> | ((i: Item) => Partial<Item>)) => void;
   edges: (patch: Partial<Edge>) => void;
@@ -100,6 +193,8 @@ export interface StyleActions {
   duplicate: () => void;
   remove: () => void;
   editDiagram: () => void;
+  convertDiagram: () => void;
+  changeIcon: () => void;
 }
 
 const first = <T,>(arr: T[]) => arr[0];
@@ -108,10 +203,10 @@ export function StylePanel({ items, edges, act }: { items: Item[]; edges: Edge[]
   const [open, setOpen] = useState(true);
   if (!items.length && !edges.length) return null;
   const kinds = new Set(items.map((i) => i.kind));
-  const colored = items.filter((i): i is Extract<Item, { color: Color }> => "color" in i);
+  const colored = items.filter((i): i is Extract<Item, { color: Color }> => "color" in i && i.kind !== "text");
   const shapes = items.filter((i): i is Extract<Item, { kind: "shape" }> => i.kind === "shape");
-  const sized = items.filter((i): i is Extract<Item, { size: number }> => "size" in i);
-  const texts = items.filter((i): i is Extract<Item, { kind: "text" }> => i.kind === "text");
+  const texty = items.filter(isTexty);
+  const icons = items.filter((i): i is Extract<Item, { kind: "icon" }> => i.kind === "icon");
   const images = items.filter((i): i is Extract<Item, { kind: "image" }> => i.kind === "image");
   const draws = items.filter((i): i is Extract<Item, { kind: "draw" }> => i.kind === "draw");
   const locked = items.length > 0 && items.every((i) => i.locked);
@@ -156,25 +251,24 @@ export function StylePanel({ items, edges, act }: { items: Item[]; edges: Edge[]
           )}
           {colored.length > 0 && (
             <div className="cv-row">
-              <span className="cv-row__label">{kinds.has("text") && kinds.size === 1 ? "Text" : "Colour"}</span>
-              <Swatches label="Colour" value={colored[0].color} onChange={(c) => c !== "none" && act.items((i) => ("color" in i ? { color: c } : {}))} />
+              <span className="cv-row__label">Colour</span>
+              <Swatches label="Colour" value={colored[0].color} onChange={(c) => c !== "none" && act.items((i) => ("color" in i && i.kind !== "text" ? { color: c } : {}))} />
             </div>
           )}
-          {sized.length > 0 && (
+          {icons.length > 0 && (
             <div className="cv-row">
-              <span className="cv-row__label">Size</span>
-              <Seg label="Text size" value={sized[0].size} options={SIZES} onChange={(v) => act.items((i) => ("size" in i ? { size: v } : {}))} />
+              <span className="cv-row__label">Thickness</span>
+              <Seg label="Icon line thickness" value={icons[0].width} options={[{ v: 1, label: "Thin" }, { v: 1.75, label: "Medium" }, { v: 2.5, label: "Thick" }]} onChange={(v) => act.items((i) => (i.kind === "icon" ? { width: v } : {}))} />
             </div>
           )}
-          {texts.length > 0 && (
-            <div className="cv-row">
-              <span className="cv-row__label">Align</span>
-              <Seg label="Align" value={texts[0].align} options={[{ v: "left", label: "Left" }, { v: "center", label: "Centre" }, { v: "right", label: "Right" }]} onChange={(v) => act.items((i) => (i.kind === "text" ? { align: v } : {}))} />
-            </div>
+          {icons.length === 1 && items.length === 1 && (
+            <button type="button" className="cv-action" onClick={act.changeIcon}>
+              <Icon name="star" size={14} /> Change icon
+            </button>
           )}
           {draws.length > 0 && (
             <div className="cv-row">
-              <span className="cv-row__label">Stroke</span>
+              <span className="cv-row__label">Thickness</span>
               <Seg label="Pen width" value={draws[0].width} options={[{ v: 2, label: "Thin" }, { v: 3, label: "Medium" }, { v: 6, label: "Thick" }]} onChange={(v) => act.items((i) => (i.kind === "draw" ? { width: v } : {}))} />
             </div>
           )}
@@ -206,14 +300,30 @@ export function StylePanel({ items, edges, act }: { items: Item[]; edges: Edge[]
               <div className="cv-row">
                 <span className="cv-row__label">Line</span>
                 <Seg label="Line style" value={e0.dash ? "dash" : "solid"} options={[{ v: "solid", label: "Solid" }, { v: "dash", label: "Dashed" }]} onChange={(v) => act.edges({ dash: v === "dash" })} />
-                <Seg label="Line width" value={e0.width} options={[{ v: 1.5, label: "1" }, { v: 2, label: "2" }, { v: 4, label: "4" }]} onChange={(v) => act.edges({ width: v })} />
+              </div>
+              <div className="cv-row">
+                <span className="cv-row__label">Thickness</span>
+                <Seg label="Line thickness" value={e0.width} options={[{ v: 1.5, label: "Thin" }, { v: 2, label: "Medium" }, { v: 4, label: "Thick" }]} onChange={(v) => act.edges({ width: v })} />
               </div>
             </>
           )}
-          {kinds.has("mermaid") && items.length === 1 && (
-            <button type="button" className="cv-action" onClick={act.editDiagram}>
-              <Icon name="code" size={14} /> Edit diagram
-            </button>
+          {(texty.length > 0 || edges.length > 0) && (
+            <>
+              <span className="cv-style__sub cx-label">{edges.length && !texty.length ? "Label" : "Text"}</span>
+              <TextSection items={texty} edges={edges} act={act} />
+            </>
+          )}
+          {kinds.has("mermaid") && items.length === 1 && items[0].kind === "mermaid" && (
+            <div className="cv-row">
+              <button type="button" className="cv-action" onClick={act.editDiagram}>
+                <Icon name="code" size={14} /> Edit diagram
+              </button>
+              {/^\s*(flowchart|graph)\b/.test(items[0].code) && (
+                <button type="button" className="cv-action" onClick={act.convertDiagram}>
+                  <Icon name="square" size={14} /> Turn into shapes
+                </button>
+              )}
+            </div>
           )}
           <div className="cv-actions">
             {items.length > 0 && (
@@ -246,7 +356,7 @@ const labelOf = (i: Item) => (i.kind === "shape" ? SHAPE_LABEL[i.shape] : i.kind
 
 /* ------------------------------------------------------------ zoom + undo */
 
-export function ZoomBar({ vp, zoomBy, setZoom, fit, undo, redo, canUndo, canRedo }: { vp: Viewport; zoomBy: (f: number) => void; setZoom: (z: number) => void; fit: () => void; undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean }) {
+export function ZoomBar({ vp, zoomBy, setZoom, fit, undo, redo, canUndo, canRedo, map, toggleMap }: { vp: Viewport; zoomBy: (f: number) => void; setZoom: (z: number) => void; fit: () => void; undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; map: boolean; toggleMap: () => void }) {
   return (
     <div className="cv-zoombar" data-ui onPointerDown={(e) => e.stopPropagation()}>
       <button type="button" className="cv-iconbtn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!canUndo} onClick={undo}>
@@ -267,6 +377,9 @@ export function ZoomBar({ vp, zoomBy, setZoom, fit, undo, redo, canUndo, canRedo
       </button>
       <button type="button" className="cv-iconbtn" title="Fit to content (1)" aria-label="Fit to content" onClick={fit}>
         <Icon name="fit" size={14} />
+      </button>
+      <button type="button" className={`cv-iconbtn${map ? " is-on" : ""}`} title="Minimap" aria-label="Minimap" aria-pressed={map} onClick={toggleMap}>
+        <Icon name="map" size={14} />
       </button>
     </div>
   );

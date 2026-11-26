@@ -1,4 +1,5 @@
-import { isAttached, type Color, type Edge, type End, type Item, type ShapeKind, type Side } from "../../shared/types";
+import type { CSSProperties } from "react";
+import { isAttached, type Color, type Edge, type End, type Font, type Item, type ShapeKind, type Side, type TextStyle } from "../../shared/types";
 
 /*
  * Canvas geometry. World units are board pixels at 100%. The viewport maps
@@ -75,6 +76,13 @@ export function facingSide(b: Box, p: Pt): Side {
   return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "bottom" : "top";
 }
 
+/** The side of `b` nearest to `p`: the closest edge when p is inside, else the facing side. */
+export function nearestSide(b: Box, p: Pt): Side {
+  if (!contains(b, p)) return facingSide(b, p);
+  const d: [Side, number][] = [["top", p.y - b.y], ["bottom", b.y + b.h - p.y], ["left", p.x - b.x], ["right", b.x + b.w - p.x]];
+  return d.reduce((m, x) => (x[1] < m[1] ? x : m))[0];
+}
+
 type Resolved = { p: Pt; dir: Pt | null };
 
 function refPoint(e: End, items: Map<string, Item>): Pt | null {
@@ -83,11 +91,11 @@ function refPoint(e: End, items: Map<string, Item>): Pt | null {
   return i ? centre(i) : null;
 }
 
-function resolve(e: End, other: Pt, items: Map<string, Item>): Resolved | null {
+function resolve(e: End, other: Pt, items: Map<string, Item>, fixed: boolean): Resolved | null {
   if (!isAttached(e)) return { p: { x: e.x, y: e.y }, dir: null };
   const i = items.get(e.item);
   if (!i) return null;
-  const side = e.side ?? facingSide(i, other);
+  const side = (fixed && e.side) || facingSide(i, other);
   return { p: sidePoint(i, side), dir: NORMAL[side] };
 }
 
@@ -109,12 +117,13 @@ export interface EdgeGeom {
   mid: Pt;
 }
 
-export function edgeGeom(edge: Pick<Edge, "from" | "to" | "route">, items: Map<string, Item>): EdgeGeom | null {
+/** An edge's path. With `fixed`, attached ends use their stored side; otherwise the side facing the other end. */
+export function edgeGeom(edge: Pick<Edge, "from" | "to" | "route">, items: Map<string, Item>, fixed = false): EdgeGeom | null {
   const ra = refPoint(edge.from, items);
   const rb = refPoint(edge.to, items);
   if (!ra || !rb) return null;
-  const A = resolve(edge.from, rb, items);
-  const B = resolve(edge.to, ra, items);
+  const A = resolve(edge.from, rb, items, fixed);
+  const B = resolve(edge.to, ra, items, fixed);
   if (!A || !B) return null;
   const a = A.p;
   const b = B.p;
@@ -240,4 +249,29 @@ export function smoothPath(pts: number[]): string {
     d += `Q${pts[i]} ${pts[i + 1]} ${mx} ${my}`;
   }
   return `${d}L${pts[pts.length - 2]} ${pts[pts.length - 1]}`;
+}
+
+/* ------------------------------------------------------------------- text */
+
+const FONT_CSS: Record<Font, string> = {
+  sans: "var(--font-sans)",
+  mono: "var(--font-mono)",
+  display: "var(--font-display)",
+  serif: 'ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif',
+  hand: '"Caveat", "Segoe Print", "Comic Sans MS", cursive',
+};
+export const FONT_LABEL: Record<Font, string> = { sans: "Sans", mono: "Mono", display: "Display", serif: "Serif", hand: "Handwritten" };
+
+/** CSS for whole-item text styling. Handwriting runs small, so it's scaled up a little. */
+export function textCss(s: TextStyle, size?: number): CSSProperties {
+  const deco = [s.underline && "underline", s.strike && "line-through"].filter(Boolean).join(" ");
+  return {
+    fontFamily: s.font ? FONT_CSS[s.font] : undefined,
+    fontSize: size ? (s.font === "hand" ? size * 1.25 : size) : undefined,
+    fontWeight: s.bold ? 700 : undefined,
+    fontStyle: s.italic ? "italic" : undefined,
+    textDecorationLine: deco || undefined,
+    color: s.ink ? css(s.ink) : undefined,
+    textAlign: s.align,
+  };
 }

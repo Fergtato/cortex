@@ -7,11 +7,22 @@ import { isAttached, type Board, type BoardData, type Edge, type Item, type Shap
 import { BASE, canvasApi, KEY, useBoard, useBoardsMutation } from "./data";
 import { boundsOf, centre, fitBox, toWorld, zoomAt, type Pt, type Viewport } from "./editor/geometry";
 import { videoEmbed } from "./editor/items";
+import { Minimap } from "./editor/minimap";
 import { StylePanel, Toolbar, ZoomBar, type StyleActions } from "./editor/panels";
 import { Stage, type Tool } from "./editor/Stage";
 import { addContent, cloneSelection, maxZ, minZ, removeIds, updateEdges, updateItems, useEditor } from "./editor/state";
 
 const MermaidPanel = lazy(() => import("./editor/mermaid").then((m) => ({ default: m.MermaidPanel })));
+const IconChooser = lazy(() => import("./editor/icons").then((m) => ({ default: m.IconChooser })));
+
+const MAP_KEY = "cortex.canvas.minimap";
+const readMap = () => {
+  try {
+    return localStorage.getItem(MAP_KEY) !== "off";
+  } catch {
+    return true;
+  }
+};
 
 /*
  * The board editor page. Owns the live document: autosaves (debounced,
@@ -22,6 +33,8 @@ const MermaidPanel = lazy(() => import("./editor/mermaid").then((m) => ({ defaul
 
 const CLIP = "cortex-canvas:";
 let clipboard: { items: Item[]; edges: Edge[] } | null = null;
+/** When the middle button last went down: Linux pastes the primary selection on middle click, which isn't a paste here. */
+let middleAt = 0;
 
 export function BoardPage({ id }: { id: string }) {
   const q = useBoard(id);
@@ -59,10 +72,21 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
   const [editing, setEditingState] = useState<string | null>(null);
   const [diagram, setDiagram] = useState<string | null>(null);
   const [snapOn, setSnapOn] = useState(false);
+  const [iconPick, setIconPick] = useState<"new" | string | null>(null);
+  const [showMap, setShowMap] = useState(readMap);
+  const [size, setSize] = useState({ w: 0, h: 0 });
   const [save, setSave] = useState<SaveState>("saved");
   const wrap = useRef<HTMLDivElement>(null);
   const live = useRef({ state, vp, editing });
   live.current = { state, vp, editing };
+
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   /* ------------------------------------------------------- first view */
   useEffect(() => {
@@ -285,6 +309,36 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
     input.click();
   };
 
+  const pickIcon = useCallback(
+    (name: string) => {
+      const target = iconPick;
+      setIconPick(null);
+      if (target && target !== "new") return api.change((d) => updateItems(d, [target], (i) => (i.kind === "icon" ? { ...i, name } : i)));
+      const c = viewCentre();
+      addItem({ kind: "icon", x: c.x - 48, y: c.y - 48, w: 96, h: 96, name, color: "ink", width: 1.75 } as Omit<Item, "id" | "z">);
+      setToolState("select");
+    },
+    [iconPick, api, addItem, viewCentre],
+  );
+
+  /** Replaces a Mermaid flowchart with editable shapes and lines, centred where it was. */
+  const convertDiagram = useCallback(
+    async (id: string) => {
+      const it = live.current.state.data.items.find((i) => i.id === id);
+      if (!it || it.kind !== "mermaid" || !wrap.current) return;
+      const { flowchartToShapes } = await import("./editor/mermaid");
+      const r = await flowchartToShapes(it.code, wrap.current);
+      if ("error" in r) return void (await dialog.confirm(r.error, { confirmLabel: "OK" }));
+      const dx = it.x + it.w / 2 - r.w / 2, dy = it.y + it.h / 2 - r.h / 2;
+      const top = maxZ(live.current.state.data);
+      const items = r.items.map((i) => ({ ...i, x: Math.round(i.x + dx), y: Math.round(i.y + dy), z: i.kind === "frame" ? minZ(live.current.state.data) - 1 + i.z / 1000 : top + i.z }));
+      api.change((d) => addContent(removeIds(d, [id]), items, r.edges));
+      api.select([...items.map((i) => i.id), ...r.edges.map((e) => e.id)]);
+      setDiagram(null);
+    },
+    [api, dialog],
+  );
+
   const embed = async () => {
     const url = await dialog.prompt("Paste a link or a YouTube or Vimeo address");
     if (!url?.trim()) return;
@@ -331,6 +385,8 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
     duplicate,
     remove,
     editDiagram: () => selected.items[0] && setDiagram(selected.items[0].id),
+    convertDiagram: () => selected.items[0] && void convertDiagram(selected.items[0].id),
+    changeIcon: () => selected.items[0] && setIconPick(selected.items[0].id),
   };
 
   /* -------------------------------------------------------- view ops */
@@ -367,6 +423,7 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
       if (e.key === "Escape") {
         setToolState("select");
         setDiagram(null);
+        setIconPick(null);
         return api.select([]);
       }
       if (e.key === "Enter" && s.sel.length === 1) {
@@ -389,6 +446,7 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
       if (k === "=" || k === "+") return zoomBy(1.25);
       if (k === "-") return zoomBy(0.8);
       if (k === "g") return setSnapOn((x) => !x);
+      if (k === "i") return e.preventDefault(), setIconPick("new");
       if (keys[k]) {
         if (k === "r") setShapeKind("rect");
         if (k === "o") setShapeKind("ellipse");
@@ -418,8 +476,12 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
     };
     const onCopy = (e: ClipboardEvent) => copy(e, false);
     const onCut = (e: ClipboardEvent) => copy(e, true);
+    const onMiddle = (e: PointerEvent) => {
+      if (e.button === 1) middleAt = Date.now();
+    };
     const onPaste = (e: ClipboardEvent) => {
       if (typing(e) || (e.target as HTMLElement | null)?.closest?.("[role=dialog]")) return;
+      if (Date.now() - middleAt < 1500) return void e.preventDefault();
       const dt = e.clipboardData;
       if (!dt) return;
       e.preventDefault();
@@ -447,7 +509,12 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
     window.addEventListener("copy", onCopy);
     window.addEventListener("cut", onCut);
     window.addEventListener("paste", onPaste);
+    // Pointer events, not mouse ones: the stage cancels pointerdown, which suppresses mousedown.
+    window.addEventListener("pointerdown", onMiddle, true);
+    window.addEventListener("pointerup", onMiddle, true);
     return () => {
+      window.removeEventListener("pointerdown", onMiddle, true);
+      window.removeEventListener("pointerup", onMiddle, true);
       window.removeEventListener("copy", onCopy);
       window.removeEventListener("cut", onCut);
       window.removeEventListener("paste", onPaste);
@@ -461,6 +528,7 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
   const del = useBoardsMutation(() => canvasApi.remove(board.id));
   const dup = useBoardsMutation(() => canvasApi.duplicate(board.id));
 
+  const fixedSides = state.data.sides === "fixed";
   const diagramItem = diagram ? state.data.items.find((i) => i.id === diagram && i.kind === "mermaid") : undefined;
   const status = { saved: "Saved", saving: "Saving…", unsaved: "Unsaved changes", error: "Couldn't save. Retrying…", conflict: "Changed elsewhere" }[save];
 
@@ -500,6 +568,15 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
             <option value="grid">Grid</option>
             <option value="plain">Plain</option>
           </select>
+          <Button
+            size="sm"
+            variant={fixedSides ? "secondary" : "ghost"}
+            aria-pressed={fixedSides}
+            title={fixedSides ? "Lines stay on the sides you drew them to. Click to let them pick the nearest side." : "Lines pick the side facing what they connect. Click to keep the sides you draw them to."}
+            onClick={() => api.change((d) => ({ ...d, sides: fixedSides ? undefined : "fixed" }))}
+          >
+            Lock sides
+          </Button>
           <Button size="sm" variant={snapOn ? "secondary" : "ghost"} aria-pressed={snapOn} title="Snap to grid (G)" onClick={() => setSnapOn((x) => !x)}>
             Snap
           </Button>
@@ -520,7 +597,7 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
         </div>
       }
     >
-      <div ref={wrap} className="cv-wrap">
+      <div ref={wrap} className={`cv-wrap${showMap && state.data.items.length ? " has-map" : ""}`}>
         <Stage
           state={state}
           api={api}
@@ -532,16 +609,35 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
           editing={editing}
           setEditing={setEditing}
           snapOn={snapOn}
+          fixedSides={fixedSides}
           background={state.data.background}
           onDropData={onDropData}
         />
-        <Toolbar tool={tool} setTool={setTool} shapeKind={shapeKind} setShapeKind={setShapeKind} onImage={pickImage} onEmbed={embed} />
+        <Toolbar tool={tool} setTool={setTool} shapeKind={shapeKind} setShapeKind={setShapeKind} onImage={pickImage} onEmbed={embed} onIcon={() => setIconPick((x) => (x ? null : "new"))} iconOpen={!!iconPick} />
+        {iconPick && (
+          <Suspense fallback={null}>
+            <IconChooser onPick={pickIcon} onClose={() => setIconPick(null)} />
+          </Suspense>
+        )}
         <StylePanel items={selected.items} edges={selected.edges} act={act} />
-        <ZoomBar vp={vp} zoomBy={zoomBy} setZoom={(z) => setVp((v) => zoomAt(v, wrap.current!.clientWidth / 2, wrap.current!.clientHeight / 2, z / v.zoom))} fit={fit} undo={api.undo} redo={api.redo} canUndo={state.past.length > 0} canRedo={state.future.length > 0} />
+        <ZoomBar vp={vp} zoomBy={zoomBy} setZoom={(z) => setVp((v) => zoomAt(v, wrap.current!.clientWidth / 2, wrap.current!.clientHeight / 2, z / v.zoom))} fit={fit} undo={api.undo} redo={api.redo} canUndo={state.past.length > 0} canRedo={state.future.length > 0}
+          map={showMap}
+          toggleMap={() =>
+            setShowMap((on) => {
+              try {
+                localStorage.setItem(MAP_KEY, on ? "off" : "on");
+              } catch {
+                /* private mode */
+              }
+              return !on;
+            })
+          }
+        />
+        {showMap && size.w > 0 && state.data.items.length > 0 && <Minimap items={state.data.items} vp={vp} size={size} setVp={setVp} />}
         {!state.data.items.length && (
           <div className="cv-empty" aria-hidden>
             <p>Empty board</p>
-            <p className="cv-muted cv-small">Pick a tool on the left, double-click to write, or paste an image or link.</p>
+            <p className="cv-muted cv-small">Pick a tool on the left, double-click to write, or paste an image or link. Scroll to zoom, right-drag to move around.</p>
           </div>
         )}
         {diagramItem && diagramItem.kind === "mermaid" && (
@@ -551,6 +647,7 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
               code={diagramItem.code}
               onChange={(code) => api.change((d) => updateItems(d, [diagramItem.id], (i) => (i.kind === "mermaid" ? { ...i, code } : i)))}
               onClose={() => setDiagram(null)}
+              onConvert={() => void convertDiagram(diagramItem.id)}
             />
           </Suspense>
         )}

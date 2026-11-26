@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import mermaid from "mermaid";
-import { useAiStatus } from "@cortex/core";
+import { newId, useAiStatus } from "@cortex/core";
 import { Button, Icon } from "@cortex/ui";
+import type { Color, Edge, Item, ShapeKind } from "../../shared/types";
 import { canvasApi } from "../data";
+import { facingSide, type Box } from "./geometry";
 
 /*
  * Mermaid diagrams. Loaded only when a board has a diagram (its own chunk).
@@ -128,6 +130,132 @@ export function MermaidView({ code }: { code: string }) {
   );
 }
 
+/* ------------------------------------------------------- to editable shapes */
+
+const SHAPE_OF: Record<string, ShapeKind> = {
+  square: "rect", rect: "rect", subroutine: "rect", odd: "rect",
+  round: "rounded", stadium: "rounded",
+  circle: "ellipse", doublecircle: "ellipse", ellipse: "ellipse",
+  diamond: "diamond", hexagon: "hexagon", cylinder: "cylinder",
+  lean_right: "parallelogram", lean_left: "parallelogram", trapezoid: "parallelogram", inv_trapezoid: "parallelogram",
+};
+
+/** Mermaid label markup to plain text. */
+const plain = (t = "") =>
+  t
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+    .trim();
+
+/**
+ * Turns a flowchart into board shapes and lines, keeping Mermaid's layout.
+ * Positions are read from a hidden render; the nodes, labels and links come
+ * from Mermaid's own parse. Returns boxes relative to the diagram's top left.
+ */
+export async function flowchartToShapes(code: string, host: Element): Promise<{ items: Item[]; edges: Edge[]; w: number; h: number } | { error: string }> {
+  const out = await render(code, host);
+  if ("error" in out) return { error: "Fix the diagram first: " + out.error };
+  let diagram: Awaited<ReturnType<typeof mermaid.mermaidAPI.getDiagramFromText>>;
+  try {
+    diagram = await mermaid.mermaidAPI.getDiagramFromText(code);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  if (!/^flowchart/.test(diagram.type)) return { error: "Only flowcharts can be turned into shapes for now." };
+  const db = diagram.db as unknown as {
+    getVertices(): Map<string, { id: string; domId: string; text?: string; type?: string }>;
+    getEdges(): { start: string; end: string; text: string; type?: string; stroke?: string }[];
+    getSubGraphs(): { id: string; title: string; nodes: string[] }[];
+  };
+
+  // Lay the SVG out off screen at its natural size to measure the nodes.
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none";
+  box.innerHTML = out.svg;
+  (host.closest(".cv-wrap") ?? document.body).appendChild(box);
+  try {
+    const svg = box.querySelector("svg");
+    if (!svg) return { error: "Couldn't read the diagram." };
+    const vb = svg.viewBox.baseVal;
+    if (vb?.width) {
+      svg.style.maxWidth = "none";
+      svg.setAttribute("width", String(vb.width));
+      svg.setAttribute("height", String(vb.height));
+    }
+    const sr = svg.getBoundingClientRect();
+    const k = vb?.width ? vb.width / sr.width : 1;
+    const measure = (el: Element | null): Box | null => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      return { x: (r.left - sr.left) * k, y: (r.top - sr.top) * k, w: r.width * k, h: r.height * k };
+    };
+    const find = (id: string, domId?: string, cls = "node") => {
+      const esc = CSS.escape(id);
+      return (
+        svg.querySelector(`g.${cls}[data-id="${esc}"]`) ??
+        (domId ? svg.querySelector(`g.${cls}[id="${CSS.escape(domId)}"], g.${cls}[id$="-${CSS.escape(domId)}"]`) : null) ??
+        svg.querySelector(`g.${cls}[id="${esc}"], g.${cls}[id$="-${esc}"]`)
+      );
+    };
+
+    const items: Item[] = [];
+    const ids = new Map<string, Item>();
+    let z = 0;
+    for (const v of db.getVertices().values()) {
+      const b = measure(find(v.id, v.domId)?.querySelector(".label-container, rect, polygon, circle, ellipse, path") ?? find(v.id, v.domId));
+      if (!b) continue;
+      const shape = SHAPE_OF[v.type ?? "square"] ?? "rect";
+      const fill: Color = shape === "diamond" ? "sand" : "info";
+      const it: Item = { id: newId(), kind: "shape", shape, text: plain(v.text ?? v.id), x: Math.round(b.x), y: Math.round(b.y), w: Math.max(24, Math.round(b.w)), h: Math.max(24, Math.round(b.h)), z: ++z, fill, stroke: fill, dash: false, size: 14 };
+      items.push(it);
+      ids.set(v.id, it);
+    }
+    if (!items.length) return { error: "This flowchart has no boxes to turn into shapes." };
+
+    const frames: Item[] = [];
+    for (const sg of db.getSubGraphs()) {
+      const members = sg.nodes.map((n) => ids.get(n)).filter(Boolean) as Item[];
+      const measured = measure(find(sg.id, undefined, "cluster")?.querySelector("rect") ?? null);
+      const b = measured ?? (members.length ? padBox(members) : null);
+      if (!b) continue;
+      frames.push({ id: newId(), kind: "frame", title: plain(sg.title || sg.id), x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h), z: -100 + frames.length, color: "muted" });
+    }
+
+    const edges: Edge[] = [];
+    for (const e of db.getEdges()) {
+      const a = ids.get(e.start), b = ids.get(e.end);
+      if (!a || !b || e.stroke === "invisible") continue;
+      const t = e.type ?? "arrow_point";
+      edges.push({
+        id: newId(),
+        from: { item: a.id, side: facingSide(a, { x: b.x + b.w / 2, y: b.y + b.h / 2 }) },
+        to: { item: b.id, side: facingSide(b, { x: a.x + a.w / 2, y: a.y + a.h / 2 }) },
+        route: "elbow",
+        startArrow: t.startsWith("double_"),
+        endArrow: !t.includes("open"),
+        label: plain(e.text).slice(0, 500),
+        color: "muted",
+        dash: e.stroke === "dotted",
+        width: e.stroke === "thick" ? 4 : 2,
+      });
+    }
+    const all = [...frames, ...items];
+    const x0 = Math.min(...all.map((i) => i.x)), y0 = Math.min(...all.map((i) => i.y));
+    const w = Math.max(...all.map((i) => i.x + i.w)) - x0, h = Math.max(...all.map((i) => i.y + i.h)) - y0;
+    return { items: all.map((i) => ({ ...i, x: i.x - x0, y: i.y - y0 })), edges, w, h };
+  } finally {
+    box.remove();
+  }
+}
+
+function padBox(items: Box[]): Box {
+  const x = Math.min(...items.map((i) => i.x)) - 24, y = Math.min(...items.map((i) => i.y)) - 40;
+  return { x, y, w: Math.max(...items.map((i) => i.x + i.w)) + 24 - x, h: Math.max(...items.map((i) => i.y + i.h)) + 24 - y };
+}
+
 /* ------------------------------------------------------------------ panel */
 
 export const TEMPLATES: { label: string; code: string }[] = [
@@ -142,7 +270,7 @@ export const TEMPLATES: { label: string; code: string }[] = [
 ];
 
 /** Side panel for one diagram: code, templates, live parse check and "Write with AI". */
-export function MermaidPanel({ code, onChange, onClose }: { code: string; onChange: (code: string) => void; onClose: () => void }) {
+export function MermaidPanel({ code, onChange, onClose, onConvert }: { code: string; onChange: (code: string) => void; onClose: () => void; onConvert: () => void }) {
   const [text, setText] = useState(code);
   const [error, setError] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
@@ -236,6 +364,11 @@ export function MermaidPanel({ code, onChange, onClose }: { code: string; onChan
             Syntax
           </a>
         </p>
+      )}
+      {/^\s*(flowchart|graph)\b/.test(text) && (
+        <Button size="sm" variant="secondary" icon="square" onClick={onConvert} disabled={!!error}>
+          Turn into shapes
+        </Button>
       )}
     </aside>
   );

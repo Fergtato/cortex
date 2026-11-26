@@ -1,16 +1,16 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { newId } from "@cortex/core";
-import { isAttached, type BoardData, type Edge, type End, type Item, type ShapeKind } from "../../shared/types";
-import { arrowHead, boundsOf, css, edgeGeom, intersects, itemAt, sidePoint, smoothPath, snap, toWorld, zoomAt, type Box, type EdgeGeom, type Pt, type Viewport } from "./geometry";
+import { isAttached, type BoardData, type Edge, type End, type Item, type ShapeKind, type Side } from "../../shared/types";
+import { arrowHead, boundsOf, css, edgeGeom, intersects, itemAt, nearestSide, sidePoint, smoothPath, snap, textCss, tint, toWorld, zoomAt, type Box, type EdgeGeom, type Pt, type Viewport } from "./geometry";
 import { defaultItem, KINDS } from "./items";
 import { addContent, frameContents, maxZ, minZ, updateEdges, updateItems, type EditorApi, type EditorState } from "./state";
 
 /*
  * The board surface. One transformed layer holds the items (HTML) with the
  * edges (SVG) above them in the same coordinates, plus the selection
- * overlay. All gestures start here: pan (space, middle button, hand tool,
- * touch on empty space, wheel), pinch and ctrl/⌘+wheel zoom, select,
- * marquee, move with guides, resize, connect, draw lines and pen strokes.
+ * overlay. All gestures start here: pan (right or middle drag, space, hand
+ * tool, touch on empty space), wheel and pinch zoom, select, marquee, move
+ * and resize with guides, connect, draw lines and pen strokes.
  */
 
 export type Tool = "select" | "hand" | "note" | "text" | "shape" | "frame" | "mermaid" | "line" | "arrow" | "pen";
@@ -26,6 +26,8 @@ interface StageProps {
   editing: string | null;
   setEditing: (id: string | null) => void;
   snapOn: boolean;
+  /** Attached line ends keep the side they were drawn to. */
+  fixedSides: boolean;
   background: BoardData["background"];
   onDropData: (data: DataTransfer, at: Pt) => void;
 }
@@ -34,11 +36,11 @@ type Dir = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 type Gesture =
   | { t: "pan"; sx: number; sy: number; vp0: Viewport }
   | { t: "move"; start: Pt; ids: string[]; orig: Map<string, Pt>; edgeOrig: Map<string, { from?: Pt; to?: Pt }>; bbox: Box; others: Box[]; began: boolean }
-  | { t: "resize"; id: string; dir: Dir; orig: Item; start: Pt; began: boolean }
+  | { t: "resize"; id: string; dir: Dir; orig: Item; start: Pt; others: Box[]; began: boolean }
   | { t: "marquee"; start: Pt; base: string[] }
   | { t: "create"; kind: "note" | "text" | "shape" | "frame" | "mermaid"; start: Pt }
   | { t: "line"; from: End; fromPt: Pt; arrow: boolean }
-  | { t: "connect"; from: string }
+  | { t: "connect"; from: string; side: Side }
   | { t: "end"; edge: string; which: "from" | "to"; began: boolean }
   | { t: "pen"; pts: number[] };
 
@@ -49,6 +51,7 @@ interface Ui {
   pen?: number[];
   guides?: { x?: number; y?: number };
   target?: string | null;
+  targetSide?: Side;
 }
 
 const HANDLES: Dir[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
@@ -63,7 +66,7 @@ export function Stage(p: StageProps) {
   const space = useRef(false);
   const [spaceDown, setSpaceDown] = useState(false);
   const [ui, setUi] = useState<Ui>({});
-  const [hover, setHover] = useState<string | null>(null);
+  const [dragPan, setDragPan] = useState(false);
   const live = useRef(p);
   live.current = p;
 
@@ -74,11 +77,11 @@ export function Stage(p: StageProps) {
   const geoms = useMemo(() => {
     const m = new Map<string, EdgeGeom>();
     for (const e of state.data.edges) {
-      const geo = edgeGeom(e, byId);
+      const geo = edgeGeom(e, byId, p.fixedSides);
       if (geo) m.set(e.id, geo);
     }
     return m;
-  }, [state.data.edges, byId]);
+  }, [state.data.edges, byId, p.fixedSides]);
 
   const local = useCallback((e: { clientX: number; clientY: number }) => {
     const r = stage.current!.getBoundingClientRect();
@@ -94,11 +97,12 @@ export function Stage(p: StageProps) {
     const el = stage.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
-      if ((e.target as HTMLElement).closest("[data-ui], .cv-edit, .cv-mermaid__svg-scroll")) return;
+      if ((e.target as HTMLElement).closest("[data-ui], .cv-edit")) return;
       e.preventDefault();
+      // The wheel always zooms, around the pointer. Panning is a right or middle drag.
       const l = local(e);
-      if (e.ctrlKey || e.metaKey) setVp((v) => zoomAt(v, l.x, l.y, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025))));
-      else setVp((v) => ({ ...v, x: v.x - (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX), y: v.y - (e.shiftKey && !e.deltaX ? 0 : e.deltaY) }));
+      const px = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? 400 : 1);
+      setVp((v) => zoomAt(v, l.x, l.y, Math.exp(-Math.max(-120, Math.min(120, px)) * 0.002)));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -201,15 +205,33 @@ export function Stage(p: StageProps) {
           if (ges.dir.includes("w")) { bw = o.w - dx; x = o.x + dx; }
           if (ges.dir.includes("s")) bh = o.h + dy;
           if (ges.dir.includes("n")) { bh = o.h - dy; y = o.y + dy; }
+          const aspect = ges.dir.length === 2 && !!def.keepAspect !== e.shiftKey;
+          const guides: Ui["guides"] = {};
           if (P.snapOn) {
             if (ges.dir.includes("e")) bw = snap(x + bw) - x;
             if (ges.dir.includes("w")) { const nx = snap(x); bw += x - nx; x = nx; }
             if (ges.dir.includes("s")) bh = snap(y + bh) - y;
             if (ges.dir.includes("n")) { const ny = snap(y); bh += y - ny; y = ny; }
+          } else if (!e.altKey && !aspect) {
+            // The edges being dragged line up with other items' edges and centres.
+            const thr = 6 / zoom;
+            const near = (v: number, axis: "x" | "y") => {
+              let best: number | undefined, bd = thr;
+              for (const o of ges.others) for (const ov of axis === "x" ? [o.x, o.x + o.w / 2, o.x + o.w] : [o.y, o.y + o.h / 2, o.y + o.h]) {
+                const d = Math.abs(ov - v);
+                if (d < bd) { bd = d; best = ov; }
+              }
+              return best;
+            };
+            if (ges.dir.includes("e")) { const v = near(x + bw, "x"); if (v !== undefined && v - x >= def.minW) { bw = v - x; guides.x = v; } }
+            if (ges.dir.includes("w")) { const v = near(x, "x"); if (v !== undefined && x + bw - v >= def.minW) { bw += x - v; x = v; guides.x = v; } }
+            if (!def.autoHeight && ges.dir.includes("s")) { const v = near(y + bh, "y"); if (v !== undefined && v - y >= def.minH) { bh = v - y; guides.y = v; } }
+            if (!def.autoHeight && ges.dir.includes("n")) { const v = near(y, "y"); if (v !== undefined && y + bh - v >= def.minH) { bh += y - v; y = v; guides.y = v; } }
           }
+          setUi((u) => ({ ...u, guides }));
           bw = Math.max(def.minW, bw);
           bh = Math.max(def.minH, bh);
-          if (ges.dir.length === 2 && !!def.keepAspect !== e.shiftKey) {
+          if (aspect) {
             const ratio = o.w / o.h;
             if (bw / bh > ratio) bh = bw / ratio;
             else bw = bh * ratio;
@@ -235,7 +257,8 @@ export function Stage(p: StageProps) {
           const skip = new Set<string>();
           if (ges.t === "connect") skip.add(ges.from);
           const over = itemAt(P.state.data.items, w, skip);
-          const to: End = over ? { item: over.id } : { x: w.x, y: w.y };
+          const side = over ? nearestSide(over, w) : undefined;
+          const to: End = over ? { item: over.id, side } : { x: w.x, y: w.y };
           if (ges.t === "end") {
             if (!ges.began) {
               ges.began = true;
@@ -247,10 +270,10 @@ export function Stage(p: StageProps) {
               return { ...ed, [ges.which]: to };
             }), false);
           } else {
-            const from: End = ges.t === "connect" ? { item: ges.from } : ges.from;
+            const from: End = ges.t === "connect" ? { item: ges.from, side: ges.side } : ges.from;
             setUi((u) => ({ ...u, draftEdge: { from, to, arrow: ges.t === "connect" || ges.arrow } }));
           }
-          setUi((u) => ({ ...u, target: over?.id ?? null }));
+          setUi((u) => ({ ...u, target: over?.id ?? null, targetSide: side }));
           break;
         }
         case "pen": {
@@ -279,6 +302,7 @@ export function Stage(p: StageProps) {
       g.current = null;
       cleanup();
       setUi({});
+      setDragPan(false);
       if (!ges) return;
       const w = world(e);
       const d = P.state.data;
@@ -303,9 +327,9 @@ export function Stage(p: StageProps) {
         case "line":
         case "connect": {
           const over = itemAt(d.items, w, ges.t === "connect" ? new Set([ges.from]) : undefined);
-          const from: End = ges.t === "connect" ? { item: ges.from } : ges.from;
-          const to: End = over ? { item: over.id } : { x: w.x, y: w.y };
-          const start = ges.t === "connect" ? sidePoint(P.state.data.items.find((i) => i.id === ges.from)!, "right") : ges.fromPt;
+          const from: End = ges.t === "connect" ? { item: ges.from, side: ges.side } : ges.from;
+          const to: End = over ? { item: over.id, side: nearestSide(over, w) } : { x: w.x, y: w.y };
+          const start = ges.t === "connect" ? sidePoint(P.state.data.items.find((i) => i.id === ges.from)!, ges.side) : ges.fromPt;
           const far = Math.hypot(w.x - start.x, w.y - start.y) * P.vp.zoom > 16;
           if ((ges.t === "connect" && (over || far)) || (ges.t === "line" && far)) {
             const edge: Edge = { id: newId(), from, to, route: ges.t === "connect" ? "curve" : "straight", startArrow: false, endArrow: ges.t === "connect" || ges.arrow, label: "", color: "muted", dash: false, width: 2 };
@@ -359,19 +383,21 @@ export function Stage(p: StageProps) {
         return;
       }
     }
-    if (e.button === 2) return;
-    if (editing) setEditing(null);
+    if (editing && e.button === 0) setEditing(null);
     const w = world(e);
     const l = local(e);
     const itemEl = target.closest<HTMLElement>("[data-item]");
     const onThing = target.closest("[data-item], [data-edge], [data-handle], [data-anchor], [data-end]");
     listen();
 
-    if (e.button === 1 || space.current || tool === "hand" || (e.pointerType === "touch" && tool === "select" && !onThing)) {
+    // Right or middle drag pans; the left button selects.
+    if (e.button === 1 || e.button === 2 || space.current || tool === "hand" || (e.pointerType === "touch" && tool === "select" && !onThing)) {
       e.preventDefault();
       g.current = { t: "pan", sx: l.x, sy: l.y, vp0: vp };
+      if (e.button !== 0) setDragPan(true);
       return;
     }
+    if (e.button !== 0) return;
 
     if (tool === "pen") {
       g.current = { t: "pen", pts: [w.x, w.y] };
@@ -380,7 +406,7 @@ export function Stage(p: StageProps) {
     }
     if (tool === "line" || tool === "arrow") {
       const over = itemAt(items, w);
-      g.current = { t: "line", from: over ? { item: over.id } : { x: w.x, y: w.y }, fromPt: w, arrow: tool === "arrow" };
+      g.current = { t: "line", from: over ? { item: over.id, side: nearestSide(over, w) } : { x: w.x, y: w.y }, fromPt: w, arrow: tool === "arrow" };
       return;
     }
     if (tool !== "select") {
@@ -391,12 +417,12 @@ export function Stage(p: StageProps) {
     const handle = target.closest<HTMLElement>("[data-handle]");
     if (handle && state.sel.length === 1) {
       const orig = byId.get(state.sel[0]);
-      if (orig && !orig.locked) g.current = { t: "resize", id: orig.id, dir: handle.dataset.handle as Dir, orig, start: w, began: false };
+      if (orig && !orig.locked) g.current = { t: "resize", id: orig.id, dir: handle.dataset.handle as Dir, orig, start: w, others: nearby(new Set([orig.id])), began: false };
       return;
     }
     const anchor = target.closest<HTMLElement>("[data-anchor]");
     if (anchor) {
-      g.current = { t: "connect", from: anchor.dataset.for! };
+      g.current = { t: "connect", from: anchor.dataset.for!, side: anchor.dataset.anchor as Side };
       return;
     }
     const end = target.closest<HTMLElement>("[data-end]");
@@ -442,19 +468,17 @@ export function Stage(p: StageProps) {
       if (edgeIds.includes(ed.id) || (linked && sel.has(ed.id))) edgeOrig.set(ed.id, { from: freeFrom && { ...freeFrom }, to: freeTo && { ...freeTo } });
     }
     const boxes = [...movable].map((id) => byId.get(id)!);
+    const others = nearby(movable);
     const freePts = [...edgeOrig.values()].flatMap((o) => [o.from, o.to].filter(Boolean) as Pt[]).map((pt) => ({ x: pt.x, y: pt.y, w: 0, h: 0 }));
     const bbox = boundsOf([...boxes, ...freePts]) ?? { x: w.x, y: w.y, w: 0, h: 0 };
-    const view = { x: -vp.x / vp.zoom, y: -vp.y / vp.zoom, w: (stage.current?.clientWidth ?? 1000) / vp.zoom, h: (stage.current?.clientHeight ?? 800) / vp.zoom };
-    const others = d.items.filter((i) => !movable.has(i.id) && i.kind !== "draw" && intersects(i, view)).slice(0, 400);
     if (!movable.size && !edgeOrig.size) return;
     g.current = { t: "move", start: w, ids: [...movable], orig, edgeOrig, bbox, others, began: false };
   };
 
-  const onPointerMoveHover = (e: React.PointerEvent) => {
-    if (g.current || tool !== "select" || e.pointerType === "touch") return;
-    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-item], [data-anchor]");
-    const id = el?.dataset.item ?? el?.dataset.for ?? null;
-    if (id !== hover) setHover(id);
+  /** Items in view, other than `skip`, that moving or resized boxes line up with. */
+  const nearby = (skip: Set<string>): Box[] => {
+    const view = { x: -vp.x / vp.zoom, y: -vp.y / vp.zoom, w: (stage.current?.clientWidth ?? 1000) / vp.zoom, h: (stage.current?.clientHeight ?? 800) / vp.zoom };
+    return state.data.items.filter((i) => !skip.has(i.id) && i.kind !== "draw" && intersects(i, view)).slice(0, 400);
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
@@ -503,19 +527,21 @@ export function Stage(p: StageProps) {
   }, []);
 
   const single = state.sel.length === 1 ? byId.get(state.sel[0]) : undefined;
-  const anchorFor = tool === "select" && !g.current ? (hover && byId.get(hover)) || single : undefined;
+  // Connection dots show on the selected item only (and on the item a line is being dropped on).
+  const anchorFor = tool === "select" && !g.current ? single : undefined;
   const showAnchors = anchorFor && anchorFor.kind !== "frame" && anchorFor.kind !== "draw" && !editing;
+  const hintFor = ui.target ? byId.get(ui.target) : undefined;
   const step = gridStep(vp.zoom);
   const visibleView = { x: -vp.x / vp.zoom, y: -vp.y / vp.zoom, w: (stage.current?.clientWidth ?? 2000) / vp.zoom, h: (stage.current?.clientHeight ?? 2000) / vp.zoom };
 
   return (
     <div
       ref={stage}
-      className={`cv-stage cv-tool-${tool}${spaceDown ? " is-panning" : ""} cv-bg-${p.background}`}
+      className={`cv-stage cv-tool-${tool}${spaceDown ? " is-panning" : ""}${dragPan ? " is-dragpan" : ""} cv-bg-${p.background}`}
       style={{ backgroundSize: `${step}px ${step}px`, backgroundPosition: `${vp.x}px ${vp.y}px` }}
       onPointerDown={onPointerDown}
-      onPointerMove={onPointerMoveHover}
-      onPointerLeave={() => setHover(null)}
+      // Linux pastes the primary selection on middle click; the middle button only pans here.
+      onAuxClick={(e) => e.preventDefault()}
       onDoubleClick={onDoubleClick}
       onContextMenu={(e) => !(e.target as HTMLElement).closest(".cv-edit, [data-ui]") && e.preventDefault()}
       onDragOver={(e) => e.preventDefault()}
@@ -534,7 +560,7 @@ export function Stage(p: StageProps) {
             const geo = geoms.get(ed.id);
             return geo ? <EdgeView key={ed.id} edge={ed} geo={geo} selected={sel.has(ed.id)} /> : null;
           })}
-          {ui.draftEdge && <DraftEdge {...ui.draftEdge} items={byId} />}
+          {ui.draftEdge && <DraftEdge {...ui.draftEdge} items={byId} fixed={p.fixedSides} />}
           {ui.pen && <path className="cv-pen-draft" d={smoothPath(ui.pen)} style={{ stroke: css("ink") }} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
         </svg>
 
@@ -542,7 +568,7 @@ export function Stage(p: StageProps) {
           const geo = geoms.get(ed.id);
           if (!geo || (!ed.label && editing !== ed.id)) return null;
           return (
-            <div key={ed.id} className={`cv-elabel${sel.has(ed.id) ? " is-sel" : ""}`} data-edge={ed.id} style={{ left: geo.mid.x, top: geo.mid.y }}>
+            <div key={ed.id} className={`cv-elabel${sel.has(ed.id) ? " is-sel" : ""}`} data-edge={ed.id} style={{ left: geo.mid.x, top: geo.mid.y, ...labelCss(ed) }}>
               {editing === ed.id ? <EdgeLabelEdit edge={ed} api={api} onDone={onDone} /> : ed.label}
             </div>
           );
@@ -565,6 +591,13 @@ export function Stage(p: StageProps) {
             const pt = sidePoint(anchorFor, s);
             const off = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] }[s];
             return <div key={s} className="cv-anchor" data-anchor={s} data-for={anchorFor.id} style={{ left: pt.x, top: pt.y, ["--ox" as string]: off[0], ["--oy" as string]: off[1] }} title="Drag to connect" />;
+          })}
+        {p.fixedSides &&
+          hintFor &&
+          hintFor.kind !== "frame" &&
+          (["top", "right", "bottom", "left"] as const).map((s) => {
+            const pt = sidePoint(hintFor, s);
+            return <div key={`h${s}`} className={`cv-anchor cv-anchor--hint${ui.targetSide === s ? " is-on" : ""}`} style={{ left: pt.x, top: pt.y, ["--ox" as string]: 0, ["--oy" as string]: 0 }} />;
           })}
         {state.data.edges
           .filter((ed) => sel.has(ed.id) && state.sel.length === 1)
@@ -629,8 +662,8 @@ const EdgeView = memo(function EdgeView({ edge, geo, selected }: { edge: Edge; g
   );
 });
 
-function DraftEdge({ from, to, arrow, items }: { from: End; to: End; arrow: boolean; items: Map<string, Item> }) {
-  const geo = edgeGeom({ from, to, route: "straight" }, items);
+function DraftEdge({ from, to, arrow, items, fixed }: { from: End; to: End; arrow: boolean; items: Map<string, Item>; fixed: boolean }) {
+  const geo = edgeGeom({ from, to, route: "straight" }, items, fixed);
   if (!geo) return null;
   return (
     <g className="cv-edge cv-edge--draft">
@@ -662,4 +695,11 @@ function EdgeLabelEdit({ edge, api, onDone }: { edge: Edge; api: EditorApi; onDo
       }}
     />
   );
+}
+
+/** A line label's look: whole-label text style and an optional highlight. */
+function labelCss(ed: Edge): React.CSSProperties {
+  const c = textCss(ed, ed.size ?? 13);
+  const bg = ed.highlight && ed.highlight !== "none" ? tint(ed.highlight, 40) : undefined;
+  return { ...c, lineHeight: 1.4, background: bg };
 }

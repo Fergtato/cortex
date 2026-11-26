@@ -164,6 +164,18 @@ its last commit if you need to look something up.
   (`editor/mermaid.tsx`), `securityLevel: "strict"`, themed from the CSS
   variables in force and redrawn when the theme changes. Link cards unfurl
   through `ctx.outbound` and save the picture with `ctx.files.save`.
+  The wheel always zooms; right or middle drag pans. The stage cancels
+  `pointerdown`, which suppresses `mousedown`, so anything that must see
+  the middle button (the guard against Linux's middle-click paste) listens
+  to pointer events. Attached line ends always store the side they were
+  drawn to; the board's `sides: "fixed"` decides whether `edgeGeom` uses
+  it or picks the facing side. Text styling is whole-item (`TextStyle`,
+  rendered by `textCss()`); the handwritten font (Caveat) is a fontsource
+  import in `canvas.css`. Icon items use the shared catalogue through
+  `@cortex/icons/lazy`, and the chooser is its own chunk
+  (`editor/icons.tsx`). "Turn into shapes" handles flowcharts only:
+  nodes, links and subgraphs come from Mermaid's parse, positions from a
+  hidden render (`flowchartToShapes`).
 - **App order**: `UserSettings.appOrder` (Settings → Apps), applied with
   `orderModules()`. Apps not in it go last, in registry order.
 - **Router**: `useRouter()` gives `path` and `search`. Keep shareable filters

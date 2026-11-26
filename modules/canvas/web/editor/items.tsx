@@ -1,8 +1,9 @@
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { storedSrc } from "@cortex/core";
+import { LazyIcon } from "@cortex/icons/lazy";
 import { Icon, type IconName } from "@cortex/ui";
 import type { Item, ItemKind, ShapeKind } from "../../shared/types";
-import { css, shapePath, smoothPath, tint, type Pt } from "./geometry";
+import { css, shapePath, smoothPath, textCss, tint, type Pt } from "./geometry";
 
 /*
  * Item kinds. Each kind registers how it looks, its default size and which
@@ -70,7 +71,7 @@ function TextEdit({ value, onText, onDone, className, style }: { value: string; 
 /* ------------------------------------------------------------------ views */
 
 const NoteView = memo(function NoteView({ item, editing, onText, onDoneEditing }: ItemViewProps<Extract<Item, { kind: "note" }>>) {
-  const style = { fontSize: item.size };
+  const style = textCss(item, item.size);
   return (
     <div className="cv-note" style={{ background: tint(item.color, item.color === "ink" ? 6 : 30), borderColor: tint(item.color, 55) }}>
       {editing ? <TextEdit value={item.text} onText={(t) => onText(item.id, t)} onDone={onDoneEditing} className="cv-note__text" style={style} /> : <div className="cv-note__text" style={style}>{item.text || <span className="cv-placeholder">Note</span>}</div>}
@@ -80,13 +81,14 @@ const NoteView = memo(function NoteView({ item, editing, onText, onDoneEditing }
 
 const TextView = memo(function TextView({ item, editing, onText, onDoneEditing, onMeasure }: ItemViewProps<Extract<Item, { kind: "text" }>>) {
   const ref = useRef<HTMLDivElement>(null);
-  const style = { fontSize: item.size, textAlign: item.align, color: css(item.color) } as const;
+  const style = { ...textCss({ ...item, ink: undefined }, item.size), textAlign: item.align, color: css(item.color) };
+  const hl = item.highlight && item.highlight !== "none";
   useLayoutEffect(() => {
     const el = ref.current;
     if (el && Math.abs(el.offsetHeight - item.h) > 1) onMeasure(item.id, el.offsetHeight);
   });
   return (
-    <div ref={ref} className="cv-text" style={style}>
+    <div ref={ref} className={`cv-text${hl ? " has-bg" : ""}`} style={{ ...style, background: hl ? tint(item.highlight!, 40) : undefined }}>
       {editing ? (
         <>
           {/* The hidden copy keeps the box sized while typing. */}
@@ -107,12 +109,14 @@ const ShapeView = memo(function ShapeView({ item, editing, onText, onDoneEditing
       <svg className="cv-shape__svg" width={item.w} height={item.h} viewBox={`${-sw} ${-sw} ${item.w + sw * 2} ${item.h + sw * 2}`} preserveAspectRatio="none">
         <path d={shapePath(item.shape, item.w, item.h)} style={{ fill: tint(item.fill, 22), stroke: css(item.stroke) }} strokeWidth={sw} strokeDasharray={item.dash ? "8 6" : undefined} vectorEffect="non-scaling-stroke" />
       </svg>
-      <div className="cv-shape__label" style={{ fontSize: item.size, padding: labelPad(item.shape) }}>
-        {editing ? <TextEdit value={item.text} onText={(t) => onText(item.id, t)} onDone={onDoneEditing} className="cv-shape__input" style={{ fontSize: item.size }} /> : item.text}
+      <div className="cv-shape__label" style={{ ...textCss(item, item.size), padding: labelPad(item.shape), justifyContent: JUSTIFY[item.align ?? "center"] }}>
+        {editing ? <TextEdit value={item.text} onText={(t) => onText(item.id, t)} onDone={onDoneEditing} className="cv-shape__input" style={textCss(item, item.size)} /> : item.text}
       </div>
     </div>
   );
 });
+
+const JUSTIFY = { left: "flex-start", center: "center", right: "flex-end" } as const;
 
 const labelPad = (s: ShapeKind) => (s === "diamond" ? "18% 22%" : s === "triangle" ? "38% 18% 6%" : s === "ellipse" ? "12% 14%" : s === "hexagon" || s === "parallelogram" ? "8px 18%" : "8px 12px");
 
@@ -236,7 +240,16 @@ const DrawView = memo(function DrawView({ item }: ItemViewProps<Extract<Item, { 
   );
 });
 
+const IconView = memo(function IconView({ item }: ItemViewProps<Extract<Item, { kind: "icon" }>>) {
+  return (
+    <div className="cv-icon" style={{ color: css(item.color) }}>
+      <LazyIcon name={item.name} size={Math.max(8, Math.min(item.w, item.h))} strokeWidth={item.width} />
+    </div>
+  );
+});
+
 export const KINDS: Record<ItemKind, KindDef> = {
+  icon: { label: "Icon", icon: "star", minW: 12, minH: 12, keepAspect: true, View: IconView },
   note: { label: "Note", icon: "sticky", minW: 80, minH: 60, textField: "text", View: NoteView },
   text: { label: "Text", icon: "type", minW: 40, minH: 20, autoHeight: true, textField: "text", View: TextView },
   shape: { label: "Shape", icon: "square", minW: 24, minH: 24, textField: "text", View: ShapeView },
