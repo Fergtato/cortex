@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@cortex/core";
+import { api, useModulePrefs } from "@cortex/core";
 import type {
   Episode,
   Genre,
@@ -16,7 +16,10 @@ import type {
   UpcomingItem,
   WatchEvent,
   WatchlistConfig,
+  WatchlistPrefs,
+  WatchProviders,
 } from "../shared/types";
+import { DEFAULT_PREFS } from "../shared/types";
 
 /*
  * Watchlist data on the client. TMDB lookups are cached generously (they
@@ -43,11 +46,39 @@ export function useEntryMap(): Map<string, LibraryEntry> {
 
 const TMDB_STALE = 30 * 60_000;
 
+/** This person's Watchlist preferences (region, languages, what to hide). */
+export function usePrefs() {
+  return useModulePrefs<WatchlistPrefs>("watchlist", DEFAULT_PREFS);
+}
+
+/**
+ * Query-string additions for feed endpoints: the person's region, and their
+ * languages when foreign titles are hidden. The server ignores them where
+ * they don't apply (search, anime).
+ */
+export function useFeedQuery(): string {
+  const { prefs } = usePrefs();
+  const p = new URLSearchParams();
+  if (prefs.region) p.set("region", prefs.region);
+  if (prefs.hideForeign && prefs.languages.length) p.set("langs", prefs.languages.join(","));
+  return p.toString();
+}
+
+const withQuery = (path: string, extra: string) => (extra ? `${path}${path.includes("?") ? "&" : "?"}${extra}` : path);
+
+/** Hides watched titles from feeds when the person asked to (never their own library or lists). */
+export function useWatchedFilter(): (items: MediaSummary[]) => MediaSummary[] {
+  const { prefs } = usePrefs();
+  const entries = useEntryMap();
+  return (items) => (prefs.hideWatched ? items.filter((m) => entries.get(`${m.mediaType}:${m.id}`)?.status !== "completed") : items);
+}
+
 /** Infinite pages from any Paged TMDB endpoint. */
 export function useInfinite(key: unknown[], path: (page: number) => string, enabled = true) {
+  const feed = useFeedQuery();
   return useInfiniteQuery({
-    queryKey: ["watchlist", "tmdb", ...key],
-    queryFn: ({ pageParam }) => api<Paged<MediaSummary>>(path(pageParam)),
+    queryKey: ["watchlist", "tmdb", ...key, feed],
+    queryFn: ({ pageParam }) => api<Paged<MediaSummary>>(withQuery(path(pageParam), feed)),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
     staleTime: TMDB_STALE,
@@ -68,7 +99,7 @@ export interface DiscoverFilters {
   airing?: boolean;
 }
 
-export const discoverPath = (type: MediaType, f: DiscoverFilters) => (page: number) => {
+export const discoverPath = (type: MediaType | "all", f: DiscoverFilters) => (page: number) => {
   const p = new URLSearchParams({ page: String(page) });
   if (f.genre) p.set("genre", f.genre);
   if (f.year) p.set("year", f.year);
@@ -82,7 +113,8 @@ export const discoverPath = (type: MediaType, f: DiscoverFilters) => (page: numb
 export const searchPath = (q: string, type: string) => (page: number) => `${W}/tmdb/search?q=${encodeURIComponent(q)}&type=${type}&page=${page}`;
 
 export function useFirstPage(key: unknown[], path: string) {
-  return useQuery({ queryKey: ["watchlist", "tmdb", ...key], queryFn: () => api<Paged<MediaSummary>>(path), staleTime: TMDB_STALE });
+  const feed = useFeedQuery();
+  return useQuery({ queryKey: ["watchlist", "tmdb", ...key, feed], queryFn: () => api<Paged<MediaSummary>>(withQuery(path, feed)), staleTime: TMDB_STALE });
 }
 
 export function useGenres(type: MediaType) {
@@ -104,6 +136,14 @@ export function useSeason(id: number, season: number, enabled: boolean) {
   return useQuery({ queryKey: ["watchlist", "tmdb", "season", id, season], queryFn: () => api<Episode[]>(`${W}/tmdb/season/${id}/${season}`), staleTime: TMDB_STALE, enabled });
 }
 
+export function useProviders(type: MediaType, id: number, region: string) {
+  return useQuery({
+    queryKey: ["watchlist", "tmdb", "providers", type, id, region],
+    queryFn: () => api<WatchProviders>(`${W}/tmdb/providers/${type}/${id}${region ? `?region=${region}` : ""}`),
+    staleTime: TMDB_STALE,
+  });
+}
+
 export function usePerson(id: number | null) {
   return useQuery({ queryKey: ["watchlist", "tmdb", "person", id], queryFn: () => api<PersonDetails>(`${W}/tmdb/person/${id}`), staleTime: TMDB_STALE, enabled: id !== null });
 }
@@ -121,7 +161,8 @@ export function useUpcoming(enabled = true) {
 }
 
 export function useRecommended(enabled = true) {
-  return useQuery({ queryKey: [...LIB, "recommended"], queryFn: () => api<MediaSummary[]>(`${W}/recommended`), staleTime: 15 * 60_000, enabled });
+  const feed = useFeedQuery();
+  return useQuery({ queryKey: [...LIB, "recommended", feed], queryFn: () => api<MediaSummary[]>(withQuery(`${W}/recommended`, feed)), staleTime: 15 * 60_000, enabled });
 }
 
 /** A write to the library that refreshes everything built from it. */

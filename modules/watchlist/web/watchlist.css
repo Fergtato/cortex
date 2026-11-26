@@ -59,7 +59,11 @@
 .wl-card { position: relative; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .wl-card__hit { position: relative; display: block; width: 100%; padding: 0; background: none; border: 0; cursor: pointer; color: inherit; border-radius: var(--radius-sm); }
 .wl-card__hit:hover .wl-poster { border-color: var(--line-300); }
-.wl-card__status { position: absolute; left: 6px; top: 6px; }
+.wl-card__status { position: absolute; left: 6px; bottom: 6px; }
+.wl-card__status.has-progress { bottom: 16px; }
+.wl-card__peek { position: absolute; left: 6px; top: 6px; opacity: 0; transition: opacity .12s ease; }
+.wl-card:hover .wl-card__peek, .wl-card__peek:focus-visible { opacity: 1; }
+@media (hover: none) { .wl-card__peek { opacity: 1; } }
 .wl-card__status .cx-badge { background: color-mix(in srgb, var(--bg-000) 78%, transparent); backdrop-filter: blur(4px); }
 .wl-card__status .cx-badge--accent { color: var(--accent); }
 .wl-card__status .cx-badge--positive { color: var(--positive); }
@@ -105,6 +109,9 @@
 .wl-pop__check { margin-left: auto; color: var(--accent) !important; }
 .wl-pop__item--muted { color: var(--ink-300); }
 .wl-pop__item--danger:hover { color: var(--negative) !important; }
+.wl-pop__item--tall { align-items: flex-start; padding-top: var(--space-2); padding-bottom: var(--space-2); }
+.wl-pop__item--tall .wl-check { margin-top: 2px; }
+.wl-pop__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .wl-pop__sep { height: 1px; margin: var(--space-1) 0; background: var(--line-100); }
 .wl-pop__label { padding: var(--space-1) var(--space-2) 0; }
 
@@ -117,6 +124,7 @@
 
 /* ---------- rows + grids ---------- */
 .wl-row { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.wl-row__head > .cx-label { white-space: nowrap; }
 .wl-row__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-h-sm); }
 .wl-row__head h2 { margin: 0; }
 .wl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-5) var(--space-3); }
@@ -228,12 +236,6 @@
 .wl-trailer__head .cx-dialog__message { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-trailer__frame { aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius-xs); overflow: hidden; }
 .wl-trailer__frame iframe { width: 100%; height: 100%; border: 0; display: block; }
-.wl-person { width: min(860px, 100%); max-height: 88vh; overflow: auto; }
-.wl-person__head { display: flex; align-items: center; gap: var(--space-4); }
-.wl-person__photo { width: 72px; height: 72px; flex: none; display: grid; place-items: center; overflow: hidden; background: var(--bg-400); border-radius: var(--radius-full); color: var(--ink-300); }
-.wl-person__photo img { width: 100%; height: 100%; object-fit: cover; }
-.wl-person__who { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.wl-person__bio { margin: 0; color: var(--ink-200); line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ---------- library ---------- */
 .wl-activity { list-style: none; margin: 0; padding: 0; }
@@ -321,10 +323,102 @@
   .wl-detail__poster { width: 140px; }
   .wl-detail__info { padding-top: 0; }
   .wl-detail__title { font-size: 24px; line-height: 30px; }
-  .wl-ep__date { display: none; }
   .wl-discover { grid-template-columns: 1fr; gap: var(--space-4); }
   .wl-deck { width: min(100%, 300px); margin: 0 auto; }
   .wl-discover__backdrop, .wl-discover__keys { display: none; }
   .wl-activity li { grid-template-columns: 1fr auto; }
   .wl-activity li > span:last-child { display: none; }
 }
+
+/* ---------- genre links ---------- */
+.wl-genre {
+  height: 24px; padding: 0 8px; background: color-mix(in srgb, var(--bg-000) 40%, transparent); border: 1px solid var(--line-200); border-radius: var(--radius-xs);
+  color: var(--ink-200); font: var(--text-label); cursor: pointer;
+}
+.wl-genre:hover { border-color: var(--line-300); color: var(--ink-100); background: var(--bg-400); }
+.wl-peek__genres { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.wl-taglink { padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-300); text-underline-offset: 3px; }
+.wl-taglink:hover { color: var(--ink-100); text-decoration-color: currentColor; }
+
+/* ---------- where to watch ---------- */
+.wl-providers { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+.wl-provider { display: grid; place-items: center; overflow: hidden; flex: none; border-radius: var(--radius-sm); background: var(--bg-400); border: 1px solid var(--line-100); font: var(--text-label); color: var(--ink-300); }
+.wl-provider img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-peek__stream { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.wl-wtw .wl-row__head .wl-select { max-width: 200px; }
+.wl-wtw__rows { display: flex; flex-direction: column; }
+.wl-wtw__row { display: grid; grid-template-columns: 80px auto minmax(0, 1fr); align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--line-100); }
+.wl-wtw__row:first-child { border-top: 0; }
+.wl-wtw__names { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-wtw__credit { margin: 0; }
+.wl-wtw__credit a { color: var(--info); }
+@media (max-width: 639px) {
+  .wl-wtw__row { grid-template-columns: 1fr; gap: var(--space-1); }
+  .wl-wtw__names { white-space: normal; }
+}
+
+/* ---------- seasons + episodes with pictures ---------- */
+.wl-season__toggle { min-height: 56px; }
+.wl-season__poster { width: 32px; height: 48px; flex: none; display: grid; place-items: center; overflow: hidden; background: var(--bg-400); border: 1px solid var(--line-100); border-radius: var(--radius-xs); }
+.wl-season__poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-season__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wl-episodes li { align-items: flex-start; padding: var(--space-2) var(--space-1); }
+.wl-episodes li > .wl-check { margin-top: 2px; }
+.wl-ep__still { width: 128px; aspect-ratio: 16 / 9; flex: none; display: grid; place-items: center; overflow: hidden; background: var(--bg-400); border: 1px solid var(--line-100); border-radius: var(--radius-xs); color: var(--ink-300); }
+.wl-ep__still img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-episodes li.is-watched .wl-ep__still img { opacity: 0.55; }
+.wl-ep__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wl-ep__num { width: auto; text-align: left; }
+.wl-ep__title { min-width: 0; font-weight: 500; }
+.wl-episodes li.is-watched .wl-ep__title { color: var(--ink-300); }
+.wl-ep__overview { color: var(--ink-300); font-size: 12px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 639px) {
+  .wl-ep__still { width: 88px; }
+  .wl-ep__overview { display: none; }
+  .wl-caught__hint { display: none; }
+}
+
+/* ---------- person page ---------- */
+.wl-personpage { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--space-6); padding: var(--space-6); background: var(--bg-300); border: 1px solid var(--line-100); border-radius: var(--radius-sm); }
+.wl-personpage__photo { aspect-ratio: 2 / 3; display: grid; place-items: center; overflow: hidden; background: var(--bg-400); border: 1px solid var(--line-100); border-radius: var(--radius-sm); color: var(--ink-300); }
+.wl-personpage__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-personpage__info { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.wl-personpage__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; font-size: 13px; }
+.wl-personpage__facts dt { font: var(--text-label); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-300); padding-top: 2px; }
+.wl-personpage__facts dd { margin: 0; color: var(--ink-200); }
+.wl-personpage__stats { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.wl-personpage__stat { display: flex; align-items: baseline; gap: var(--space-1); padding: var(--space-1) var(--space-3); border: 1px solid var(--line-200); border-radius: var(--radius-xs); font-size: 12px; }
+.wl-personpage__stat strong { font: var(--text-data); font-size: 15px; color: var(--ink-100); }
+.wl-personpage__bio { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.wl-personpage__bio p { margin: 0; color: var(--ink-200); line-height: 1.65; max-width: 80ch; white-space: pre-line; }
+.wl-personpage__bio p.is-clamped { display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; }
+.wl-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--space-2); }
+.wl-photos__item { padding: 0; aspect-ratio: 2 / 3; overflow: hidden; background: var(--bg-400); border: 1px solid var(--line-100); border-radius: var(--radius-xs); cursor: pointer; }
+.wl-photos__item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-photos__item.is-on { border-color: var(--ink-100); }
+.wl-credits { list-style: none; margin: 0; padding: 0; }
+.wl-credits li { display: grid; grid-template-columns: 48px minmax(0, 1.4fr) minmax(0, 1fr) 48px 48px 96px; align-items: center; gap: var(--space-3); min-height: 36px; font-size: 13px; }
+.wl-credits li.is-newyear { border-top: 1px solid var(--line-100); }
+.wl-credits__year { font: var(--text-data); color: var(--ink-300); }
+.wl-credits__title { padding: 0; background: none; border: 0; color: var(--ink-100); font: inherit; font-weight: 500; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-credits__title:hover { text-decoration: underline; }
+.wl-credits__role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-credits__rating { font: var(--text-data); color: var(--ink-200); }
+.wl-credits__status { justify-self: end; }
+.wl-stats__head { margin: var(--space-4) 0 var(--space-2); }
+.wl-stats__head:first-child { margin-top: 0; }
+@media (max-width: 899px) {
+  .wl-personpage { grid-template-columns: 140px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4); }
+}
+@media (max-width: 639px) {
+  .wl-personpage { grid-template-columns: 1fr; }
+  .wl-personpage__photo { width: 160px; }
+  .wl-credits li { grid-template-columns: 40px minmax(0, 1fr) auto; row-gap: 0; padding: var(--space-1) 0; }
+  .wl-credits__role { grid-column: 2 / 4; grid-row: 2; font-size: 12px; }
+  .wl-credits__type, .wl-credits__rating { display: none; }
+}
+
+/* ---------- settings ---------- */
+.wl-setting { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.wl-setting--col { flex-direction: column; align-items: stretch; gap: var(--space-2); }
+.wl-setting__text { display: flex; flex-direction: column; gap: 2px; }

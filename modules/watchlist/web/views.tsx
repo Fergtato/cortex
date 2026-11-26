@@ -3,14 +3,15 @@ import { api, PageFrame, useRouter, type Crumb, type ModuleViewProps } from "@co
 import { Button, Grid, Icon, Input, Panel, Sidebar } from "@cortex/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import "./watchlist.css";
-import { isContinuing, STATUS_LABELS, type MediaSummary } from "../shared/types";
-import { BASE, entryToMedia, MediaRow, QuickAddMenu, titlePath, useImg, year } from "./components";
-import { useConfig, useDebounced, useEntryMap, useFirstPage, useLibrary, useQuickSearch, useRecommended, useUpcoming } from "./data";
+import { isContinuing, LANGUAGES, STATUS_LABELS, type MediaSummary } from "../shared/types";
+import { BASE, entryToMedia, MediaRow, Popover, QuickAddMenu, titlePath, useImg, year } from "./components";
+import { useConfig, useDebounced, useEntryMap, useFirstPage, useLibrary, usePrefs, useQuickSearch, useRecommended, useUpcoming, useWatchedFilter } from "./data";
 import { AnimePage, BrowsePage, SearchPage } from "./browse";
 import { DetailPage } from "./detail";
 import { DiscoverPage } from "./discover";
 import { ImportPage } from "./import";
 import { LibraryPage, ListPage, StatsPage } from "./library";
+import { PersonPage } from "./person";
 
 const NAV = [
   { id: "/", label: "Home", icon: "home" as const },
@@ -33,7 +34,7 @@ export function WatchlistSidebar({ subpath }: ModuleViewProps) {
     ? subpath
     : subpath === "/library" && status
       ? `/library?status=${status}`
-      : (NAV.find((n) => n.id !== "/" && subpath === n.id)?.id ?? (/^\/(movie|tv)\/\d+/.test(subpath) ? "" : "/"));
+      : (NAV.find((n) => n.id !== "/" && subpath === n.id)?.id ?? (/^\/(movie|tv|person)\/\d+/.test(subpath) ? "" : "/"));
   return (
     <Sidebar
       title="Watchlist"
@@ -162,7 +163,45 @@ export function SearchBox() {
   );
 }
 
-export function Frame({ crumbs, children, title, subtitle, actions }: { crumbs: Crumb[]; children: ReactNode; title?: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+/** The feed filter menu: hide watched titles, hide titles in other languages. */
+export function FeedFilters() {
+  const { navigate } = useRouter();
+  const { prefs, setPrefs, loaded } = usePrefs();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const active = (prefs.hideWatched ? 1 : 0) + (prefs.hideForeign ? 1 : 0);
+  const langs = prefs.languages.map((c) => LANGUAGES.find((l) => l.code === c)?.name ?? c).join(", ") || "none chosen";
+  const row = (on: boolean, label: string, hint: string, flip: () => void) => (
+    <button type="button" role="menuitemcheckbox" aria-checked={on} className="wl-pop__item wl-pop__item--tall" onClick={flip}>
+      <span className={`wl-check${on ? " is-on" : ""}`} aria-hidden>
+        {on && <Icon name="check" size={10} strokeWidth={2.5} />}
+      </span>
+      <span className="wl-pop__text">
+        <span>{label}</span>
+        <span className="wl-muted wl-small">{hint}</span>
+      </span>
+    </button>
+  );
+  return (
+    <>
+      <Button size="sm" variant={active ? "secondary" : "ghost"} icon="sliders" disabled={!loaded} aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
+        {active ? `Filters · ${active}` : "Filters"}
+      </Button>
+      {anchor && (
+        <Popover anchor={anchor} onClose={() => setAnchor(null)}>
+          {row(prefs.hideWatched, "Hide watched", "Titles you've watched stay out of feeds", () => setPrefs({ hideWatched: !prefs.hideWatched }))}
+          {row(prefs.hideForeign, "Only my languages", langs, () => setPrefs({ hideForeign: !prefs.hideForeign }))}
+          <div className="wl-pop__sep" />
+          <button type="button" className="wl-pop__item wl-pop__item--muted" onClick={() => navigate("/settings/watchlist/tmdb")}>
+            <Icon name="sliders" size={14} />
+            <span>Languages and region…</span>
+          </button>
+        </Popover>
+      )}
+    </>
+  );
+}
+
+export function Frame({ crumbs, children, title, subtitle, actions, feed }: { crumbs: Crumb[]; children: ReactNode; title?: ReactNode; subtitle?: ReactNode; actions?: ReactNode; feed?: boolean }) {
   return (
     <PageFrame
       crumbs={crumbs}
@@ -171,6 +210,7 @@ export function Frame({ crumbs, children, title, subtitle, actions }: { crumbs: 
       actions={
         <>
           {actions}
+          {feed && <FeedFilters />}
           <SearchBox />
         </>
       }
@@ -187,6 +227,8 @@ export function WatchlistPage({ subpath }: ModuleViewProps) {
   if (!config.data.configured) return <Setup canConfigure={config.data.canConfigure} />;
   const detail = /^\/(movie|tv)\/(\d+)/.exec(subpath);
   if (detail) return <DetailPage key={subpath} type={detail[1] as "movie" | "tv"} id={Number(detail[2])} />;
+  const person = /^\/person\/(\d+)/.exec(subpath);
+  if (person) return <PersonPage key={subpath} id={Number(person[1])} />;
   if (subpath.startsWith("/movies")) return <BrowsePage type="movie" />;
   if (subpath.startsWith("/tv")) return <BrowsePage type="tv" />;
   if (subpath.startsWith("/anime")) return <AnimePage />;
@@ -310,9 +352,10 @@ function Home() {
   const recommended = useRecommended(hasLibrary);
   const upcoming = useUpcoming(hasLibrary);
   const watching = lib.data?.entries.filter(isContinuing).map(entryToMedia);
-  const hero = trending.data?.results.find((m) => m.backdropPath) ?? trending.data?.results[0];
+  const visible = useWatchedFilter()(trending.data?.results ?? []);
+  const hero = visible.find((m) => m.backdropPath) ?? visible[0];
   return (
-    <Frame crumbs={["Watchlist"]}>
+    <Frame crumbs={["Watchlist"]} feed>
       {hero && <Hero media={hero} />}
       {watching && watching.length > 0 && <MediaRow title="Continue watching" items={watching} to={`${BASE}/library?status=watching`} />}
       {upcoming.data && upcoming.data.length > 0 && (

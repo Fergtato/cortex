@@ -1,4 +1,4 @@
-import type { CastMember, Episode, Genre, MediaDetails, MediaSummary, MediaType, NextEpisode, Paged, PersonDetails, SeasonSummary } from "../shared/types";
+import type { CastMember, CrewCredit, Episode, Genre, MediaDetails, MediaSummary, MediaType, NextEpisode, Paged, PersonDetails, Provider, SeasonSummary, WatchProviders } from "../shared/types";
 
 /*
  * TMDB client for the Watchlist server. The key never reaches the browser:
@@ -172,6 +172,16 @@ export function airedEpisodeCount(d: MediaDetails): number | null {
   return n;
 }
 
+const SOCIALS = [
+  ["instagram_id", "instagram", "https://www.instagram.com/"],
+  ["twitter_id", "x", "https://x.com/"],
+  ["tiktok_id", "tiktok", "https://www.tiktok.com/@"],
+  ["facebook_id", "facebook", "https://www.facebook.com/"],
+  ["youtube_id", "youtube", "https://www.youtube.com/"],
+] as const;
+
+const byDateDesc = (a: { releaseDate: string }, b: { releaseDate: string }) => (b.releaseDate || "9999").localeCompare(a.releaseDate || "9999");
+
 export function toPerson(r: Raw): PersonDetails {
   const seen = new Set<string>();
   const credits = ((r.combined_credits?.cast ?? []) as Raw[])
@@ -187,8 +197,19 @@ export function toPerson(r: Raw): PersonDetails {
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
-    })
-    .sort((a, b) => b.voteCount - a.voteCount);
+    });
+  // One crew row per title, jobs joined.
+  const crewMap = new Map<string, CrewCredit>();
+  for (const c of (r.combined_credits?.crew ?? []) as Raw[]) {
+    const s = toSummary(c);
+    if (!s) continue;
+    const k = `${s.mediaType}:${s.id}`;
+    const cur = crewMap.get(k);
+    if (cur) {
+      if (c.job && !cur.job.split(", ").includes(c.job)) cur.job += `, ${c.job}`;
+    } else crewMap.set(k, { ...s, job: c.job ?? "", department: c.department ?? "" });
+  }
+  const ext = r.external_ids ?? {};
   return {
     id: r.id,
     name: r.name,
@@ -198,6 +219,24 @@ export function toPerson(r: Raw): PersonDetails {
     deathday: r.deathday ?? null,
     placeOfBirth: r.place_of_birth ?? null,
     knownForDepartment: r.known_for_department ?? "",
-    credits: credits.slice(0, 40),
+    alsoKnownAs: ((r.also_known_as ?? []) as string[]).slice(0, 8),
+    gender: r.gender ?? 0,
+    homepage: typeof r.homepage === "string" && /^https?:\/\//i.test(r.homepage) ? r.homepage : null,
+    imdbId: r.imdb_id ?? ext.imdb_id ?? null,
+    socials: SOCIALS.filter(([k]) => typeof ext[k] === "string" && ext[k]).map(([k, kind, base]) => ({ kind, url: base + encodeURIComponent(ext[k]) })),
+    photos: ((r.images?.profiles ?? []) as Raw[]).map((p) => p.file_path as string).filter((p) => p && p !== r.profile_path).slice(0, 12),
+    knownFor: [...credits].sort((a, b) => b.voteCount - a.voteCount).slice(0, 20),
+    credits: [...credits].sort(byDateDesc).slice(0, 400),
+    crew: [...crewMap.values()].sort(byDateDesc).slice(0, 200),
   };
+}
+
+const toProvider = (p: Raw): Provider => ({ id: p.provider_id, name: p.provider_name ?? "", logoPath: p.logo_path ?? null });
+
+/** The `watch/providers` block for one region (data from JustWatch, via TMDB). */
+export function toProviders(raw: Raw | undefined, region: string): WatchProviders {
+  const all = (raw?.results ?? {}) as Record<string, Raw>;
+  const r = all[region] ?? {};
+  const list = (k: string) => ((r[k] ?? []) as Raw[]).sort((a, b) => (a.display_priority ?? 99) - (b.display_priority ?? 99)).map(toProvider);
+  return { region, link: r.link ?? null, stream: list("flatrate"), free: list("free"), ads: list("ads"), rent: list("rent"), buy: list("buy"), regions: Object.keys(all).sort() };
 }

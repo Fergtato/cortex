@@ -2,11 +2,11 @@ import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { forUser, newId, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
-import type { CustomList, LibraryEntry, LibraryState, MediaDetails, MediaSummary, MediaType, Stats, TrackStatus, TypeStats, UpcomingItem, WatchEvent, WatchlistConfig } from "../shared/types";
-import { isAnime } from "../shared/types";
+import type { CustomList, LibraryEntry, LibraryState, MediaDetails, MediaSummary, MediaType, Paged, Stats, TrackStatus, TypeStats, UpcomingItem, WatchEvent, WatchlistConfig } from "../shared/types";
+import { isAnime, MOVIE_TO_TV, TV_TO_MOVIE } from "../shared/types";
 import { similarity, variants } from "./fuzzy";
 import { plexBase, PlexError, plexPin, plexPinToken, plexReach, plexSections, plexServers, plexWatched, type PlexIds, type PlexSection } from "./plex";
-import { airedEpisodeCount, TMDB_IMAGE_BASE, TmdbError, tmdbGet, toDetails, toEpisode, toPaged, toPerson, TTL } from "./tmdb";
+import { airedEpisodeCount, TMDB_IMAGE_BASE, TmdbError, tmdbGet, toDetails, toEpisode, toPaged, toPerson, toProviders, TTL } from "./tmdb";
 
 /*
  * Watchlist server: TMDB (instance key, cached, mapped) plus the person's
@@ -138,9 +138,44 @@ async function tmdb<T>(ctx: ServerContext, path: string, params: Record<string, 
   return tmdbGet<T>(key, path, { language: "en-GB", ...params }, ttl);
 }
 
+/** One cached TMDB call per title serves details and where to watch. */
+function rawDetails(ctx: ServerContext, type: MediaType, id: number): Promise<any> {
+  const append = type === "tv" ? "aggregate_credits,videos,recommendations,external_ids,watch/providers" : "credits,videos,recommendations,watch/providers";
+  return tmdb(ctx, `/${type}/${id}`, { append_to_response: append }, TTL.details);
+}
+
 async function details(ctx: ServerContext, type: MediaType, id: number): Promise<MediaDetails> {
-  const append = type === "tv" ? "aggregate_credits,videos,recommendations,external_ids" : "credits,videos,recommendations";
-  return toDetails(await tmdb(ctx, `/${type}/${id}`, { append_to_response: append }, TTL.details), type);
+  return toDetails(await rawDetails(ctx, type, id), type);
+}
+
+/** `?langs=en,ja`: only titles first made in these languages. Absent = everything. */
+function langsOf(c: Context): Set<string> | null {
+  const list = (c.req.query("langs") ?? "")
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter((x) => /^[a-z]{2}$/.test(x))
+    .slice(0, 40);
+  return list.length ? new Set(list) : null;
+}
+
+/** `?region=US` (the person's own) or this Cortex's default. */
+async function regionOf(ctx: ServerContext, c: Context): Promise<string> {
+  const r = (c.req.query("region") ?? "").toUpperCase();
+  return /^[A-Z]{2}$/.test(r) ? r : region(ctx);
+}
+
+/**
+ * A page of a TMDB list. With a language filter, each Cortex page reads two
+ * TMDB pages so a filtered page still holds about a page of titles.
+ */
+async function feedPage(ctx: ServerContext, path: string, params: Record<string, string | number | undefined>, page: number, type: MediaType | undefined, filter: ((m: MediaSummary) => boolean) | undefined, langs: Set<string> | null): Promise<Paged<MediaSummary>> {
+  if (!langs) return toPaged(await tmdb<any>(ctx, path, { ...params, page }, TTL.list), type, filter);
+  const keep = (m: MediaSummary) => langs.has(m.originalLanguage) && (!filter || filter(m));
+  const first = await tmdb<any>(ctx, path, { ...params, page: page * 2 - 1 }, TTL.list);
+  const total = Math.min(first.total_pages ?? 1, 500);
+  const second = total >= page * 2 ? await tmdb<any>(ctx, path, { ...params, page: page * 2 }, TTL.list).catch(() => null) : null;
+  const results = [...toPaged(first, type, keep).results, ...(second ? toPaged(second, type, keep).results : [])];
+  return { page, totalPages: Math.max(1, Math.ceil(total / 2)), totalResults: first.total_results ?? results.length, results };
 }
 
 /** Maps TMDB / config failures to clean JSON errors. */
@@ -260,7 +295,7 @@ const noAnime = (m: MediaSummary) => !isAnime(m);
 
 function emptyType(): TypeStats {
   const z = () => ({ count: 0, minutes: 0 });
-  return { week: z(), sixMonths: z(), year: z(), lifetime: z(), monthly: [], topGenres: [] };
+  return { week: z(), sixMonths: z(), year: z(), lifetime: z(), monthly: [], topGenres: [], titles: 0 };
 }
 
 // ----------------------------------------------------------------- routes
@@ -317,38 +352,81 @@ function routes(ctx: ServerContext) {
       if (!(type === "movie" ? MOVIE_LISTS : TV_LISTS).includes(category)) return bad(c, "Unknown list");
       const page = Number(c.req.query("page")) || 1;
       const path = category === "trending" ? `/trending/${type}/week` : `/${type}/${category}`;
-      const raw = await tmdb<any>(ctx, path, { page, region: category === "upcoming" || category === "now_playing" ? await region(ctx) : undefined }, TTL.list);
-      return c.json(toPaged(raw, type, noAnime));
+      const params = { region: category === "upcoming" || category === "now_playing" ? await regionOf(ctx, c) : undefined };
+      return c.json(await feedPage(ctx, path, params, page, type, noAnime, langsOf(c)));
     }),
   );
 
   app.get("/tmdb/trending", (c) =>
-    guard(c, async () => c.json(toPaged(await tmdb<any>(ctx, "/trending/all/week", { page: Number(c.req.query("page")) || 1 }, TTL.list), undefined, noAnime))),
+    guard(c, async () => c.json(await feedPage(ctx, "/trending/all/week", {}, Number(c.req.query("page")) || 1, undefined, noAnime, langsOf(c)))),
   );
+
+  /** Discover's TMDB query for one type. `genre` overrides the requested one (for "all"); null leaves that type out. */
+  const discoverParams = (type: MediaType, q: Record<string, string>, langs: Set<string> | null, genre?: string | null) => {
+    const anime = q.anime === "1";
+    const g = genre === undefined ? q.genre : genre;
+    const sorts: Record<string, string> = { popular: "popularity.desc", rating: "vote_average.desc", newest: type === "movie" ? "primary_release_date.desc" : "first_air_date.desc", title: type === "movie" ? "title.asc" : "name.asc" };
+    // One language: TMDB filters it exactly, no need for the two-page read.
+    const oneLang = !anime && langs?.size === 1 ? [...langs][0] : undefined;
+    const params: Record<string, string | number | undefined> = {
+      sort_by: sorts[q.sort ?? "popular"] ?? sorts.popular,
+      with_genres: anime ? [16, g].filter(Boolean).join(",") : g || undefined,
+      with_original_language: anime ? "ja" : oneLang,
+      "vote_average.gte": q.minRating || undefined,
+      // Rating/newest sorts drown in obscure titles without a vote floor.
+      "vote_count.gte": q.sort === "rating" ? 200 : q.sort === "newest" ? 10 : undefined,
+      [type === "movie" ? "primary_release_year" : "first_air_date_year"]: q.year || undefined,
+      [type === "movie" ? "primary_release_date.lte" : "first_air_date.lte"]: q.sort === "newest" ? today() : undefined,
+      with_status: anime && q.airing === "1" ? "0" : undefined,
+    };
+    return { params, langs: anime || oneLang ? null : langs, filter: anime ? undefined : noAnime };
+  };
 
   /** Discover with filters. `anime=1` restricts to Japanese animation; otherwise anime is left out. */
   app.get("/tmdb/discover/:type", (c) =>
     guard(c, async () => {
-      const type = MEDIA.parse(c.req.param("type"));
       const q = c.req.query();
-      const anime = q.anime === "1";
-      const sorts: Record<string, string> = { popular: "popularity.desc", rating: "vote_average.desc", newest: type === "movie" ? "primary_release_date.desc" : "first_air_date.desc", title: type === "movie" ? "title.asc" : "name.asc" };
-      const params: Record<string, string | number | undefined> = {
-        page: Number(q.page) || 1,
-        sort_by: sorts[q.sort ?? "popular"] ?? sorts.popular,
-        with_genres: anime ? [16, q.genre].filter(Boolean).join(",") : q.genre || undefined,
-        with_original_language: anime ? "ja" : undefined,
-        "vote_average.gte": q.minRating || undefined,
-        // Rating/newest sorts drown in obscure titles without a vote floor.
-        "vote_count.gte": q.sort === "rating" ? 200 : q.sort === "newest" ? 10 : undefined,
-        [type === "movie" ? "primary_release_year" : "first_air_date_year"]: q.year || undefined,
-        [type === "movie" ? "primary_release_date.lte" : "first_air_date.lte"]: q.sort === "newest" ? today() : undefined,
-        with_status: anime && q.airing === "1" ? "0" : undefined,
-      };
-      const raw = await tmdb<any>(ctx, `/discover/${type}`, params, TTL.list);
-      return c.json(toPaged(raw, type, anime ? undefined : noAnime));
+      const page = Number(q.page) || 1;
+      if (c.req.param("type") === "all") return c.json(await discoverAll(c, q, page));
+      const type = MEDIA.parse(c.req.param("type"));
+      const d = discoverParams(type, q, langsOf(c));
+      return c.json(await feedPage(ctx, `/discover/${type}`, d.params, page, type, d.filter, d.langs));
     }),
   );
+
+  /** Movies and TV together. A genre maps to the nearest one on the other side, or leaves that side out. */
+  const discoverAll = async (c: Context<AppEnv>, q: Record<string, string>, page: number): Promise<Paged<MediaSummary>> => {
+    const id = Number(q.genre);
+    const genreFor = (type: MediaType): string | null | undefined => {
+      if (!q.genre) return undefined;
+      const native = type === "movie" ? id in MOVIE_TO_TV : id in TV_TO_MOVIE;
+      if (native) return q.genre;
+      return type === "movie" ? (TV_TO_MOVIE[id] ?? null) : (MOVIE_TO_TV[id] ?? null);
+    };
+    const langs = langsOf(c);
+    const empty: Paged<MediaSummary> = { page, totalPages: 0, totalResults: 0, results: [] };
+    const [movies, tv] = await Promise.all(
+      (["movie", "tv"] as const).map((type) => {
+        const g = genreFor(type);
+        if (g === null) return empty;
+        const d = discoverParams(type, q, langs, g);
+        return feedPage(ctx, `/discover/${type}`, d.params, page, type, d.filter, d.langs).catch(() => empty);
+      }),
+    );
+    let results: MediaSummary[];
+    if (q.sort === "rating") results = [...movies.results, ...tv.results].sort((a, b) => b.rating - a.rating);
+    else if (q.sort === "newest") results = [...movies.results, ...tv.results].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
+    else if (q.sort === "title") results = [...movies.results, ...tv.results].sort((a, b) => a.title.localeCompare(b.title));
+    else {
+      // Popular: alternate, so neither side buries the other.
+      results = [];
+      for (let i = 0; i < Math.max(movies.results.length, tv.results.length); i++) {
+        if (movies.results[i]) results.push(movies.results[i]);
+        if (tv.results[i]) results.push(tv.results[i]);
+      }
+    }
+    return { page, totalPages: Math.max(movies.totalPages, tv.totalPages), totalResults: movies.totalResults + tv.totalResults, results };
+  };
 
   app.get("/tmdb/search", (c) =>
     guard(c, async () => {
@@ -401,7 +479,17 @@ function routes(ctx: ServerContext) {
     }),
   );
 
-  app.get("/tmdb/person/:id", (c) => guard(c, async () => c.json(toPerson(await tmdb<any>(ctx, `/person/${Number(c.req.param("id"))}`, { append_to_response: "combined_credits" }, TTL.details)))));
+  app.get("/tmdb/person/:id", (c) =>
+    guard(c, async () => c.json(toPerson(await tmdb<any>(ctx, `/person/${Number(c.req.param("id"))}`, { append_to_response: "combined_credits,external_ids,images" }, TTL.details)))),
+  );
+
+  /** Where to watch in the person's region (JustWatch data via TMDB; the page must credit JustWatch). */
+  app.get("/tmdb/providers/:type/:id", (c) =>
+    guard(c, async () => {
+      const raw = await rawDetails(ctx, MEDIA.parse(c.req.param("type")), Number(c.req.param("id")));
+      return c.json(toProviders(raw["watch/providers"], await regionOf(ctx, c)));
+    }),
+  );
 
   // ---- library
   app.get("/library", async (c) => {
@@ -647,6 +735,7 @@ function routes(ctx: ServerContext) {
         const inMonth = evs.filter((e) => e.watchedAt.startsWith(m));
         return { month: m, count: inMonth.length, minutes: inMonth.reduce((n, e) => n + e.runtime, 0) };
       });
+      s.titles = seenTitles.size;
       s.topGenres = [...genreCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, count]) => ({ id, count }));
     }
     stats.recent = events.slice(0, 20).map((e) => {
@@ -695,6 +784,7 @@ function routes(ctx: ServerContext) {
       const u = forUser(ctx.db, uid);
       const lib = (await u.selectFrom(T.entries).select(["media_type", "tmdb_id", "status", "rating", "updated_at"]).execute()) as any[];
       const inLib = new Set(lib.map((e) => `${e.media_type}:${num(e.tmdb_id)}`));
+      const langs = langsOf(c);
       const seeds = lib
         .filter((e) => e.status !== "watchlist" && (e.rating === null || num(e.rating) >= 6))
         .sort((a, b) => num(b.rating) - num(a.rating) || String(b.updated_at).localeCompare(String(a.updated_at)))
@@ -706,7 +796,7 @@ function routes(ctx: ServerContext) {
             const d = await details(ctx, s.media_type, num(s.tmdb_id));
             for (const r of d.recommendations) {
               const k = `${r.mediaType}:${r.id}`;
-              if (inLib.has(k) || isAnime(r)) continue;
+              if (inLib.has(k) || isAnime(r) || (langs && !langs.has(r.originalLanguage))) continue;
               const cur = tally.get(k) ?? { m: r, n: 0 };
               cur.n++;
               tally.set(k, cur);

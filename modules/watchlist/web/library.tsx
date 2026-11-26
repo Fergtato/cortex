@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useDialog, useRouter } from "@cortex/core";
 import { BarChart, Button, Grid, Panel, RankedBars, Segmented, Stat } from "@cortex/ui";
 import { isAnime, isCaughtUp, STATUS_LABELS, type LibraryEntry, type MediaType, type TrackStatus, type TypeStats } from "../shared/types";
@@ -9,65 +8,116 @@ import { Frame, UpcomingCard } from "./views";
 const hours = (min: number) => (min >= 600 ? `${Math.round(min / 60)}` : (Math.round(min / 6) / 10).toString());
 const monthShort = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString(undefined, { month: "short" });
 
-function StatsPanel({ s, kind }: { s: TypeStats; kind: MediaType }) {
-  const genres = useGenreNames();
-  const unit = kind === "movie" ? "movies" : "episodes";
-  const current = s.monthly[s.monthly.length - 1]?.month;
-  const tiles: [string, { count: number; minutes: number }][] = [
-    ["This week", s.week],
-    ["6 months", s.sixMonths],
-    ["This year", s.year],
-    ["All time", s.lifetime],
-  ];
+type Period = { count: number; minutes: number };
+
+/** Four period tiles, the monthly chart and top genres for one slice of the stats. */
+function StatsBlock({ periods, monthly, genres, unit, chartLabel }: { periods: [string, Period, string][]; monthly: { month: string; minutes: number }[]; genres: { label: string; value: number }[]; unit?: string; chartLabel: string }) {
+  const current = monthly[monthly.length - 1]?.month;
   return (
     <>
-      {tiles.map(([label, p]) => (
+      {periods.map(([label, p, footer]) => (
         <Panel key={label} span={3} label={label}>
-          <Stat value={hours(p.minutes)} unit="hours" footer={<span>{p.count.toLocaleString()} {unit}</span>} />
+          <Stat value={hours(p.minutes)} unit="hours" footer={<span>{footer || `${p.count.toLocaleString()} ${unit}`}</span>} />
         </Panel>
       ))}
       <Panel span={8} label="Hours watched" meta="Last 12 months">
         <BarChart
-          label={`Hours of ${kind === "movie" ? "movies" : "TV"} watched per month`}
-          bars={s.monthly.map((m) => ({ key: m.month, label: monthShort(m.month), value: m.minutes / 60, highlight: m.month === current }))}
+          label={chartLabel}
+          bars={monthly.map((m) => ({ key: m.month, label: monthShort(m.month), value: m.minutes / 60, highlight: m.month === current }))}
           format={(v) => `${hours(v * 60)} h`}
           formatTick={(v) => `${Math.round(v)}h`}
           height={180}
         />
       </Panel>
       <Panel span={4} label="Top genres">
-        <RankedBars rows={s.topGenres.map((g) => ({ id: String(g.id), label: genres.get(g.id) ?? `Genre ${g.id}`, value: g.count }))} format={(v) => `${v}`} emptyText="Watch something to see your genres." />
+        <RankedBars rows={genres.slice(0, 6).map((g) => ({ id: g.label, label: g.label, value: g.value }))} format={(v) => `${v}`} emptyText="Watch something to see your genres." />
       </Panel>
     </>
   );
 }
 
+const PERIODS = [
+  ["This week", "week"],
+  ["6 months", "sixMonths"],
+  ["This year", "year"],
+  ["All time", "lifetime"],
+] as const;
+
+function TypeBlock({ s, kind }: { s: TypeStats; kind: MediaType }) {
+  const names = useGenreNames();
+  const unit = kind === "movie" ? "movies" : "episodes";
+  return (
+    <StatsBlock
+      periods={PERIODS.map(([label, k]) => [label, s[k], ""] as [string, Period, string])}
+      unit={unit}
+      monthly={s.monthly}
+      genres={s.topGenres.map((g) => ({ label: names.get(g.id) ?? `Genre ${g.id}`, value: g.count }))}
+      chartLabel={`Hours of ${kind === "movie" ? "movies" : "TV"} watched per month`}
+    />
+  );
+}
+
+/** One page: everything together first, then TV and movies on their own. */
 export function StatsPage() {
   const { navigate } = useRouter();
   const stats = useStats();
-  const [statsKind, setStatsKind] = useState<MediaType>("tv");
-  return (
-    <Frame
-      crumbs={["Watchlist", "Stats"]}
-      actions={
-        <Segmented
-          size="sm"
-          aria-label="Stats type"
-          options={[
-            { value: "tv", label: "TV" },
-            { value: "movie", label: "Movies" },
-          ]}
-          value={statsKind}
-          onChange={(v) => setStatsKind(v as MediaType)}
-        />
+  const names = useGenreNames();
+  const s = stats.data;
+  const both = s
+    ? {
+        periods: PERIODS.map(([label, k]) => [label, { count: s.tv[k].count + s.movie[k].count, minutes: s.tv[k].minutes + s.movie[k].minutes }, `${s.tv[k].count.toLocaleString()} episodes · ${s.movie[k].count.toLocaleString()} movies`] as [string, Period, string]),
+        monthly: s.tv.monthly.map((m, i) => ({ month: m.month, minutes: m.minutes + (s.movie.monthly[i]?.minutes ?? 0) })),
+        // Movie and TV genre lists overlap by name ("Drama" is both); merge on the name.
+        genres: (() => {
+          const m = new Map<string, number>();
+          for (const g of [...s.tv.topGenres, ...s.movie.topGenres]) {
+            const n = names.get(g.id) ?? `Genre ${g.id}`;
+            m.set(n, (m.get(n) ?? 0) + g.count);
+          }
+          return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value }));
+        })(),
       }
-    >
+    : null;
+  const yearHours = s ? (s.tv.year.minutes + s.movie.year.minutes) / 60 : 0;
+  return (
+    <Frame crumbs={["Watchlist", "Stats"]}>
+      {s && both && (
+        <>
+          <h2 className="cx-label wl-stats__head">Everything</h2>
+          <Grid>
+            <StatsBlock {...both} chartLabel="Hours of TV and movies watched per month" />
+            <Panel span={3} label="Shows watched">
+              <Stat value={String(s.tv.titles)} footer={<span>{s.tv.lifetime.count.toLocaleString()} episodes</span>} />
+            </Panel>
+            <Panel span={3} label="Movies watched">
+              <Stat value={String(s.movie.titles)} footer={<span>{s.movie.lifetime.count.toLocaleString()} viewings</span>} />
+            </Panel>
+            <Panel span={3} label="Weekly average">
+              <Stat value={hours((yearHours / 52) * 60)} unit="hours" footer={<span>Over the last year</span>} />
+            </Panel>
+            <Panel span={3} label="TV share">
+              <Stat
+                value={String(s.tv.lifetime.minutes + s.movie.lifetime.minutes ? Math.round((s.tv.lifetime.minutes / (s.tv.lifetime.minutes + s.movie.lifetime.minutes)) * 100) : 0)}
+                unit="%"
+                footer={<span>of all time watched</span>}
+              />
+            </Panel>
+          </Grid>
+          <h2 className="cx-label wl-stats__head">TV</h2>
+          <Grid>
+            <TypeBlock s={s.tv} kind="tv" />
+          </Grid>
+          <h2 className="cx-label wl-stats__head">Movies</h2>
+          <Grid>
+            <TypeBlock s={s.movie} kind="movie" />
+          </Grid>
+        </>
+      )}
       <Grid>
-        {stats.data && <StatsPanel s={stats.data[statsKind]} kind={statsKind} />}
         <Panel span={12} label="Recent activity" flush>
-          {stats.data?.recent.length ? (
+          {s?.recent.length ? (
             <ul className="wl-activity">
-              {stats.data.recent.slice(0, 20).map((e) => (
+              {s.recent.slice(0, 20).map((e) => (
                 <li key={e.id}>
                   <button type="button" className="wl-activity__title" onClick={() => navigate(titlePath({ mediaType: e.mediaType, id: e.tmdbId }))}>
                     {e.title}
@@ -78,7 +128,7 @@ export function StatsPage() {
               ))}
             </ul>
           ) : (
-            <p className="wl-empty wl-pad">Nothing watched yet.</p>
+            <p className="wl-empty wl-pad">{s ? "Nothing watched yet." : "Loading…"}</p>
           )}
         </Panel>
       </Grid>
@@ -121,10 +171,10 @@ export function LibraryPage() {
   const entries = lib.data?.entries ?? [];
   const onShelf = entries.filter((e) => (shelf === "anime" ? isAnime(e) : e.mediaType === shelf && !isAnime(e)));
   const byKey = new Map(entries.map((e) => [`${e.mediaType}:${e.tmdbId}`, e]));
-  const shelfItems = onShelf
-    .filter((e) => e.status === status)
-    .sort(SORTS[sort]?.cmp ?? SORTS.updated.cmp)
-    .map(entryToMedia);
+  const shelfEntries = onShelf.filter((e) => e.status === status).sort(SORTS[sort]?.cmp ?? SORTS.updated.cmp);
+  // Watching: shows with every aired episode watched wait in their own section.
+  const caughtUp = status === "watching" ? shelfEntries.filter(isCaughtUp).map(entryToMedia) : [];
+  const shelfItems = (status === "watching" ? shelfEntries.filter((e) => !isCaughtUp(e)) : shelfEntries).map(entryToMedia);
   const subtitle = (m: { mediaType: string; id: number; releaseDate: string }) => {
     const e = byKey.get(`${m.mediaType}:${m.id}`);
     if (!e) return undefined;
@@ -176,8 +226,23 @@ export function LibraryPage() {
             </select>
           </label>
         </header>
-        <MediaGrid items={shelfItems} subtitle={subtitle} empty={`Nothing on your ${STATUS_LABELS[status].toLowerCase()} shelf yet.`} />
+        <MediaGrid
+          items={shelfItems}
+          subtitle={subtitle}
+          keepWatched
+          empty={caughtUp.length ? "You're up to date with everything you're watching." : `Nothing on your ${STATUS_LABELS[status].toLowerCase()} shelf yet.`}
+        />
       </section>
+
+      {caughtUp.length > 0 && (
+        <section className="wl-section">
+          <header className="wl-row__head">
+            <h2 className="cx-label">Caught up · {caughtUp.length}</h2>
+            <span className="wl-muted wl-small wl-caught__hint">Every aired episode watched. Waiting for new ones.</span>
+          </header>
+          <MediaGrid items={caughtUp} subtitle={subtitle} keepWatched />
+        </section>
+      )}
 
       <section className="wl-section">
         <header className="wl-row__head">
@@ -269,7 +334,7 @@ export function ListPage({ id }: { id: string }) {
         </>
       }
     >
-      <MediaGrid items={list.items.map(entryToMedia)} empty="This list is empty. Use the ⋯ button on any poster to add to it." />
+      <MediaGrid items={list.items.map(entryToMedia)} keepWatched empty="This list is empty. Use the ⋯ button on any poster to add to it." />
     </Frame>
   );
 }

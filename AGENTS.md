@@ -117,10 +117,19 @@ its last commit if you need to look something up.
   code. Images come from `config.imageBase`. Test against the fake TMDB via
   `TMDB_API_BASE` / `TMDB_IMAGE_BASE`. TMDB's terms require the attribution
   shown on the setup screen; keep it. Poster cards file a title in one click
-  (status buttons). Discover's skips persist in `watchlist_dismissed`. The
+  (status buttons); clicking a poster opens its page and the eye button
+  (top left) opens `PeekModal`. Where to watch (`/tmdb/providers`, from the
+  same cached details call) is JustWatch data: keep the "Data from
+  JustWatch" credit. Per-person prefs (region, languages, hide foreign,
+  hide watched) live in `UserSettings.modules.watchlist` (`usePrefs`).
+  `useFeedQuery` adds `region`/`langs` to feed requests, and the server
+  applies them only to feeds (never search or anime). With `langs`, a feed
+  page reads two TMDB pages so it isn't half empty. Hide watched filters on
+  the client in `MediaRow`/`MediaGrid`; pass `keepWatched` for the library,
+  lists and search. Discover's skips persist in `watchlist_dismissed`. The
   Plex import (`server/plex.ts`) signs in with Plex's PIN flow, or takes an
   address and token, never stores tokens, and skips events already logged.
-  Clicking a poster opens `PeekModal`. Statuses: watchlist, watching,
+  People have their own page (`/watchlist/person/<id>`). Statuses: watchlist, watching,
   completed, dropped (shown as "Stopped", never revived by `recomputeTv`).
   `isContinuing` / `isCaughtUp` decide Continue watching. Search fallbacks
   live in `server/fuzzy.ts`; test them against real TMDB.
@@ -235,7 +244,7 @@ docker compose up -d --build   # the one-container image on :8080
 - `packages/ui/src/theme/`: theme schema, engine, `ThemeScope`
 - `packages/core/src/module.ts`, `packages/core/src/server/index.ts`: module contracts
 - `modules/home/web`: `index.tsx` (Provider, sidebar, page), `store.ts`, `components/Dashboard*`, `widgets/` (generic widgets); `modules/home/server`
-- `modules/watchlist`: `server/` (tmdb.ts client/cache/mappers, index.ts library/stats/upcoming), `shared/types.ts`, `web/` (views, browse, detail, library, components, settings, widgets)
+- `modules/watchlist`: `server/` (tmdb.ts client/cache/mappers, index.ts library/stats/upcoming), `shared/types.ts` (types, prefs, regions, movie↔TV genre map), `web/` (views, browse, detail, person, library, components, settings, widgets)
 - `modules/recipes`: `server/index.ts` (tables, API, backup), `shared/types.ts` (parsing, scaling, `schedule`), `server/import.ts` (link import), `web/` (`views.tsx`, `recipe.tsx` page + timeline, `cook.tsx`, `editor.tsx`, `plan.tsx`, `importer.tsx`, `hero.tsx`)
 - `modules/finance`: `server/index.ts` (schema, API, summaries, import, backup), `shared/` (types, money), `web/` (`views.tsx`, `pages.tsx`, `import.tsx`, `widgets.tsx`)
 - `apps/server/src/connections.ts`: connections + the guarded proxy

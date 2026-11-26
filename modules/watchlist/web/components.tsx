@@ -2,12 +2,15 @@ import React, { useEffect, useLayoutEffect, useRef, useState, type ReactNode } f
 import { createPortal } from "react-dom";
 import { useDialog, useRouter } from "@cortex/core";
 import { Badge, Button, Icon } from "@cortex/ui";
-import { STATUS_LABELS, type LibraryEntry, type MediaSummary, type MediaType, type TrackStatus } from "../shared/types";
-import { libApi, markWatched, useConfig, useDetails, useEntryMap, useGenreNames, useLibMutation, useLibrary, usePerson } from "./data";
+import { isCaughtUp, STATUS_LABELS, type LibraryEntry, type MediaSummary, type MediaType, type TrackStatus } from "../shared/types";
+import { libApi, markWatched, useConfig, useDetails, useEntryMap, useGenreNames, useLibMutation, useLibrary, usePrefs, useProviders, useWatchedFilter } from "./data";
 
 export const BASE = "/watchlist";
 export const titlePath = (m: { mediaType: MediaType; id: number }) => `${BASE}/${m.mediaType}/${m.id}`;
 export const year = (d: string) => (d ? d.slice(0, 4) : "");
+export const personPath = (id: number) => `${BASE}/person/${id}`;
+/** The search page, browsing one genre. */
+export const genrePath = (type: MediaType, genreId: number) => `${BASE}/search?type=${type}&genre=${genreId}`;
 
 /* ----------------------------------------------------------------- images */
 
@@ -170,12 +173,14 @@ const QUICK: { status: TrackStatus; icon: "bell" | "clock" | "check" }[] = [
 ];
 
 /**
- * Poster card. Hovering shows one button per status (one click to file it)
- * plus a menu for custom lists; the current status is lit and clicking it
- * again takes the title out of the library.
+ * Poster card. Clicking opens the title's page; the eye (top left) opens a
+ * quick peek instead. Hovering shows one button per status (one click to
+ * file it) plus a menu for custom lists; the current status is lit and
+ * clicking it again takes the title out of the library.
  */
 export function MediaCard({ media, subtitle }: { media: MediaSummary; subtitle?: ReactNode }) {
   const dialog = useDialog();
+  const { navigate } = useRouter();
   const entry = useEntryMap().get(`${media.mediaType}:${media.id}`);
   const more = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -193,11 +198,11 @@ export function MediaCard({ media, subtitle }: { media: MediaSummary; subtitle?:
 
   return (
     <div className={`wl-card${entry ? ` is-${entry.status}` : ""}${open ? " is-open" : ""}`}>
-      <button type="button" className="wl-card__hit" onClick={() => setPeek(true)} aria-label={`${media.title}${year(media.releaseDate) ? ` (${year(media.releaseDate)})` : ""}`}>
+      <button type="button" className="wl-card__hit" onClick={() => navigate(titlePath(media))} aria-label={`${media.title}${year(media.releaseDate) ? ` (${year(media.releaseDate)})` : ""}`}>
         <Poster path={media.posterPath} title={media.title} />
         {entry && (
-          <span className="wl-card__status">
-            <Badge tone={entry.status === "completed" ? "positive" : entry.status === "watching" ? "accent" : "neutral"}>{STATUS_LABELS[entry.status]}</Badge>
+          <span className={`wl-card__status${progress ? " has-progress" : ""}`}>
+            <Badge tone={entry.status === "completed" ? "positive" : entry.status === "watching" && !isCaughtUp(entry) ? "accent" : "neutral"}>{isCaughtUp(entry) ? "Caught up" : STATUS_LABELS[entry.status]}</Badge>
           </span>
         )}
         {progress !== null && progress > 0 && (
@@ -205,6 +210,9 @@ export function MediaCard({ media, subtitle }: { media: MediaSummary; subtitle?:
             <span style={{ width: `${progress * 100}%` }} />
           </span>
         )}
+      </button>
+      <button type="button" className="wl-card__btn wl-card__peek" title="Peek" aria-label={`Peek at ${media.title}`} onClick={() => setPeek(true)}>
+        <Icon name="eye" size={14} strokeWidth={2} />
       </button>
       <div className="wl-card__actions" role="group" aria-label={`Add ${media.title}`}>
         {QUICK.map((q) => {
@@ -274,7 +282,7 @@ export function PeekModal({ media, onClose }: { media: MediaSummary; onClose: ()
     d && media.mediaType === "tv" ? ((n) => `${n} season${n === 1 ? "" : "s"}`)(d.seasons.filter((x) => x.seasonNumber > 0).length) : null,
     d?.status && media.mediaType === "tv" ? d.status : null,
   ].filter(Boolean);
-  const genreNames = d ? d.genres.map((g) => g.name) : media.genreIds.map((g) => genres.get(g)).filter(Boolean);
+  const genreList = d ? d.genres : media.genreIds.map((id) => ({ id, name: genres.get(id) ?? "" })).filter((g) => g.name);
   const statuses: TrackStatus[] = media.mediaType === "tv" ? ["watchlist", "watching", "completed", "dropped"] : ["watchlist", "completed"];
   const progress = entry && media.mediaType === "tv" && entry.airedEpisodes ? `${entry.watchedCount} of ${entry.airedEpisodes} episodes` : null;
 
@@ -297,12 +305,18 @@ export function PeekModal({ media, onClose }: { media: MediaSummary; onClose: ()
           <div className="wl-peek__info">
             <span className="cx-label">{facts.join(" · ")}</span>
             <h2 className="wl-peek__title">{media.title}</h2>
-            <span className="wl-muted wl-small">
-              {media.rating > 0 && <span className="wl-rating">★ {media.rating.toFixed(1)}</span>} {genreNames.slice(0, 4).join(" · ")}
+            <span className="wl-muted wl-small wl-peek__genres">
+              {media.rating > 0 && <span className="wl-rating">★ {media.rating.toFixed(1)}</span>}
+              {genreList.slice(0, 4).map((g) => (
+                <button key={g.id} type="button" className="wl-taglink" onClick={() => navigate(genrePath(media.mediaType, g.id))}>
+                  {g.name}
+                </button>
+              ))}
             </span>
             {d?.tagline && <p className="wl-tagline">{d.tagline}</p>}
             <p className="wl-peek__overview">{(d?.overview ?? media.overview) || "No overview yet."}</p>
             {progress && <span className="wl-muted wl-small">{progress}</span>}
+            <StreamingLine media={media} />
             <div className="wl-peek__actions" role="group" aria-label="Status">
               {statuses.map((s) => (
                 <Button key={s} size="sm" variant={entry?.status === s ? "primary" : "secondary"} aria-pressed={entry?.status === s} onClick={() => choose(s)} disabled={setStatus.isPending || remove.isPending}>
@@ -373,8 +387,10 @@ export function useGridColumns(ref: React.RefObject<HTMLElement>, mounted: boole
  * A titled section showing one line of posters. "See all" opens the full
  * page when there is one (`to`), otherwise expands the section in place.
  */
-export function MediaRow({ title, items, loading, to, empty, lines = 1 }: { title: string; items: MediaSummary[] | undefined; loading?: boolean; to?: string; empty?: string; lines?: number }) {
+export function MediaRow({ title, items: all, loading, to, empty, lines = 1, keepWatched }: { title: string; items: MediaSummary[] | undefined; loading?: boolean; to?: string; empty?: string; lines?: number; keepWatched?: boolean }) {
   const { navigate } = useRouter();
+  const hideWatched = useWatchedFilter();
+  const items = all && !keepWatched ? hideWatched(all) : all;
   const grid = useRef<HTMLDivElement>(null);
   const hidden = !loading && !!items && !items.length && !empty;
   const cols = useGridColumns(grid, !hidden);
@@ -408,8 +424,10 @@ export function MediaRow({ title, items, loading, to, empty, lines = 1 }: { titl
 }
 
 /** A responsive poster grid that loads the next page when its end scrolls into view. */
-export function MediaGrid({ items, hasMore, loadMore, loading, empty, subtitle }: { items: MediaSummary[]; hasMore?: boolean; loadMore?: () => void; loading?: boolean; empty?: string; subtitle?: (m: MediaSummary) => ReactNode }) {
+export function MediaGrid({ items: all, hasMore, loadMore, loading, empty, subtitle, keepWatched }: { items: MediaSummary[]; hasMore?: boolean; loadMore?: () => void; loading?: boolean; empty?: string; subtitle?: (m: MediaSummary) => ReactNode; keepWatched?: boolean }) {
   const sentinel = useRef<HTMLDivElement>(null);
+  const hideWatched = useWatchedFilter();
+  const items = keepWatched ? all : hideWatched(all);
   useEffect(() => {
     if (!hasMore || !loadMore || !sentinel.current) return;
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && loadMore(), { rootMargin: "600px" });
@@ -438,41 +456,37 @@ export function MediaGrid({ items, hasMore, loadMore, loading, empty, subtitle }
   );
 }
 
-/* ----------------------------------------------------------- PersonModal */
+/* -------------------------------------------------------- where to watch */
 
-export function PersonModal({ id, onClose }: { id: number; onClose: () => void }) {
-  const person = usePerson(id);
-  const entries = useEntryMap();
+/** Provider logos, each titled with its name. */
+export function ProviderLogos({ providers, size = 32 }: { providers: { id: number; name: string; logoPath: string | null }[]; size?: number }) {
   const img = useImg();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  const p = person.data;
-  const seen = p?.credits.filter((c) => entries.has(`${c.mediaType}:${c.id}`)) ?? [];
-  const age = p?.birthday ? Math.floor(((p.deathday ? Date.parse(p.deathday) : Date.now()) - Date.parse(p.birthday)) / (365.25 * 86_400_000)) : null;
-  return createPortal(
-    <div className="cx-dialog-scrim" onMouseDown={onClose}>
-      <div className="cx-dialog wl-person" role="dialog" aria-modal="true" aria-label={p?.name ?? "Person"} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="wl-person__head">
-          <span className="wl-person__photo">{img(p?.profilePath, "w185") ? <img src={img(p?.profilePath, "w185")!} alt="" /> : <Icon name="user" size={28} />}</span>
-          <div className="wl-person__who">
-            <p className="cx-dialog__message">{p?.name ?? "Loading…"}</p>
-            {p && (
-              <span className="wl-muted">
-                {[p.knownForDepartment, age !== null ? `${p.deathday ? "Died aged" : "Age"} ${age}` : null, p.placeOfBirth].filter(Boolean).join(" · ")}
-              </span>
-            )}
-          </div>
-          <Button size="sm" variant="ghost" icon="x" aria-label="Close" onClick={onClose} />
-        </div>
-        {p?.biography && <p className="wl-person__bio">{p.biography}</p>}
-        {seen.length > 0 && <MediaRow title={`You've seen them in · ${seen.length}`} items={seen} />}
-        {p && <MediaRow title="Known for" items={p.credits.slice(0, 16)} />}
-      </div>
-    </div>,
-    document.body,
+  return (
+    <span className="wl-providers">
+      {providers.map((p) => {
+        const src = img(p.logoPath, "w92");
+        return (
+          <span key={p.id} className="wl-provider" title={p.name} style={{ width: size, height: size }}>
+            {src ? <img src={src} alt={p.name} loading="lazy" /> : <span>{p.name.slice(0, 2)}</span>}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** "Stream on" logos for the person's region, for the peek. */
+function StreamingLine({ media }: { media: MediaSummary }) {
+  const { prefs } = usePrefs();
+  const cfg = useConfig().data;
+  const p = useProviders(media.mediaType, media.id, prefs.region || cfg?.region || "").data;
+  const list = p ? (p.stream.length ? p.stream : p.free.length ? p.free : p.ads) : [];
+  if (!list.length) return null;
+  return (
+    <span className="wl-peek__stream">
+      <span className="cx-label">{p!.stream.length ? "Stream" : "Free"} · {p!.region}</span>
+      <ProviderLogos providers={list.slice(0, 6)} size={26} />
+    </span>
   );
 }
 

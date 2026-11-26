@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from "react";
-import { useDialog } from "@cortex/core";
+import { useDialog, useRouter } from "@cortex/core";
 import { Badge, Button, Icon, Meter, Segmented } from "@cortex/ui";
-import { STATUS_LABELS, type Episode, type MediaDetails, type MediaType, type SeasonSummary, type TrackStatus } from "../shared/types";
-import { MediaRow, PersonModal, Poster, QuickAddMenu, TrailerModal, useGridColumns, useImg, year } from "./components";
-import { libApi, markWatched, useDetails, useEntryMap, useEvents, useLibMutation, useSeason } from "./data";
+import { REGIONS, STATUS_LABELS, type Episode, type MediaDetails, type MediaType, type Provider, type SeasonSummary, type TrackStatus } from "../shared/types";
+import { genrePath, MediaRow, personPath, Poster, ProviderLogos, QuickAddMenu, TrailerModal, useGridColumns, useImg, year } from "./components";
+import { libApi, markWatched, useConfig, useDetails, useEntryMap, useEvents, useLibMutation, usePrefs, useProviders, useSeason } from "./data";
 import { Frame } from "./views";
 
 const fmtRuntime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
@@ -21,9 +21,10 @@ export function DetailPage({ type, id }: { type: MediaType; id: number }) {
 function Detail({ d }: { d: MediaDetails }) {
   const img = useImg();
   const dialog = useDialog();
+  const { navigate } = useRouter();
+  const { prefs } = usePrefs();
   const entry = useEntryMap().get(`${d.mediaType}:${d.id}`);
   const [listAnchor, setListAnchor] = useState<HTMLElement | null>(null);
-  const [person, setPerson] = useState<number | null>(null);
   const [trailer, setTrailer] = useState(false);
   const setStatus = useLibMutation((s: TrackStatus | "none") => {
     if (s === "none") return libApi.remove(d.mediaType, d.id);
@@ -53,7 +54,9 @@ function Detail({ d }: { d: MediaDetails }) {
             {d.genres.length > 0 && (
               <div className="wl-genres">
                 {d.genres.map((g) => (
-                  <Badge key={g.id}>{g.name}</Badge>
+                  <button key={g.id} type="button" className="wl-genre" title={`Browse ${g.name}`} onClick={() => navigate(genrePath(d.mediaType, g.id))}>
+                    {g.name}
+                  </button>
                 ))}
               </div>
             )}
@@ -114,14 +117,83 @@ function Detail({ d }: { d: MediaDetails }) {
         </div>
       </section>
 
+      <WhereToWatch d={d} />
+
       {d.mediaType === "movie" ? <MovieWatches d={d} /> : <TvProgress d={d} />}
 
-      {d.cast.length > 0 && <CastGrid cast={d.cast} onPick={setPerson} />}
-      <MediaRow title="More like this" items={d.recommendations} />
+      {d.cast.length > 0 && <CastGrid cast={d.cast} onPick={(id) => navigate(personPath(id))} />}
+      <MediaRow title="More like this" items={prefs.hideForeign && prefs.languages.length ? d.recommendations.filter((m) => prefs.languages.includes(m.originalLanguage)) : d.recommendations} />
       {listAnchor && <QuickAddMenu media={d} entry={entry} anchor={listAnchor} onClose={() => setListAnchor(null)} />}
-      {person !== null && <PersonModal id={person} onClose={() => setPerson(null)} />}
       {trailer && d.trailerKey && <TrailerModal videoKey={d.trailerKey} title={d.title} onClose={() => setTrailer(false)} />}
     </Frame>
+  );
+}
+
+/* ------------------------------------------------------ where to watch */
+
+const OFFER_KINDS: { key: "stream" | "free" | "ads" | "rent" | "buy"; label: string }[] = [
+  { key: "stream", label: "Stream" },
+  { key: "free", label: "Free" },
+  { key: "ads", label: "With ads" },
+  { key: "rent", label: "Rent" },
+  { key: "buy", label: "Buy" },
+];
+
+const regionName = (code: string) => REGIONS.find((r) => r.code === code)?.name ?? code;
+
+/** Streaming, rental and purchase offers in one country (JustWatch data, via TMDB). */
+function WhereToWatch({ d }: { d: MediaDetails }) {
+  const { prefs } = usePrefs();
+  const cfg = useConfig().data;
+  const home = prefs.region || cfg?.region || "GB";
+  const [picked, setRegion] = useState<string | null>(null);
+  const region = picked ?? home;
+  const q = useProviders(d.mediaType, d.id, region);
+  const p = q.data;
+  const rows = p ? OFFER_KINDS.filter((k) => p[k.key].length) : [];
+  const regions = p ? [...new Set([home, ...p.regions])] : [home];
+  return (
+    <section className="wl-panel wl-wtw">
+      <header className="wl-row__head">
+        <h2 className="cx-label">Where to watch</h2>
+        <select className="wl-select" value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Country">
+          {regions.map((r) => (
+            <option key={r} value={r}>
+              {regionName(r)}
+            </option>
+          ))}
+        </select>
+      </header>
+      {q.isPending ? (
+        <p className="wl-muted wl-small">Loading…</p>
+      ) : rows.length ? (
+        <div className="wl-wtw__rows">
+          {rows.map((k) => (
+            <div key={k.key} className="wl-wtw__row">
+              <span className="cx-label">{k.label}</span>
+              <ProviderLogos providers={p![k.key] as Provider[]} />
+              <span className="wl-muted wl-small wl-wtw__names">{(p![k.key] as Provider[]).map((x) => x.name).join(", ")}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="wl-empty">
+          Not available to stream, rent or buy in {regionName(region)}
+          {p && p.regions.length ? `. Offers exist in ${p.regions.length} other ${p.regions.length === 1 ? "country" : "countries"}.` : "."}
+        </p>
+      )}
+      <p className="wl-muted wl-small wl-wtw__credit">
+        Data from JustWatch.
+        {p?.link && (
+          <>
+            {" "}
+            <a href={p.link} target="_blank" rel="noreferrer">
+              See offers
+            </a>
+          </>
+        )}
+      </p>
+    </section>
   );
 }
 
@@ -204,6 +276,7 @@ function countAired(d: MediaDetails): number {
 
 function SeasonBlock({ showId, season, seasons, watched }: { showId: number; season: SeasonSummary; seasons: SeasonSummary[]; watched: Map<string, number> }) {
   const dialog = useDialog();
+  const img = useImg();
   const [open, setOpen] = useState(false);
   const episodes = useSeason(showId, season.seasonNumber, open);
   const watch = useLibMutation((eps: { season: number; episode: number }[]) => libApi.watchEpisodes(showId, eps));
@@ -241,10 +314,13 @@ function SeasonBlock({ showId, season, seasons, watched }: { showId: number; sea
       <div className="wl-season__head">
         <button type="button" className="wl-season__toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />
-          <span className="wl-season__name">{season.name}</span>
-          <span className="wl-muted wl-small">
-            {done}/{season.episodeCount}
-            {season.airDate ? ` · ${year(season.airDate)}` : ""}
+          <span className="wl-season__poster">{img(season.posterPath, "w92") ? <img src={img(season.posterPath, "w92")!} alt="" loading="lazy" /> : <Icon name="film" size={14} />}</span>
+          <span className="wl-season__text">
+            <span className="wl-season__name">{season.name}</span>
+            <span className="wl-muted wl-small">
+              {done}/{season.episodeCount} watched
+              {season.airDate ? ` · ${year(season.airDate)}` : ""}
+            </span>
           </span>
         </button>
         {season.seasonNumber > 0 && done < season.episodeCount && (
@@ -274,12 +350,19 @@ function SeasonBlock({ showId, season, seasons, watched }: { showId: number; sea
                 >
                   {times > 0 && <Icon name="check" size={10} strokeWidth={2.5} />}
                 </button>
-                <span className="wl-ep__num">{e.episodeNumber}</span>
-                <span className="wl-ep__name">
-                  {e.name}
-                  {times > 1 && <Badge>Watched {times}×</Badge>}
+                <span className="wl-ep__still">{img(e.stillPath, "w185") ? <img src={img(e.stillPath, "w185")!} alt="" loading="lazy" /> : <Icon name="film" size={14} />}</span>
+                <span className="wl-ep__text">
+                  <span className="wl-ep__name">
+                    <span className="wl-ep__num">{e.episodeNumber}</span>
+                    <span className="wl-ep__title">{e.name}</span>
+                    {times > 1 && <Badge>Watched {times}×</Badge>}
+                  </span>
+                  <span className="wl-muted wl-small wl-ep__date">
+                    {aired ? fmtDate(e.airDate) : `Airs ${fmtDate(e.airDate)}`}
+                    {e.runtime ? ` · ${fmtRuntime(e.runtime)}` : ""}
+                  </span>
+                  {e.overview && <span className="wl-ep__overview">{e.overview}</span>}
                 </span>
-                <span className="wl-muted wl-small wl-ep__date">{aired ? fmtDate(e.airDate) : `Airs ${fmtDate(e.airDate)}`}</span>
                 {times > 0 && (
                   <Button size="sm" variant="ghost" aria-label="Log a rewatch" title="Log a rewatch" icon="plus" onClick={() => watch.mutate(eps)} />
                 )}
