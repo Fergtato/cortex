@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { WidgetRegistryProvider, type CortexModule } from "@cortex/core";
+import { canvasModule } from "@cortex/module-canvas/web";
 import { financeModule } from "@cortex/module-finance/web";
 import { homeModule } from "@cortex/module-home/web";
 import { notesModule } from "@cortex/module-notes/web";
@@ -11,7 +12,7 @@ import { watchlistModule } from "@cortex/module-watchlist/web";
  * first: it is the landing page at `/`. Adding a module = one import + one
  * entry here (its server half goes in apps/server/src/modules.ts).
  */
-export const MODULES: CortexModule[] = [homeModule, notesModule, financeModule, watchlistModule, recipesModule];
+export const MODULES: CortexModule[] = [homeModule, notesModule, financeModule, watchlistModule, recipesModule, canvasModule];
 
 export const HOME_ID = homeModule.id;
 

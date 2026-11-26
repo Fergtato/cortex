@@ -1,7 +1,7 @@
 # cortex — context for AI assistants / new contributors
 
 Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Finance,
-Watchlist, Recipes, Health, Outfits…) built as **one modular monolith**: one
+Watchlist, Recipes, Canvas, Health, Outfits…) built as **one modular monolith**: one
 repo, one Docker image, one database. Home dashboards pull widgets from every
 module. Full brief: **[docs/v2-architecture.md](docs/v2-architecture.md)**.
 Self-hosting: [docs/self-hosting.md](docs/self-hosting.md).
@@ -148,6 +148,22 @@ its last commit if you need to look something up.
   Wake Lock needs HTTPS, so it's feature-detected. Ingredient ticks live in
   localStorage, per browser. Starter recipes: `scripts/recipes-data.mjs`
   and `scripts/seed-recipes.mjs`.
+- **Canvas** (`modules/canvas`): infinite whiteboards. Each board is one
+  row with one JSON `data` column (items + edges), validated by zod in
+  `server/schema.ts`. Saves send `baseUpdatedAt`; a stale save gets 409 and
+  the page offers to reload or keep its version. Never drop that check.
+  The viewport is remembered per device in localStorage, not saved. The
+  editor is our own: `web/editor/Stage.tsx` (transformed HTML layer for
+  items, SVG layer for edges, all gestures), `state.ts` (immutable
+  document + undo history; a gesture checkpoints once), `geometry.ts`
+  (viewport maths, anchors, edge routes), `items.tsx` (the `KINDS`
+  registry: one view per kind, and the place other apps' cards will plug
+  in). Colours are palette tokens mapped to theme variables (`css()` /
+  `tint()`), never raw values. Video and link embeds stay inert until
+  played, so iframes never swallow drags. Mermaid is a lazy chunk
+  (`editor/mermaid.tsx`), `securityLevel: "strict"`, themed from the CSS
+  variables in force and redrawn when the theme changes. Link cards unfurl
+  through `ctx.outbound` and save the picture with `ctx.files.save`.
 - **App order**: `UserSettings.appOrder` (Settings → Apps), applied with
   `orderModules()`. Apps not in it go last, in registry order.
 - **Router**: `useRouter()` gives `path` and `search`. Keep shareable filters
@@ -245,6 +261,7 @@ docker compose up -d --build   # the one-container image on :8080
 - `packages/core/src/module.ts`, `packages/core/src/server/index.ts`: module contracts
 - `modules/home/web`: `index.tsx` (Provider, sidebar, page), `store.ts`, `components/Dashboard*`, `widgets/` (generic widgets); `modules/home/server`
 - `modules/watchlist`: `server/` (tmdb.ts client/cache/mappers, index.ts library/stats/upcoming), `shared/types.ts` (types, prefs, regions, movie↔TV genre map), `web/` (views, browse, detail, person, library, components, settings, widgets)
+- `modules/canvas`: `server/` (index.ts boards/preview/AI/backup, schema.ts), `shared/types.ts` (board document), `web/` (`views.tsx` home + sidebar, `board.tsx` editor page, `editor/` stage, state, geometry, items, panels, mermaid)
 - `modules/recipes`: `server/index.ts` (tables, API, backup), `shared/types.ts` (parsing, scaling, `schedule`), `server/import.ts` (link import), `web/` (`views.tsx`, `recipe.tsx` page + timeline, `cook.tsx`, `editor.tsx`, `plan.tsx`, `importer.tsx`, `hero.tsx`)
 - `modules/finance`: `server/index.ts` (schema, API, summaries, import, backup), `shared/` (types, money), `web/` (`views.tsx`, `pages.tsx`, `import.tsx`, `widgets.tsx`)
 - `apps/server/src/connections.ts`: connections + the guarded proxy
