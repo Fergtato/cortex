@@ -250,14 +250,19 @@ export function Editor({
       <div className="editor-content" ref={contentRef} onClick={focusEmptyArea}>
         <EditorContent editor={editor} />
         <TableControls editor={editor} containerRef={contentRef} />
-        <AiBubble
-          editor={editor}
-          hidden={!!aiReq}
-          onAsk={() => {
-            const { from, to } = editor.state.selection;
-            setAiReq({ mode: "rewrite", from, to });
-          }}
-        />
+        {/* Tippy moves the bubble's element to <body>. Its own wrapper keeps that
+            element out of this list of siblings, or React would try to insert
+            TableControls before a node that has left (insertBefore crash). */}
+        <div className="notes-ai-bubble-host">
+          <AiBubble
+            editor={editor}
+            hidden={!!aiReq}
+            onAsk={() => {
+              const { from, to } = editor.state.selection;
+              setAiReq({ mode: "rewrite", from, to });
+            }}
+          />
+        </div>
         {aiReq && <AiPanel key={`${aiReq.mode}${aiReq.from}`} editor={editor} request={aiReq} title={page.title} containerRef={contentRef} onClose={() => setAiReq(null)} />}
       </div>
     </div>

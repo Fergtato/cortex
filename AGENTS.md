@@ -78,8 +78,9 @@ its last commit if you need to look something up.
   `"\u0000ERROR:<msg>"` on a mid-stream failure; read it with
   `streamText()` from `@cortex/core`. Hide AI entry points when
   `useAiStatus().data.available` is false. In Notes, the selection
-  `BubbleMenu` must stay mounted (tippy moves its node, so unmounting
-  crashes React), and AI output goes through `lib/markdown.ts` →
+  `BubbleMenu` must stay mounted, inside its own wrapper element. Tippy
+  moves its node to `<body>`, so unmounting it, or React inserting a
+  sibling before it, crashes React. AI output goes through `lib/markdown.ts` →
   `insertContentAt`.
 - **Widgets.** Modules contribute `WidgetDef`s (`CortexModule.widgets`).
   Widgets get `{ widget, dash, editing }` and change the dashboard only through
