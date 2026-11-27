@@ -1,12 +1,12 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { PageFrame, StoredImg, useRouter, type ModuleViewProps } from "@cortex/core";
+import { PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
 import { Button, Sidebar } from "@cortex/ui";
 import "./notes.css";
 import { useStoreContext } from "./context";
-import type { Page } from "./types";
+import type { Folder, Page } from "./types";
 import { buildPath, buildRouteTable, parsePath, selectionTitle, type Selection } from "./lib/routes";
 import { pickImage } from "./lib/image";
-import { PageTree } from "./components/PageTree";
+import { PageDndProvider, PageTree, usePageDnd } from "./components/PageTree";
 import { Editor } from "./components/Editor";
 import { Icon, isIconName } from "./components/Icon";
 import { IconPicker } from "./components/IconPicker";
@@ -37,7 +37,7 @@ function useSelection(subpath: string): Selection {
   const { data, table } = useRoutes();
   const last = useContext(LastSelection);
   return useMemo(() => {
-    if (subpath === "/") return (last.current = null);
+    if (subpath === "/" || smartOf(subpath)) return (last.current = null);
     const hit = parsePath(subpath, data, table);
     if (hit) return (last.current = hit);
     const prev = last.current;
@@ -72,52 +72,226 @@ function SectionHead({ label, children }: { label: string; children?: ReactNode 
   );
 }
 
+/** Smart views at /notes/<id>. */
+const SMART = [
+  { id: "recents", label: "Recents", icon: "clock", subtitle: "Pages you edited most recently." },
+  { id: "favourites", label: "Favourites", icon: "star", subtitle: "Pages you starred. Star a page from its top bar." },
+  { id: "templates", label: "Templates", icon: "layout-template", subtitle: "Pages offered when you make a new page." },
+] as const;
+type SmartId = (typeof SMART)[number]["id"];
+const smartOf = (subpath: string) => SMART.find((v) => `/${v.id}` === subpath.replace(/\/$/, ""));
+
+function smartPages(pages: Page[], id: SmartId): Page[] {
+  if (id === "recents") return [...pages].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 20);
+  if (id === "favourites") return pages.filter((p) => p.favourite).sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+  return pages.filter((p) => p.template).sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+}
+
+/** New page: blank, or a copy of a template (content, icon, cover). */
+function useNewPage() {
+  const store = useStoreContext();
+  const dialog = useDialog();
+  const setPending = useOpenWhenRouted();
+  return async (folderId: string | null = null) => {
+    const templates = smartPages(Object.values(store.pages), "templates");
+    let from: Page | undefined;
+    if (templates.length) {
+      const choice = await dialog.choose("New page", [{ label: "Blank page", value: "" }, ...templates.map((t) => ({ label: t.title || "Untitled", value: t.id }))]);
+      if (choice === null) return;
+      from = choice ? store.pages[choice] : undefined;
+    }
+    const id = store.createPage(null, from ? from.title || "Untitled" : "Untitled", {
+      folderId,
+      ...(from ? { content: from.content, icon: from.icon, iconColor: from.iconColor, cover: from.cover, fullWidth: from.fullWidth } : {}),
+    });
+    setPending({ kind: "page", id });
+  };
+}
+
 export function NotesSidebar({ subpath }: ModuleViewProps) {
   const store = useStoreContext();
   const { navigate } = useRouter();
   const sel = useSelection(subpath);
   const { table } = useRoutes();
   const open = (s: Selection) => navigate(BASE + buildPath(s, table));
-
   const setPending = useOpenWhenRouted();
+  const newPage = useNewPage();
+  const smart = smartOf(subpath);
+  const all = Object.values(store.pages);
+  const tree = (folderId: string | null, root = false) => (
+    <PageTree
+      store={store}
+      parentId={null}
+      folderId={folderId}
+      root={root}
+      depth={folderId ? 1 : 0}
+      selectedId={sel?.kind === "page" ? sel.id : null}
+      onSelect={(id) => open({ kind: "page", id })}
+      onCreatedSelect={(id) => setPending({ kind: "page", id })}
+    />
+  );
 
   return (
     <Sidebar
       title="Notes"
       className="notes-side"
-      actions={
-        <Button
-          size="sm"
-          variant="ghost"
-          icon="plus"
-          aria-label="New page"
-          title="New page"
-          onClick={() => setPending({ kind: "page", id: store.createPage(null, "Untitled") })}
-        />
-      }
-      footer={
-        <span className="notes-side-count">
-          {Object.keys(store.pages).length} pages
-        </span>
-      }
+      actions={<Button size="sm" variant="ghost" icon="plus" aria-label="New page" title="New page" onClick={() => void newPage()} />}
+      footer={<span className="notes-side-count">{all.length} pages</span>}
     >
+      <ul className="cx-side__list">
+        {SMART.map((v) => {
+          const n = v.id === "recents" ? undefined : smartPages(all, v.id).length;
+          return (
+            <li key={v.id}>
+              <button type="button" className="cx-nav" aria-current={smart?.id === v.id ? "page" : undefined} onClick={() => navigate(`${BASE}/${v.id}`)}>
+                <Icon name={v.icon} size={16} />
+                <span className="cx-nav__label">{v.label}</span>
+                {!!n && <span className="cx-nav__count">{n}</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
       <SectionHead label="Pages">
-        <Button size="sm" variant="ghost" icon="plus" aria-label="New page" onClick={() => setPending({ kind: "page", id: store.createPage(null, "Untitled") })} />
+        <Button size="sm" variant="ghost" icon="plus" aria-label="New page" title="New page" onClick={() => void newPage()} />
+        <Button size="sm" variant="ghost" icon="folder-plus" aria-label="New folder" title="New folder" onClick={() => store.createFolder()} />
       </SectionHead>
-      {!store.loaded ? null : store.roots.length === 0 ? (
+      {!store.loaded ? null : all.length === 0 && store.folders.length === 0 ? (
         <p className="notes-side-empty">No pages yet.</p>
       ) : (
-        <PageTree
-          store={store}
-          parentId={null}
-          depth={0}
-          selectedId={sel?.kind === "page" ? sel.id : null}
-          onSelect={(id) => open({ kind: "page", id })}
-          onCreatedSelect={(id) => setPending({ kind: "page", id })}
-        />
+        <PageDndProvider>
+          {store.folders.map((f) => (
+            <FolderRow key={f.id} folder={f} onNewPage={() => void newPage(f.id)}>
+              {tree(f.id)}
+            </FolderRow>
+          ))}
+          {tree(null, true)}
+        </PageDndProvider>
       )}
-
     </Sidebar>
+  );
+}
+
+/** A sidebar folder: drop pages on it, rename, delete (its pages move out). */
+function FolderRow({ folder, onNewPage, children }: { folder: Folder; onNewPage: () => void; children: ReactNode }) {
+  const store = useStoreContext();
+  const dialog = useDialog();
+  const dnd = usePageDnd();
+  const [open, setOpen] = useState(true);
+  const [over, setOver] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const count = store.rootsIn(folder.id).length;
+  return (
+    <div className="notes-folder">
+      <div
+        className={`tree-row notes-folder__row${over ? " drop-inside" : ""}`}
+        onClick={() => setOpen(!open)}
+        onDragOver={(e) => {
+          if (!dnd?.draggingId) return;
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          if (dnd?.draggingId) store.movePage(dnd.draggingId, null, store.rootsIn(folder.id).length, folder.id);
+          dnd?.end();
+          setOpen(true);
+        }}
+      >
+        <span className="tree-toggle">{open ? "▼" : "▶"}</span>
+        <span className="tree-title">
+          <Icon name="folder" size={14} className="tree-icon" />
+          {folder.name || "Untitled folder"}
+        </span>
+        <span className="tree-actions">
+          <button className="row-btn" title="New page in this folder" onClick={(e) => (e.stopPropagation(), onNewPage())}>
+            +
+          </button>
+          <span className="tree-menu-wrap">
+            <button className="row-btn row-btn-menu" title="Folder menu" onClick={(e) => (e.stopPropagation(), setMenu(!menu))}>
+              ⋯
+            </button>
+            {menu && (
+              <>
+                <div className="tree-menu-backdrop" onClick={(e) => (e.stopPropagation(), setMenu(false))} />
+                <div className="tree-menu">
+                  <button
+                    className="tree-menu-item"
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      setMenu(false);
+                      const name = await dialog.prompt("Rename folder:", folder.name);
+                      if (name?.trim()) store.renameFolder(folder.id, name.trim());
+                    }}
+                  >
+                    Rename
+                  </button>
+                  <button
+                    className="tree-menu-item danger"
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      setMenu(false);
+                      const msg = count ? `Delete folder "${folder.name}"? Its ${count} page${count === 1 ? "" : "s"} move out of the folder.` : `Delete folder "${folder.name}"?`;
+                      if (await dialog.confirm(msg, { confirmLabel: "Delete", danger: true })) store.deleteFolder(folder.id);
+                    }}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </>
+            )}
+          </span>
+        </span>
+      </div>
+      {open && (count ? children : <p className="notes-side-empty notes-folder__empty">Empty. Drop a page here.</p>)}
+    </div>
+  );
+}
+
+/** Recents, Favourites or Templates. */
+function SmartPage({ id }: { id: SmartId }) {
+  const store = useStoreContext();
+  const { navigate } = useRouter();
+  const { table } = useRoutes();
+  const newPage = useNewPage();
+  const v = SMART.find((x) => x.id === id)!;
+  const pages = smartPages(Object.values(store.pages), id);
+  const trail = (p: Page) => {
+    const out: string[] = [];
+    let cur = p.parentId ? store.pages[p.parentId] : undefined;
+    while (cur) {
+      out.unshift(cur.title || "Untitled");
+      cur = cur.parentId ? store.pages[cur.parentId] : undefined;
+    }
+    const f = p.parentId === null && p.folderId ? store.folders.find((x) => x.id === p.folderId) : undefined;
+    return [...(f ? [f.name] : []), ...out].join(" / ");
+  };
+  return (
+    <PageFrame
+      crumbs={["Notes", v.label]}
+      title={v.label}
+      subtitle={v.subtitle}
+      actions={id === "templates" && pages.length > 0 ? <Button size="sm" variant="secondary" icon="plus" onClick={() => void newPage()}>New page</Button> : undefined}
+    >
+      {pages.length === 0 ? (
+        <p className="notes-side-empty">{id === "templates" ? "Mark a page as a template from its top bar." : "Nothing here yet."}</p>
+      ) : (
+        <ul className="notes-smart">
+          {pages.map((p) => (
+            <li key={p.id}>
+              <button type="button" className="notes-smart__row" onClick={() => navigate(BASE + buildPath({ kind: "page", id: p.id }, table))}>
+                {isIconName(p.icon) ? <Icon name={p.icon} size={18} color={p.iconColor} /> : <Icon name="file-text" size={18} />}
+                <span className="notes-smart__title">{p.title || "Untitled"}</span>
+                {trail(p) && <span className="notes-smart__trail">{trail(p)}</span>}
+                <span className="notes-smart__when">{new Date(p.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PageFrame>
   );
 }
 
@@ -158,6 +332,8 @@ export function NotesPage({ subpath }: ModuleViewProps) {
     );
   }
   if (!store.loaded) return <PageFrame crumbs={["Notes"]} />;
+  const smartView = smartOf(subpath);
+  if (smartView) return <SmartPage id={smartView.id} />;
 
   const page = sel?.kind === "page" ? store.pages[sel.id] : undefined;
 
@@ -232,7 +408,53 @@ function PageView({ page }: { page: Page }) {
   };
 
   return (
-    <PageFrame crumbs={crumbs}>
+    <PageFrame
+      crumbs={crumbs}
+      actions={
+        <span className="notes-top-actions">
+          <span className="icon-picker-anchor notes-top-picker">
+            <Button size="sm" variant="ghost" icon="smile" aria-label={page.icon ? "Change icon" : "Add icon"} title={page.icon ? "Change icon" : "Add icon"} onClick={() => setIconPickerOpen(true)} />
+            {iconPickerOpen && (
+              <IconPicker
+                current={page.icon}
+                currentColor={page.iconColor}
+                onPick={(icon) => store.updatePage(page.id, { icon })}
+                onPickColor={(iconColor) => store.updatePage(page.id, { iconColor })}
+                onClose={() => setIconPickerOpen(false)}
+              />
+            )}
+          </span>
+          <Button size="sm" variant="ghost" icon="image" aria-label={page.cover ? "Change cover" : "Add cover"} title={page.cover ? "Change cover" : "Add cover"} onClick={setCover} />
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="widen"
+            aria-label="Full width"
+            title={page.fullWidth ? "Narrow width" : "Full width"}
+            aria-pressed={!!page.fullWidth}
+            onClick={() => store.updatePage(page.id, { fullWidth: !page.fullWidth })}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="star"
+            aria-label="Favourite"
+            title={page.favourite ? "Remove from favourites" : "Add to favourites"}
+            aria-pressed={!!page.favourite}
+            onClick={() => store.updatePage(page.id, { favourite: !page.favourite })}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="template"
+            aria-label="Template"
+            title={page.template ? "Stop using as a template" : "Use as a template"}
+            aria-pressed={!!page.template}
+            onClick={() => store.updatePage(page.id, { template: !page.template })}
+          />
+        </span>
+      }
+    >
       <div className={`notes-root page${page.fullWidth ? " page--wide" : ""}`}>
         {page.cover && (
           <div className="page-cover">
@@ -262,33 +484,11 @@ function PageView({ page }: { page: Page }) {
             onChange={(e) => store.updatePage(page.id, { title: e.target.value })}
           />
         </div>
-        {iconPickerOpen && (
-          <div className="icon-picker-anchor">
-            <IconPicker
-              current={page.icon}
-              currentColor={page.iconColor}
-              onPick={(icon) => store.updatePage(page.id, { icon })}
-              onPickColor={(iconColor) => store.updatePage(page.id, { iconColor })}
-              onClose={() => setIconPickerOpen(false)}
-            />
-          </div>
-        )}
+
 
         <div className="page-meta">
           <span>Edited {new Date(page.updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
-          {!isIconName(page.icon) && (
-            <Button size="sm" variant="ghost" onClick={() => setIconPickerOpen(true)}>
-              Add icon
-            </Button>
-          )}
-          {!page.cover && (
-            <Button size="sm" variant="ghost" onClick={setCover}>
-              Add cover
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" aria-pressed={!!page.fullWidth} onClick={() => store.updatePage(page.id, { fullWidth: !page.fullWidth })}>
-            {page.fullWidth ? "Narrow width" : "Full width"}
-          </Button>
+          {page.template && <span className="notes-badge">Template</span>}
         </div>
 
         <ErrorBoundary>

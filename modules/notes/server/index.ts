@@ -10,9 +10,10 @@ export const notesServer: CortexServerModule = {
   migrations: {
     "0001_pages": entityTable("notes_pages"),
     "0002_databases": entityTable("notes_databases"),
+    "0003_folders": entityTable("notes_folders"),
   },
   routes: (ctx) => {
-    const app = entityRoutes(ctx, { pages: "notes_pages" });
+    const app = entityRoutes(ctx, { pages: "notes_pages", folders: "notes_folders" });
     addAiRoutes(app, ctx);
     return app;
   },

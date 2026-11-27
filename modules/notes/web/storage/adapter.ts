@@ -1,5 +1,5 @@
 import { api } from "@cortex/core";
-import type { Page, PageMap } from "../types";
+import type { Folder, FolderMap, Page, PageMap } from "../types";
 
 /**
  * An incremental change to a collection: entities to upsert (keyed by id) and
@@ -13,6 +13,7 @@ export interface CollectionDelta<T> {
 
 /** Notes persistence: the Notes server module (`modules/notes/server`). */
 export const notesAdapter = {
-  load: () => api<{ pages: PageMap }>("/notes"),
+  load: () => api<{ pages: PageMap; folders?: FolderMap }>("/notes"),
   savePages: (delta: CollectionDelta<Page>) => api<void>("/notes/sync", { method: "POST", json: { pages: delta } }),
+  saveFolders: (delta: CollectionDelta<Folder>) => api<void>("/notes/sync", { method: "POST", json: { folders: delta } }),
 };

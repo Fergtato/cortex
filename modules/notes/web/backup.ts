@@ -1,9 +1,10 @@
 import type { ModuleBackup } from "@cortex/core";
 import { useStoreContext } from "./context";
-import type { PageMap } from "./types";
+import type { FolderMap, PageMap } from "./types";
 
 interface NotesBackup {
   pages: PageMap;
+  folders?: FolderMap;
 }
 
 const count = (d: Partial<NotesBackup> | undefined) => Object.keys(d?.pages ?? {}).length;
@@ -19,7 +20,11 @@ export const notesBackup: ModuleBackup = {
       importData: (data, mode) => {
         const d = data as Partial<NotesBackup>;
         const cur = store.snapshot();
-        store.replaceAll(mode === "replace" ? { pages: d.pages ?? {} } : { pages: { ...cur.pages, ...d.pages } });
+        store.replaceAll(
+          mode === "replace"
+            ? { pages: d.pages ?? {}, folders: d.folders ?? {} }
+            : { pages: { ...cur.pages, ...d.pages }, folders: { ...cur.folders, ...d.folders } },
+        );
       },
     };
   },

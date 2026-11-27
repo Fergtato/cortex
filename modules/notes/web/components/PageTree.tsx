@@ -3,6 +3,7 @@ import {
   useContext,
   useState,
   type DragEvent as ReactDragEvent,
+  type ReactNode,
 } from "react";
 import type { Page } from "../types";
 import type { Store } from "../store";
@@ -22,6 +23,28 @@ interface DndState {
 
 const TreeDnd = createContext<DndState | null>(null);
 
+/** One drag session for every tree in the sidebar (folders and the top level), so pages move between them. */
+export function PageDndProvider({ children }: { children: ReactNode }) {
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [target, setTarget] = useState<{ id: string; zone: DropZone } | null>(null);
+  const dnd: DndState = {
+    draggingId,
+    target,
+    begin: (id) => setDraggingId(id),
+    hover: (id, zone) => setTarget({ id, zone }),
+    clear: (id) => setTarget((t) => (t?.id === id ? null : t)),
+    end: () => {
+      setDraggingId(null);
+      setTarget(null);
+    },
+  };
+  return <TreeDnd.Provider value={dnd}>{children}</TreeDnd.Provider>;
+}
+
+export function usePageDnd(): DndState | null {
+  return useContext(TreeDnd);
+}
+
 interface Props {
   store: Store;
   parentId: string | null;
@@ -29,6 +52,10 @@ interface Props {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onCreatedSelect: (id: string) => void;
+  /** For the top level (parentId null): which folder's pages (null = outside folders). */
+  folderId?: string | null;
+  /** Show the "move to top level" pad while dragging. */
+  root?: boolean;
 }
 
 export function PageTree(props: Props) {
@@ -66,9 +93,10 @@ function TreeList({
   onSelect,
   onCreatedSelect,
   root,
-}: Props & { root?: boolean }) {
+  folderId = null,
+}: Props) {
   const dnd = useContext(TreeDnd)!;
-  const pages = store.childrenOf(parentId);
+  const pages = parentId === null ? store.rootsIn(folderId) : store.childrenOf(parentId);
   const [rootOver, setRootOver] = useState(false);
 
   return (
@@ -96,7 +124,7 @@ function TreeList({
           onDrop={(e) => {
             e.preventDefault();
             setRootOver(false);
-            store.movePage(dnd.draggingId!, null, store.childrenOf(null).length);
+            store.movePage(dnd.draggingId!, null, store.rootsIn(null).length, null);
             dnd.end();
           }}
         >
@@ -161,10 +189,11 @@ function TreeNode({ store, page, depth, selectedId, onSelect, onCreatedSelect }:
       setOpen(true); // reveal the newly-nested child
       return;
     }
-    const siblings = store.childrenOf(page.parentId);
-    let idx = siblings.findIndex((p) => p.id === page.id);
+    const folder = page.parentId === null ? (page.folderId ?? null) : null;
+    const siblings = page.parentId === null ? store.rootsIn(folder) : store.childrenOf(page.parentId);
+    let idx = siblings.filter((p) => p.id !== dragId).findIndex((p) => p.id === page.id);
     if (z === "after") idx += 1;
-    store.movePage(dragId, page.parentId, idx);
+    store.movePage(dragId, page.parentId, idx, folder);
   }
 
   const menuItems = [
