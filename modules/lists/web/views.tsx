@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Icon as CatalogueIcon } from "@cortex/icons";
 import { api, PageFrame, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
 import { Button, Icon, Sidebar } from "@cortex/ui";
 import "./advanced.css";
@@ -9,6 +11,7 @@ import { TEMPLATES } from "../shared/templates";
 import { SMART_VIEWS, type Label, type SmartView } from "../shared/types";
 import { importFromCSV, importFromJSON } from "./lib/importDB";
 import { ListTree } from "./components/ListTree";
+import { ListActions, ListTitle } from "./components/ListChrome";
 import { DatabaseBlock } from "./components/database/DatabaseBlock";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { isDatabase, isSimple } from "./types";
@@ -104,14 +107,10 @@ export function useNewList() {
     }
   };
 
-  const create = async (folderId: string | null = null) => {
-    const choice = await dialog.choose("New list", [
-      { label: "☑ Simple list: to-dos, shopping, anything you tick off", value: "simple" },
-      ...TEMPLATES.filter((t) => t.id !== "todo").map((t) => ({ label: `☑ ${t.name}: ${t.hint.toLowerCase()}`, value: `t:${t.id}` })),
-      { label: "▤ Advanced list: a table with columns and views", value: "advanced" },
-      { label: "↓ Import a table (.csv or .json)", value: "import" },
-    ]);
-    if (!choice) return;
+  const [picker, setPicker] = useState<{ folderId: string | null } | null>(null);
+
+  const make = async (choice: string, folderId: string | null) => {
+    setPicker(null);
     if (choice === "import") return importRef.current?.click();
     if (choice === "advanced") return openWhenRouted(store.createDatabase(folderId));
     const t = choice.startsWith("t:") ? TEMPLATES.find((x) => x.id === choice.slice(2)) : undefined;
@@ -124,6 +123,8 @@ export function useNewList() {
     }
     openWhenRouted(id);
   };
+
+  const create = (folderId: string | null = null) => setPicker({ folderId });
 
   const input = (
     <input
@@ -138,7 +139,62 @@ export function useNewList() {
       }}
     />
   );
-  return { create, input };
+  const modal = picker && <NewListDialog onPick={(c) => void make(c, picker.folderId)} onClose={() => setPicker(null)} />;
+  return { create, input: (
+    <>
+      {input}
+      {modal}
+    </>
+  ) };
+}
+
+/** New list: two big choices, then templates and import. */
+function NewListDialog({ onPick, onClose }: { onPick: (choice: string) => void; onClose: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return createPortal(
+    <div className="cx-dialog-scrim" onMouseDown={onClose}>
+      <div className="cx-dialog ls-new" role="dialog" aria-modal="true" aria-label="New list" onMouseDown={(e) => e.stopPropagation()}>
+        <p className="cx-dialog__message">New list</p>
+        <div className="ls-new__kinds">
+          <button type="button" className="ls-new__kind" autoFocus onClick={() => onPick("simple")}>
+            <CatalogueIcon name="list-checks" size={28} />
+            <span className="ls-new__name">Simple</span>
+            <span className="ls-new__hint">Things to tick off: sections, dates, labels, repeats.</span>
+          </button>
+          <button type="button" className="ls-new__kind" onClick={() => onPick("advanced")}>
+            <CatalogueIcon name="table" size={28} />
+            <span className="ls-new__name">Advanced</span>
+            <span className="ls-new__hint">A table with columns, formulas and six views.</span>
+          </button>
+        </div>
+        <span className="cx-label">Templates</span>
+        <div className="ls-new__templates">
+          {TEMPLATES.filter((t) => t.id !== "todo").map((t) => (
+            <button key={t.id} type="button" className="ls-new__template" onClick={() => onPick(`t:${t.id}`)}>
+              <CatalogueIcon name={t.icon} size={18} />
+              <span>
+                <span className="ls-new__name">{t.name}</span>
+                <span className="ls-new__hint">{t.hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="cx-dialog__actions ls-new__foot">
+          <Button variant="ghost" icon="download" onClick={() => onPick("import")}>
+            Import a table (.csv, .json)
+          </Button>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
 }
 
 export function ListsSidebar({ subpath }: ModuleViewProps) {
@@ -282,10 +338,11 @@ export function ListsPage({ subpath }: ModuleViewProps) {
     if (isSimple(list)) return <SimpleListPage key={list.id} list={list} crumbs={crumbs} />;
     if (isDatabase(list))
       return (
-        <PageFrame crumbs={crumbs}>
-          <div className="lists-root notes-db-page">
+        <PageFrame crumbs={crumbs} actions={<ListActions list={list} />}>
+          <div className="lists-root notes-db-page ls-adv-page">
+            <ListTitle list={list} />
             <ErrorBoundary>
-              <DatabaseBlock db={list} store={store} />
+              <DatabaseBlock db={list} store={store} noHead />
             </ErrorBoundary>
           </div>
         </PageFrame>

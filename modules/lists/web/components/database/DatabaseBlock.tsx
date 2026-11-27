@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   VIEW_TYPES,
   type Database,
@@ -29,6 +29,8 @@ interface Props {
   /** Controlled active view (embeds persist their own choice). */
   viewId?: string | null;
   onSelectView?: (id: string) => void;
+  /** The list page shows its own title and top-bar actions: hide the name/export/delete row. */
+  noHead?: boolean;
 }
 
 const VIEW_ICON: Record<ViewType, string> = {
@@ -48,8 +50,10 @@ export function DatabaseBlock({
   minimal = false,
   viewId = null,
   onSelectView,
+  noHead = false,
 }: Props) {
   const dialog = useDialog();
+  const [addOpen, setAddOpen] = useState(false);
 
   // Embeds control their own active view (persisted on the embed node) so
   // switching in one place never changes what other pages show.
@@ -75,7 +79,7 @@ export function DatabaseBlock({
 
   return (
     <div className="db-block">
-      {!embedded && (
+      {!embedded && !noHead && (
         <div className="db-head">
           <input
             className="db-name"
@@ -128,21 +132,32 @@ export function DatabaseBlock({
             </div>
           ))}
           {!lockSchema && (
-            <select
-              className="view-add"
-              value=""
-              title="Add view"
-              onChange={(e) => {
-                if (e.target.value) store.addView(db.id, e.target.value as ViewType);
-              }}
-            >
-              <option value="">+ View</option>
-              {VIEW_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {VIEW_ICON[t]} {t}
-                </option>
-              ))}
-            </select>
+            <span className="view-add-wrap">
+              <button type="button" className="view-add" aria-expanded={addOpen} title="Add view" onClick={() => setAddOpen((o) => !o)}>
+                + View
+              </button>
+              {addOpen && (
+                <>
+                  <div className="ls-menu-backdrop" onClick={() => setAddOpen(false)} />
+                  <div className="ls-menu view-add-menu" role="menu">
+                    {VIEW_TYPES.map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        role="menuitem"
+                        className="ls-menu__item"
+                        onClick={() => {
+                          setAddOpen(false);
+                          store.addView(db.id, t);
+                        }}
+                      >
+                        <span className="view-icon">{VIEW_ICON[t]}</span> {t[0].toUpperCase() + t.slice(1)}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </span>
           )}
         </div>
       )}

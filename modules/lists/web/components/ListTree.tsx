@@ -4,7 +4,7 @@ import {
   useState,
   type DragEvent as ReactDragEvent,
 } from "react";
-import { Icon, IconPicker } from "@cortex/icons";
+import { Icon } from "@cortex/icons";
 import { isFolder, isSimple, type AnyList, type DbItem, type Folder } from "../types";
 import type { Store } from "../store";
 import { useDialog } from "@cortex/core";
@@ -133,7 +133,6 @@ function DbRow({
   const dialog = useDialog();
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
-  const [picking, setPicking] = useState(false);
   const count = useContext(CountsContext)?.[db.id];
   const dragging = dnd.draggingId === db.id;
   const zone = dnd.target?.id === db.id ? dnd.target.zone : null;
@@ -189,19 +188,8 @@ function DbRow({
       onDragLeave={() => dnd.clear(db.id)}
       onDrop={onDrop}
     >
-      <span className="db-list-icon icon-picker-anchor">
+      <span className="db-list-icon">
         <ListGlyph list={db} />
-        {picking && (
-          <span onClick={(e) => e.stopPropagation()} draggable={false}>
-          <IconPicker
-            current={db.icon}
-            currentColor={db.iconColor}
-            onPick={(icon) => store.updateList(db.id, { icon })}
-            onPickColor={(iconColor) => store.updateList(db.id, { iconColor })}
-            onClose={() => setPicking(false)}
-          />
-          </span>
-        )}
       </span>
       {renaming ? (
         <InlineRename
@@ -258,16 +246,6 @@ function DbRow({
                   }}
                 >
                   Rename
-                </button>
-                <button
-                  className="tree-menu-item"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setMenuOpen(false);
-                    setPicking(true);
-                  }}
-                >
-                  Change icon
                 </button>
                 <button
                   className="tree-menu-item danger"

@@ -2,15 +2,15 @@ import { Fragment, useCallback, useEffect, useState, type DragEvent, type ReactN
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Icon, Segmented, Toggle } from "@cortex/ui";
 import { Icon as CatalogueIcon, IconPicker } from "@cortex/icons";
-import { api, newId, PageFrame, useDialog, useRouter } from "@cortex/core";
+import { api, newId, PageFrame, useDialog } from "@cortex/core";
 import type { ListItem, Section } from "../../shared/types";
 import { useStoreContext } from "../context";
-import { BASE } from "../routes";
 import type { DbItem, SimpleList } from "../types";
 import { between, keys, useItemActions, useItems, useListActions, useSectionActions, useSections, useToday } from "./api";
 import { ItemDetail } from "./ItemDetail";
-import { QuickAdd, useLabelMap } from "./parts";
+import { QuickAdd, useLabelMap, useQuickEdit } from "./parts";
 import { ItemRow, zoneOf, type DropZone, type RowDnd } from "./rows";
+import { ListActions, ListTitle, type MenuEntry } from "../components/ListChrome";
 
 /*
  * A simple list: items above the first section, then each section. Rows edit
@@ -28,7 +28,6 @@ function ordered(items: ListItem[], sectionId: string | null): { item: ListItem;
 
 export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: string[] }) {
   const store = useStoreContext();
-  const { navigate } = useRouter();
   const dialog = useDialog();
   const qc = useQueryClient();
   const today = useToday();
@@ -40,11 +39,10 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
   const listActions = useListActions();
   const [openId, setOpenId] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
-  const [drag, setDrag] = useState<{ id: string; target: string | null; zone: DropZone | null }>({ id: "", target: null, zone: null });
-  const [picking, setPicking] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const [name, setName] = useState(list.name);
-  useEffect(() => setName(list.name), [list.name]);
+  type Drag = { id: string; target: string | null; zone: DropZone | null; nest?: "in" | "out" | null };
+  const [drag, setDrag] = useState<Drag>({ id: "", target: null, zone: null });
+  const [adding, setAdding] = useState<string | null>(null);
+  const quickEdit = useQuickEdit();
   const clearFocus = useCallback(() => setFocusId(null), []);
 
   const all = itemsQ.data ?? [];
@@ -92,10 +90,25 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
 
   /* ------------------------------ dragging ---------------------------- */
 
-  function dropOn(target: ListItem, zone: DropZone) {
+  function dropOn(target: ListItem, zone: DropZone, nest: "in" | "out" | null | undefined) {
     const d = all.find((i) => i.id === drag.id);
     if (!d || d.id === target.id) return;
     const hasKids = all.some((i) => i.parentId === d.id);
+    if (nest === "in" && !hasKids && !target.parentId) {
+      // Dropped under an item and to the right: becomes its first subtask.
+      const kids = all.filter((i) => i.parentId === target.id && i.id !== d.id).sort(byPos);
+      actions.move([{ id: d.id, sectionId: target.sectionId, parentId: target.id, position: between(undefined, kids[0]?.position) }]);
+      return;
+    }
+    if (nest === "out" && target.parentId) {
+      // Dragged back to the left under a subtask: a normal item after the parent.
+      const parent = all.find((i) => i.id === target.parentId);
+      if (!parent) return;
+      const tops = all.filter((i) => i.id !== d.id && !i.parentId && i.sectionId === parent.sectionId).sort(byPos);
+      const next = tops[tops.findIndex((i) => i.id === parent.id) + 1];
+      actions.move([{ id: d.id, sectionId: parent.sectionId, parentId: null, position: between(parent.position, next?.position) }]);
+      return;
+    }
     // An item with subtasks stays top-level: dropping it on a subtask places it by that subtask's parent.
     let t = target;
     if (hasKids && t.parentId) t = all.find((i) => i.id === t.parentId) ?? t;
@@ -117,6 +130,7 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
   const dndFor = (it: ListItem): RowDnd => ({
     dragging: drag.id === it.id,
     zone: drag.target === it.id ? drag.zone : null,
+    nest: drag.target === it.id ? drag.nest : null,
     onDragStart: (e: DragEvent) => {
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", it.title);
@@ -128,13 +142,19 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
       e.preventDefault();
       e.stopPropagation();
       const zone = zoneOf(e);
-      if (drag.target !== it.id || drag.zone !== zone) setDrag({ ...drag, target: it.id, zone });
+      // Horizontal position decides nesting: right of the tick box under a
+      // top-level item nests; left edge under a subtask lifts it out.
+      const left = e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left;
+      const dragged = all.find((i) => i.id === drag.id);
+      const canNest = !!dragged && !it.parentId && !all.some((i) => i.parentId === dragged.id);
+      const nest = zone === "after" && canNest && left > 64 ? "in" : zone === "after" && it.parentId && left < 28 ? "out" : null;
+      if (drag.target !== it.id || drag.zone !== zone || drag.nest !== nest) setDrag({ ...drag, target: it.id, zone, nest });
     },
     onDragLeave: () => drag.target === it.id && setDrag({ ...drag, target: null, zone: null }),
     onDrop: (e: DragEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      if (drag.zone) dropOn(it, drag.zone);
+      if (drag.zone) dropOn(it, drag.zone, drag.nest);
       setDrag({ id: "", target: null, zone: null });
     },
   });
@@ -171,7 +191,7 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
             onFocusDone={clearFocus}
             onToggle={() => actions.complete(item.id, !item.done, today)}
             onOpen={() => setOpenId(item.id)}
-            onTitle={(title) => actions.update(item.id, { title })}
+            onTitle={async (title, ignore) => actions.update(item.id, await quickEdit(item, title, today, ignore))}
             onEnter={() => void addAfter(item)}
             onTab={(out) => indent(item, out)}
             onBackspaceEmpty={() => removeAndFocusPrev(item)}
@@ -191,7 +211,7 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
               onFocusDone={clearFocus}
               onToggle={() => actions.complete(s.id, !s.done, today)}
               onOpen={() => setOpenId(s.id)}
-              onTitle={(title) => actions.update(s.id, { title })}
+              onTitle={async (title, ignore) => actions.update(s.id, await quickEdit(s, title, today, ignore))}
               onEnter={() => void addAfter(s)}
               onTab={(out) => indent(s, out)}
               onBackspaceEmpty={() => removeAndFocusPrev(s)}
@@ -215,20 +235,18 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
     void qc.invalidateQueries({ queryKey: ["lists", "counts"] });
   }
 
-  const menuItems: [string, () => void | Promise<void>, boolean?][] = [
-    ["Add section", () => void addSection()],
-    ["Untick all", () => listActions.reset(list.id)],
-    [`Clear completed${doneCount ? ` (${doneCount})` : ""}`, async () => {
-      if (doneCount && (await dialog.confirm(`Delete ${doneCount} completed item${doneCount === 1 ? "" : "s"}?`, { confirmLabel: "Delete", danger: true }))) await listActions.clearCompleted(list.id);
-    }],
-    ["Convert to advanced list", convert],
-    ["Delete list", async () => {
-      if (await dialog.confirm(`Delete "${list.name || "Untitled"}" and all ${all.length} item${all.length === 1 ? "" : "s"}?`, { confirmLabel: "Delete", danger: true })) {
-        store.deleteDatabase(list.id);
-        navigate(BASE);
-      }
-    }, true],
+  const menuItems: MenuEntry[] = [
+    { label: "Add section", run: () => addSection() },
+    { label: "Untick all", run: () => listActions.reset(list.id) },
+    {
+      label: `Clear completed${doneCount ? ` (${doneCount})` : ""}`,
+      run: async () => {
+        if (doneCount && (await dialog.confirm(`Delete ${doneCount} completed item${doneCount === 1 ? "" : "s"}?`, { confirmLabel: "Delete", danger: true }))) await listActions.clearCompleted(list.id);
+      },
+    },
+    { label: "Convert to advanced list", run: convert },
   ];
+
 
   async function addSection() {
     const n = await dialog.prompt("Section name");
@@ -241,74 +259,31 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
     <PageFrame
       crumbs={crumbs}
       actions={
-        <span className="ls-head-actions">
+        <ListActions list={list} menu={menuItems}>
           <Segmented
             size="sm"
             aria-label="Layout"
             value={list.layout}
             onChange={(v) => store.updateList(list.id, { layout: v as SimpleList["layout"] })}
             options={[
-              { value: "checklist", label: "Checklist" },
-              { value: "plain", label: "Plain" },
+              { value: "checklist", label: <Icon name="checklist" size={14} /> },
+              { value: "plain", label: <Icon name="list" size={14} /> },
             ]}
           />
-          <span className="ls-menu-wrap">
-            <Button size="sm" variant="ghost" icon="more" aria-label="List menu" aria-expanded={menu} onClick={() => setMenu(!menu)} />
-            {menu && (
-              <>
-                <div className="ls-menu-backdrop" onClick={() => setMenu(false)} />
-                <div className="ls-menu" role="menu">
-                  {menuItems.map(([label, fn, danger]) => (
-                    <button
-                      key={label}
-                      type="button"
-                      role="menuitem"
-                      className={`ls-menu__item${danger ? " is-danger" : ""}`}
-                      onClick={() => {
-                        setMenu(false);
-                        void fn();
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </span>
-        </span>
+        </ListActions>
       }
     >
       <div className="ls-page">
-        <header className="ls-title">
-          <span className="ls-title__icon icon-picker-anchor">
-            <button type="button" className="ls-icon-btn" aria-label="Change icon" title="Change icon" onClick={() => setPicking(true)}>
-              <CatalogueIcon name={list.icon || "list-todo"} size={24} color={list.iconColor} />
-            </button>
-            {picking && (
-              <IconPicker
-                current={list.icon}
-                currentColor={list.iconColor}
-                onPick={(icon) => store.updateList(list.id, { icon })}
-                onPickColor={(iconColor) => store.updateList(list.id, { iconColor })}
-                onClose={() => setPicking(false)}
-              />
-            )}
-          </span>
-          <input
-            className="ls-title__name"
-            value={name}
-            aria-label="List name"
-            placeholder="Untitled list"
-            onChange={(e) => setName(e.target.value)}
-            onBlur={() => name !== list.name && store.updateList(list.id, { name })}
-            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          />
-        </header>
+        <ListTitle list={list} />
 
         <div className={`ls-group${drag.target === "s:null" ? " is-drop" : ""}`} {...sectionDrop(null)}>
           <ul className="ls-items">{renderGroup(null)}</ul>
-          <QuickAdd listId={list.id} today={today} placeholder={sections.length ? "Add item" : "Add item: try “Milk tomorrow #shop !!”"} />
+          <QuickAdd
+            listId={list.id}
+            today={today}
+            nestTarget={ordered(items, null).at(-1)?.item ?? null}
+            placeholder={sections.length ? "Add item" : "Add item: try “Milk tomorrow #shop !!”"}
+          />
         </div>
 
         {sections.map((s, i) => (
@@ -327,11 +302,24 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
               void sectionActions.update(other.id, { position: s.position });
             }}
             actions={sectionActions}
+            onAdd={() => {
+              if (s.collapsed) void sectionActions.update(s.id, { collapsed: false });
+              setAdding(s.id);
+            }}
           >
             {!s.collapsed && (
               <>
                 <ul className="ls-items">{renderGroup(s.id)}</ul>
-                <QuickAdd listId={list.id} sectionId={s.id} today={today} />
+                {adding === s.id && (
+                  <QuickAdd
+                    listId={list.id}
+                    sectionId={s.id}
+                    today={today}
+                    autoFocus
+                    nestTarget={ordered(items, s.id).at(-1)?.item ?? null}
+                    onCancel={() => setAdding(null)}
+                  />
+                )}
               </>
             )}
           </SectionBlock>
@@ -362,6 +350,7 @@ function SectionBlock({
   drop,
   onMove,
   actions,
+  onAdd,
   children,
 }: {
   section: Section;
@@ -372,6 +361,7 @@ function SectionBlock({
   drop: { onDragOver: (e: DragEvent) => void; onDrop: (e: DragEvent) => void };
   onMove: (dir: -1 | 1) => void;
   actions: ReturnType<typeof useSectionActions>;
+  onAdd: () => void;
   children: ReactNode;
 }) {
   const dialog = useDialog();
@@ -439,6 +429,7 @@ function SectionBlock({
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
         />
         <span className="ls-section__count">{count || ""}</span>
+        <Button size="sm" variant="ghost" icon="plus" aria-label={`Add item to ${section.name || "section"}`} title="Add item" onClick={onAdd} />
         <span className="ls-menu-wrap">
           <Button size="sm" variant="ghost" icon="more" aria-label="Section menu" onClick={() => setMenu(!menu)} />
           {menu && (

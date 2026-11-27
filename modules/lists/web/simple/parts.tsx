@@ -142,6 +142,7 @@ export function QuickAdd({
   onAdded,
   onCancel,
   className,
+  nestTarget,
 }: {
   listId: string | null;
   sectionId?: string | null;
@@ -154,8 +155,11 @@ export function QuickAdd({
   onAdded?: (item: ListItem) => void;
   onCancel?: () => void;
   className?: string;
+  /** The item above: Tab makes the new item its subtask. */
+  nestTarget?: { id: string; title: string } | null;
 }) {
   const [text, setText] = useState("");
+  const [asSub, setAsSub] = useState(false);
   const [ignore, setIgnore] = useState<Set<string>>(new Set());
   const ref = useRef<HTMLInputElement>(null);
   const labels = useLabels().data ?? [];
@@ -178,7 +182,7 @@ export function QuickAdd({
       ...defaults,
       listId,
       sectionId,
-      parentId,
+      parentId: asSub && nestTarget ? nestTarget.id : parentId,
       title: p.title,
       ...(p.dueDate ? { dueDate: p.dueDate } : {}),
       ...(p.dueTime ? { dueTime: p.dueTime } : {}),
@@ -191,7 +195,10 @@ export function QuickAdd({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+    if (e.key === "Tab" && nestTarget && !parentId) {
+      e.preventDefault();
+      setAsSub(!e.shiftKey && !asSub ? true : false);
+    } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void submit();
     } else if (e.key === "Escape") {
@@ -221,26 +228,64 @@ export function QuickAdd({
           }}
         />
       </div>
-      {parsed.tokens.length > 0 && (
-        <div className="ls-quick__chips" aria-live="polite">
-          {parsed.tokens.map((t) => (
-            <button
-              key={t.key + t.start}
-              type="button"
-              className="ls-chip"
-              title="Keep as text"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setIgnore(new Set([...ignore, t.key]))}
-            >
-              <Icon name={TOKEN_ICON[t.kind]} size={12} />
-              {chipText(t, parsed, today)}
-              <Icon name="x" size={10} />
-            </button>
-          ))}
+      {asSub && nestTarget && (
+        <div className="ls-quick__chips">
+          <button type="button" className="ls-chip" title="Add as a normal item" onMouseDown={(e) => e.preventDefault()} onClick={() => setAsSub(false)}>
+            <Icon name="subtask" size={12} />
+            Subtask of {nestTarget.title || "Untitled"}
+            <Icon name="x" size={10} />
+          </button>
         </div>
       )}
+      {parsed.tokens.length > 0 && <TokenChips parsed={parsed} today={today} onIgnore={(key) => setIgnore(new Set([...ignore, key]))} />}
     </div>
   );
+}
+
+/** Recognised quick-add words as chips; clicking one keeps it as plain text. */
+export function TokenChips({ parsed, today, onIgnore }: { parsed: ReturnType<typeof quickAdd>; today: string; onIgnore: (key: string) => void }) {
+  return (
+    <div className="ls-quick__chips" aria-live="polite">
+      {parsed.tokens.map((t) => (
+        <button
+          key={t.key + t.start}
+          type="button"
+          className="ls-chip"
+          title="Keep as text"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onIgnore(t.key)}
+        >
+          <Icon name={TOKEN_ICON[t.kind]} size={12} />
+          {chipText(t, parsed, today)}
+          <Icon name="x" size={10} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Applies quick-add words typed into an existing item: returns the patch (creating unknown labels). */
+export function useQuickEdit() {
+  const labels = useLabels().data ?? [];
+  const labelActions = useLabelActions();
+  return async (item: ListItem, text: string, today: string, ignore: ReadonlySet<string>) => {
+    const p = quickAdd(text, today, ignore);
+    if (!p.tokens.length) return { title: text };
+    const ids: string[] = [];
+    for (const name of p.labels) {
+      const hit = labels.find((l) => l.name.toLowerCase() === name.toLowerCase());
+      ids.push(hit ? hit.id : (await labelActions.create(name)).id);
+    }
+    return {
+      title: p.title,
+      ...(p.dueDate ? { dueDate: p.dueDate } : {}),
+      ...(p.dueTime ? { dueTime: p.dueTime } : {}),
+      ...(p.repeat ? { repeat: p.repeat } : {}),
+      ...(p.tokens.some((t) => t.kind === "priority") ? { priority: p.priority } : {}),
+      ...(p.location ? { location: p.location } : {}),
+      ...(ids.length ? { labels: [...new Set([...item.labels, ...ids])] } : {}),
+    };
+  };
 }
 
 function chipText(t: QuickToken, p: ReturnType<typeof quickAdd>, today: string): string {

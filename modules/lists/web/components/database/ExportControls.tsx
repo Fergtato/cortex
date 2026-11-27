@@ -20,6 +20,14 @@ const FORMAT_LABEL: Record<Format, string> = {
   md: "md",
 };
 
+/** Downloads the list as a file. */
+export function exportDatabase(db: Database, fmt: Format) {
+  const base = sanitizeFileName(db.name);
+  if (fmt === "json") download(`${base}.json`, exportToJSON(db), "application/json");
+  else if (fmt === "csv") download(`${base}.csv`, exportToCSV(db), "text/csv");
+  else download(`${base}.md`, exportToMarkdown(db), "text/markdown");
+}
+
 export function ExportControls({ db }: Props) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -43,18 +51,7 @@ export function ExportControls({ db }: Props) {
   }, [open]);
 
   function doExport(fmt: Format) {
-    const base = sanitizeFileName(db.name);
-    switch (fmt) {
-      case "json":
-        download(`${base}.json`, exportToJSON(db), "application/json");
-        break;
-      case "csv":
-        download(`${base}.csv`, exportToCSV(db), "text/csv");
-        break;
-      case "md":
-        download(`${base}.md`, exportToMarkdown(db), "text/markdown");
-        break;
-    }
+    exportDatabase(db, fmt);
     setOpen(false);
   }
 

@@ -74,6 +74,11 @@ const PATHS = {
   repeat: "M17 3l3 3-3 3 M4 11V9a3 3 0 0 1 3-3h13 M7 21l-3-3 3-3 M20 13v2a3 3 0 0 1-3 3H4",
   folder: "M3 6h6l2 2h10v11H3z",
   subtask: "M6 4v10a3 3 0 0 0 3 3h9 M15 14l3 3-3 3",
+  smile: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M8.5 14a4.5 4.5 0 0 0 7 0 M9 9.5h.01 M15 9.5h.01",
+  download: "M12 4v11 M7 10l5 5 5-5 M5 20h14",
+  widen: "M3 12h18 M7 8l-4 4 4 4 M17 8l4 4-4 4",
+  template: "M4 4h16v5H4z M4 12h7v8H4z M14 13h6 M14 16.5h6 M14 20h6",
+  "folder-plus": "M3 6h6l2 2h10v11H3z M12 11v5 M9.5 13.5h5",
 } as const;
 
 export type IconName = keyof typeof PATHS;

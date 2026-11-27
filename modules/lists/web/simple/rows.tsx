@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { Icon } from "@cortex/ui";
+import { quickAdd } from "../../shared/quickadd";
 import type { Label, ListItem } from "../../shared/types";
-import { ItemCheck, ItemMeta } from "./parts";
+import { ItemCheck, ItemMeta, TokenChips } from "./parts";
 
 export type DropZone = "before" | "after";
 
 export interface RowDnd {
   dragging: boolean;
   zone: DropZone | null;
+  /** Dropping here nests the dragged item under this row ("in") or lifts it out of its parent ("out"). */
+  nest?: "in" | "out" | null;
   onDragStart: (e: DragEvent) => void;
   onDragEnd: () => void;
   onDragOver: (e: DragEvent) => void;
@@ -52,7 +55,8 @@ export function ItemRow({
   dnd?: RowDnd;
   onToggle: () => void;
   onOpen: () => void;
-  onTitle?: (title: string) => void;
+  /** Saves an edited title; `ignore` lists quick-add words kept as text. */
+  onTitle?: (title: string, ignore: ReadonlySet<string>) => void;
   onEnter?: () => void;
   onTab?: (outdent: boolean) => void;
   onBackspaceEmpty?: () => void;
@@ -61,7 +65,10 @@ export function ItemRow({
   onFocusDone?: () => void;
 }) {
   const [title, setTitle] = useState(item.title);
+  const [ignore, setIgnore] = useState<Set<string>>(new Set());
   const ref = useRef<HTMLInputElement>(null);
+  // Dates, #labels, !priority and @places typed into an existing item work like in the add field.
+  const parsed = useMemo(() => (onTitle && title !== item.title ? quickAdd(title, today, ignore) : null), [onTitle, title, item.title, today, ignore]);
   // Follow server changes unless the person is typing in this row.
   useEffect(() => {
     if (document.activeElement !== ref.current) setTitle(item.title);
@@ -76,7 +83,8 @@ export function ItemRow({
   }, [focused, onFocusDone]);
 
   const commit = () => {
-    if (onTitle && title !== item.title) onTitle(title);
+    if (onTitle && title !== item.title) onTitle(title, ignore);
+    if (ignore.size) setIgnore(new Set());
   };
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -104,7 +112,7 @@ export function ItemRow({
     <li
       className={
         `ls-item${depth ? " ls-item--sub" : ""}${item.done ? " is-done" : ""}${selected ? " is-selected" : ""}` +
-        `${dnd?.dragging ? " is-dragging" : ""}${dnd?.zone ? ` drop-${dnd.zone}` : ""}`
+        `${dnd?.dragging ? " is-dragging" : ""}${dnd?.zone ? ` drop-${dnd.zone}` : ""}${dnd?.nest ? ` drop-nest-${dnd.nest}` : ""}`
       }
       draggable={!!dnd}
       onDragStart={dnd?.onDragStart}
@@ -142,7 +150,11 @@ export function ItemRow({
             {item.title || "Untitled"}
           </button>
         )}
-        <ItemMeta item={item} today={today} labels={labels} listName={listName} subtasks={sub} />
+        {parsed && parsed.tokens.length > 0 ? (
+          <TokenChips parsed={parsed} today={today} onIgnore={(key) => setIgnore(new Set([...ignore, key]))} />
+        ) : (
+          <ItemMeta item={item} today={today} labels={labels} listName={listName} subtasks={sub} />
+        )}
       </div>
       <button type="button" className="ls-item__open" aria-label={`Details for ${item.title || "item"}`} title="Details" onClick={onOpen}>
         <Icon name="chevron-right" size={14} />

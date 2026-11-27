@@ -14,12 +14,7 @@
 /* ---------- page ---------- */
 .ls-page { max-width: 760px; display: flex; flex-direction: column; gap: var(--space-4); padding-bottom: var(--space-6); }
 .ls-head-actions { display: inline-flex; align-items: center; gap: var(--space-2); }
-.ls-title { display: flex; align-items: center; gap: var(--space-2); }
-.ls-title__name {
-  flex: 1; min-width: 0; background: none; border: 0; outline: none; padding: 2px 0;
-  font: 600 26px/1.2 var(--font-display, var(--font-sans)); color: var(--ink-100);
-}
-.ls-title__name:focus-visible { box-shadow: 0 1px 0 var(--line-300); }
+
 .ls-icon-btn {
   display: inline-flex; align-items: center; justify-content: center; padding: 4px;
   background: none; border: 1px solid transparent; border-radius: var(--radius-xs); color: var(--ink-200); cursor: pointer;
@@ -181,7 +176,6 @@
 @media (max-width: 640px) {
   .ls-detail { top: auto; height: min(88vh, 720px); width: 100vw; border-left: 0; border-top: 1px solid var(--line-200); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
   @keyframes ls-slide { from { transform: translateY(16px); opacity: 0; } }
-  .ls-title__name { font-size: 22px; }
   .ls-head-actions .cx-seg { display: none; }
   .ls-meta__list { margin-left: 0; }
 }
@@ -195,3 +189,48 @@
 .ls-widget__body { flex: 1; min-height: 0; overflow: auto; }
 .ls-widget .ls-embed { padding: 0 var(--space-2); }
 .lists-root .ls-embed { font-size: 14px; }
+
+/* ---------- title row and top bar (shared with Notes' look) ---------- */
+.ls-title-row { display: flex; align-items: center; gap: 10px; }
+.ls-title-row__icon { flex: none; }
+.ls-page-title {
+  flex: 1; min-width: 0; background: none; border: 0; outline: none; padding: 0;
+  color: var(--ink-100); font: var(--text-page-title); font-size: 32px; line-height: 40px; letter-spacing: -0.02em;
+}
+.ls-page-title::placeholder { color: var(--ink-300); }
+.ls-adv-page { display: flex; flex-direction: column; gap: var(--space-4); }
+.ls-adv-page > .db-block { margin-top: 0; }
+.ls-top-picker { display: inline-flex; }
+.ls-top-picker .icon-picker { top: calc(100% + 4px); left: auto; right: 0; max-width: calc(100vw - 32px); }
+.ls-head-actions .cx-seg button { display: inline-flex; align-items: center; }
+@media (max-width: 640px) { .ls-page-title { font-size: 24px; line-height: 32px; } }
+
+/* ---------- new list dialog ---------- */
+.cx-dialog.ls-new { width: min(560px, calc(100vw - 32px)); max-width: none; display: flex; flex-direction: column; gap: var(--space-3); }
+.ls-new__kinds { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.ls-new__kind {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-4);
+  background: var(--bg-200, var(--bg-100)); border: 1px solid var(--line-200); border-radius: var(--radius-sm);
+  color: var(--ink-100); font: inherit; text-align: left; cursor: pointer;
+}
+.ls-new__kind:hover, .ls-new__kind:focus-visible { border-color: var(--ink-300); background: var(--bg-300); }
+.ls-new__name { display: block; font-weight: 600; font-size: 14px; }
+.ls-new__hint { display: block; font-size: 12px; color: var(--ink-300); line-height: 1.4; }
+.ls-new__templates { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.ls-new__template {
+  display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3);
+  background: none; border: 1px solid var(--line-100); border-radius: var(--radius-sm);
+  color: var(--ink-100); font: inherit; text-align: left; cursor: pointer;
+}
+.ls-new__template:hover, .ls-new__template:focus-visible { border-color: var(--line-300); background: var(--bg-300); }
+.ls-new__template > svg, .ls-new__template > .glyph { flex: none; margin-top: 1px; color: var(--ink-200); }
+.ls-new__foot { justify-content: space-between; }
+@media (max-width: 520px) { .ls-new__kinds, .ls-new__templates { grid-template-columns: 1fr; } }
+
+/* drag to nest: an indented line shows "becomes a subtask"; a flush-left one "back to a normal item" */
+.ls-item.drop-nest-in { box-shadow: none; }
+.ls-item.drop-nest-in::after { content: ""; position: absolute; left: 56px; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
+.ls-item.drop-nest-out { box-shadow: none; }
+.ls-item.drop-nest-out::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
+.ls-section__head .cx-btn { opacity: 0.6; }
+.ls-section__head:hover .cx-btn, .ls-section__head .cx-btn:focus-visible { opacity: 1; }

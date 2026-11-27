@@ -32,6 +32,9 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
   const dialog = useDialog();
   // Column drag state (header handles reorder via store.reorderProperties).
   const [dragIdx, setDragIdx] = useState<number | null>(null);
+  // Width while a column edge is being dragged (saved on release).
+  const [live, setLive] = useState<{ id: string; w: number } | null>(null);
+  const widthOf = (p: { id: string; width?: number }) => (live?.id === p.id ? live.w : p.width);
   const [overIdx, setOverIdx] = useState<number | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   // Row just added via "New row": its name cell grabs focus on mount.
@@ -133,12 +136,13 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
 
   return (
     <div className="db-table-wrap">
-      <table className="db-table">
+      <table className="db-table" style={db.properties.some((p) => p.width) || live ? { width: "max-content", minWidth: "100%" } : undefined}>
         <thead>
           <tr>
             {db.properties.map((prop, i) => (
               <th
                 key={prop.id}
+                style={widthOf(prop) ? { width: widthOf(prop), minWidth: widthOf(prop), maxWidth: widthOf(prop) } : undefined}
                 className={
                   overIdx === i && dragIdx !== null && dragIdx !== i ? "th-dragover" : undefined
                 }
@@ -254,6 +258,37 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
                       )}
                     </div>
                   </div>
+                )}
+                {!lockSchema && (
+                  <span
+                    className="th-resize"
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={`Resize ${prop.name}`}
+                    title="Drag to resize, double-click to reset"
+                    draggable={false}
+                    onDragStart={(e) => e.preventDefault()}
+                    onDoubleClick={() => store.updateProperty(db.id, prop.id, { width: undefined })}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const th = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+                      const startX = e.clientX;
+                      const startW = th.width;
+                      const el = e.currentTarget;
+                      el.setPointerCapture(e.pointerId);
+                      const move = (ev: PointerEvent) => setLive({ id: prop.id, w: Math.round(Math.max(80, Math.min(900, startW + ev.clientX - startX))) });
+                      const up = (ev: PointerEvent) => {
+                        el.removeEventListener("pointermove", move);
+                        el.removeEventListener("pointerup", up);
+                        const w = Math.round(Math.max(80, Math.min(900, startW + ev.clientX - startX)));
+                        setLive(null);
+                        store.updateProperty(db.id, prop.id, { width: w });
+                      };
+                      el.addEventListener("pointermove", move);
+                      el.addEventListener("pointerup", up);
+                    }}
+                  />
                 )}
               </th>
             ))}

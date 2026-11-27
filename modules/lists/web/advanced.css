@@ -1407,8 +1407,10 @@
 .view-tab:hover { background: none; color: var(--ink-100); }
 .view-tab.active { color: var(--ink-100); border-bottom-color: var(--ink-100); background: none; }
 .view-icon { color: inherit; opacity: 0.7; }
-.notes-root select.view-add { border: 0; background-color: transparent; color: var(--ink-300); font-size: 13px; height: 36px; }
-.notes-root select.view-add:hover { color: var(--ink-100); }
+.view-add-wrap { position: relative; display: inline-flex; align-self: stretch; }
+.lists-root .view-add { border: 0; background: transparent; color: var(--ink-300); font-family: var(--font-sans); font-size: 13px; height: 36px; padding: 0 var(--space-3); }
+.lists-root .view-add:hover, .lists-root .view-add[aria-expanded="true"] { color: var(--ink-100); }
+.view-add-menu { left: 0; right: auto; min-width: 160px; }
 
 /* sort / group / filter bar */
 .db-controls { background: none; border-bottom: 1px solid var(--line-100); padding: var(--space-2) var(--space-4); gap: var(--space-4); align-items: center; }
@@ -1481,13 +1483,13 @@
 .add-prop-btn:hover { color: var(--ink-100); background: var(--bg-400); }
 
 /* Calc reads like a mono label until hovered; it sizes to its text. */
-.notes-root .agg-select {
+.lists-root .agg-select {
   width: auto; max-width: none; height: 24px;
   padding: 0 22px 0 var(--space-2);
   border-color: transparent; background-color: transparent;
   color: var(--ink-300); font-family: var(--font-mono); font-size: 11px;
 }
-.notes-root .agg-select:hover, .notes-root .agg-select:focus-visible { border-color: var(--line-200); color: var(--ink-100); }
+.lists-root .agg-select:hover, .lists-root .agg-select:focus-visible { border-color: var(--line-200); color: var(--ink-100); }
 .agg-val { color: var(--ink-100); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 .db-table td.row-del-cell { width: 40px; min-width: 40px; padding: 0; text-align: center; vertical-align: middle; }
@@ -1556,3 +1558,8 @@
   display: flex;
   gap: 8px;
 }
+
+/* column resize handle */
+.db-table th { position: relative; }
+.th-resize { position: absolute; top: 0; right: -3px; bottom: 0; width: 6px; cursor: col-resize; z-index: 2; touch-action: none; }
+.th-resize:hover, .th-resize:active { background: var(--accent); opacity: 0.6; }

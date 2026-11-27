@@ -5,6 +5,7 @@ import "./lists.css";
 import { useNav, useStoreContext } from "./context";
 import { DatabaseBlock } from "./components/database/DatabaseBlock";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ListGlyph } from "./components/ListTree";
 import { SimpleEmbed } from "./simple/SimpleEmbed";
 import { isSimple } from "./types";
 
@@ -30,9 +31,9 @@ export function ListEmbed({ attrs, update, remove }: EmbedProps) {
 
   async function pick() {
     const choice = await dialog.choose("Embed which list?", [
-      ...store.lists.map((d) => ({ label: `${isSimple(d) ? "☑" : "▤"} ${d.name || "Untitled"}`, value: d.id })),
-      { label: "＋ new simple list", value: NEW_SIMPLE },
-      { label: "＋ new advanced list", value: NEW_ADVANCED },
+      ...store.lists.map((d) => ({ label: `${d.name || "Untitled"} · ${isSimple(d) ? "simple" : "advanced"}`, value: d.id })),
+      { label: "New simple list", value: NEW_SIMPLE },
+      { label: "New advanced list", value: NEW_ADVANCED },
     ]);
     if (!choice) return;
     const id = choice === NEW_SIMPLE ? store.createSimple() : choice === NEW_ADVANCED ? store.createDatabase() : choice;
@@ -61,7 +62,7 @@ export function ListEmbed({ attrs, update, remove }: EmbedProps) {
   const bar = (
     <div className="db-embed-bar">
       <button className="db-embed-open" title="Open list" onClick={() => nav.openDatabase(list.id)}>
-        {isSimple(list) ? "☑" : "▤"} {list.name || "Untitled"} ↗
+        <ListGlyph list={list} /> {list.name || "Untitled"} ↗
       </button>
       <span className="db-embed-actions">
         <button

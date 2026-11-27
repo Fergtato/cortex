@@ -8,7 +8,7 @@ import { BASE } from "../routes";
 import { isSimple } from "../types";
 import { useItemActions, useItems, useLabelActions, useLabels, useToday, type ItemSource } from "./api";
 import { ItemDetail } from "./ItemDetail";
-import { QuickAdd, useLabelMap } from "./parts";
+import { QuickAdd, useLabelMap, useQuickEdit } from "./parts";
 import { ItemRow } from "./rows";
 
 /*
@@ -41,6 +41,7 @@ export function SmartViewPage({ view, labelId }: { view?: SmartView; labelId?: s
   const source: ItemSource = labelId ? { label: labelId } : { view: view!, today };
   const q = useItems(source);
   const actions = useItemActions();
+  const quickEdit = useQuickEdit();
   const [openId, setOpenId] = useState<string | null>(null);
   const simple = store.lists.filter(isSimple);
   const [listId, setListId] = useState<string | null>(() => readLast());
@@ -118,7 +119,7 @@ export function SmartViewPage({ view, labelId }: { view?: SmartView; labelId?: s
                   selected={openId === it.id}
                   onToggle={() => actions.complete(it.id, !it.done, today)}
                   onOpen={() => setOpenId(it.id)}
-                  onTitle={(t) => actions.update(it.id, { title: t })}
+                  onTitle={async (t, ignore) => actions.update(it.id, await quickEdit(it, t, today, ignore))}
                 />
               ))}
             </ul>
