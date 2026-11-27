@@ -49,14 +49,19 @@ export function StoredImg({
 const MAX_DIM = 1600;
 const JPEG_QUALITY = 0.85;
 
+export interface ImageOptions {
+  /** Longest edge to keep, in pixels (default 1600). Use more for full-width banners. */
+  maxDim?: number;
+}
+
 /** Downscales a picked image (if needed) and uploads it; returns its `cortex-file:` ref. */
-export async function storeImageFile(file: File): Promise<string> {
-  const blob = await downscale(file);
+export async function storeImageFile(file: File, opts: ImageOptions = {}): Promise<string> {
+  const blob = await downscale(file, opts.maxDim ?? MAX_DIM);
   return uploadFile(blob, file.name || "image");
 }
 
 /** Opens a file picker and resolves to the stored image ref, or null if cancelled / failed. */
-export function pickImage(): Promise<string | null> {
+export function pickImage(opts: ImageOptions = {}): Promise<string | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
@@ -65,7 +70,7 @@ export function pickImage(): Promise<string | null> {
       const file = input.files?.[0];
       if (!file) return resolve(null);
       try {
-        resolve(await storeImageFile(file));
+        resolve(await storeImageFile(file, opts));
       } catch (err) {
         console.error("[cortex] image upload failed:", err);
         resolve(null);
@@ -75,8 +80,8 @@ export function pickImage(): Promise<string | null> {
   });
 }
 
-/** Resizes to at most MAX_DIM on the long edge. GIF/SVG and small images pass through untouched. */
-function downscale(file: File): Promise<Blob> {
+/** Resizes to at most `maxDim` on the long edge. GIF/SVG and small images pass through untouched. */
+function downscale(file: File, maxDim: number): Promise<Blob> {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return Promise.resolve(file);
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
@@ -87,7 +92,7 @@ function downscale(file: File): Promise<Blob> {
     };
     img.onload = () => {
       URL.revokeObjectURL(url);
-      const scale = Math.min(1, MAX_DIM / Math.max(img.width, img.height));
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
       if (scale >= 1) return resolve(file);
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(img.width * scale);

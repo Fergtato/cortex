@@ -390,7 +390,9 @@
 .rc-heropick__previews figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .rc-heropick__focus { display: flex; align-items: center; gap: var(--space-3); }
 .rc-heropick__focus input { flex: 1; accent-color: var(--accent); }
-.rc-heropick__actions { display: flex; gap: var(--space-2); }
+.rc-heropick__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.rc-heropick__link { display: flex; gap: var(--space-2); align-items: center; }
+.rc-heropick__link > :first-child { flex: 1; min-width: 0; }
 
 .rc-tagin { position: relative; }
 .rc-tagin__box {

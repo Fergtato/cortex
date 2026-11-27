@@ -105,6 +105,25 @@ function steps(raw: unknown): Step[] {
   });
 }
 
+/** A page's main picture: its recipe photo, else og:image / twitter:image. Resolved against the page. */
+export function pagePhoto(html: string, url: string): string | null {
+  const node = findRecipe(html);
+  let found = node ? imageUrl(node.image) : null;
+  if (!found) {
+    const m =
+      /<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*content=["']([^"']+)["']/i.exec(html) ??
+      /<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["']/i.exec(html);
+    found = m ? decode(m[1]) : null;
+  }
+  if (!found) return null;
+  try {
+    const abs = new URL(found, url).toString();
+    return /^https?:\/\//i.test(abs) ? abs : null;
+  } catch {
+    return null;
+  }
+}
+
 function imageUrl(v: unknown): string | null {
   for (const x of list(v)) {
     if (typeof x === "string") return x;
