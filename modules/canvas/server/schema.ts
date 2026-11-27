@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { COLORS, FONTS, LIMITS, SHAPES } from "../shared/types";
+import { COLORS, FONTS, HEX_RE, LIMITS, SHAPES } from "../shared/types";
 
 /* Validation for a whole board document. Unknown fields are dropped. */
 
 const ID = z.string().min(1).max(64);
 const N = z.number().finite().min(-1e7).max(1e7);
 const SIZE = z.number().finite().min(1).max(1e6);
-const COLOR = z.enum(COLORS as [string, ...string[]]);
+const COLOR = z.union([z.enum(COLORS as [string, ...string[]]), z.string().regex(HEX_RE)]);
 const FILL = z.union([COLOR, z.literal("none")]);
 const TEXT = z.string().max(LIMITS.text);
 const FONT = z.number().int().min(8).max(400);
@@ -52,6 +52,7 @@ export const edge = z.object({
   dash: z.boolean(),
   width: z.number().min(0.5).max(32),
   size: FONT.optional(),
+  bend: z.object({ x: N, y: N }).optional(),
   ...style,
 });
 

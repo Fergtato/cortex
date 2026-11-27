@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { isAttached, type Color, type Edge, type End, type Font, type Item, type ShapeKind, type Side, type TextStyle } from "../../shared/types";
+import { HEX_RE, isAttached, type Color, type Edge, type End, type Font, type Item, type ShapeKind, type Side, type TextStyle, type ThemeColor } from "../../shared/types";
 
 /*
  * Canvas geometry. World units are board pixels at 100%. The viewport maps
@@ -115,10 +115,13 @@ export interface EdgeGeom {
   inA: Pt;
   inB: Pt;
   mid: Pt;
+  /** The bend handle (curve and elbow routes) and which way it can move. */
+  handle?: Pt;
+  axis?: "x" | "y" | "xy";
 }
 
 /** An edge's path. With `fixed`, attached ends use their stored side; otherwise the side facing the other end. */
-export function edgeGeom(edge: Pick<Edge, "from" | "to" | "route">, items: Map<string, Item>, fixed = false): EdgeGeom | null {
+export function edgeGeom(edge: Pick<Edge, "from" | "to" | "route" | "bend">, items: Map<string, Item>, fixed = false): EdgeGeom | null {
   const ra = refPoint(edge.from, items);
   const rb = refPoint(edge.to, items);
   if (!ra || !rb) return null;
@@ -133,15 +136,18 @@ export function edgeGeom(edge: Pick<Edge, "from" | "to" | "route">, items: Map<s
     const k = Math.max(30, Math.min(160, len(sub(b, a)) / 2.5));
     const da = A.dir ?? ab;
     const db = B.dir ?? { x: -ab.x, y: -ab.y };
-    const c1 = add(a, da, k);
-    const c2 = add(b, db, k);
+    // A bend moves the curve's midpoint by `bend`: shifting both control points
+    // by δ moves the midpoint by 0.75δ, so they move by bend / 0.75.
+    const bx = (edge.bend?.x ?? 0) / 0.75, by = (edge.bend?.y ?? 0) / 0.75;
+    const c1 = { x: a.x + da.x * k + bx, y: a.y + da.y * k + by };
+    const c2 = { x: b.x + db.x * k + bx, y: b.y + db.y * k + by };
     const t = 0.5;
     const mt = 1 - t;
     const mid = {
       x: mt * mt * mt * a.x + 3 * mt * mt * t * c1.x + 3 * mt * t * t * c2.x + t * t * t * b.x,
       y: mt * mt * mt * a.y + 3 * mt * mt * t * c1.y + 3 * mt * t * t * c2.y + t * t * t * b.y,
     };
-    return { d: `M${a.x} ${a.y}C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${b.x} ${b.y}`, a, b, inA: unit(sub(a, c1)), inB: unit(sub(b, c2)), mid };
+    return { d: `M${a.x} ${a.y}C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${b.x} ${b.y}`, a, b, inA: unit(sub(a, c1)), inB: unit(sub(b, c2)), mid, handle: mid, axis: "xy" };
   }
 
   if (edge.route === "elbow") {
@@ -150,19 +156,38 @@ export function edgeGeom(edge: Pick<Edge, "from" | "to" | "route">, items: Map<s
     const db = B.dir ?? { x: -da.x, y: -da.y };
     const a1 = add(a, da, 20);
     const b1 = add(b, db, 20);
+    // The bend slides the middle run: sideways when both ends leave the same
+    // way (|_| or Z shapes); for an L it pulls the corner out into a step.
+    const bx = edge.bend?.x ?? 0, by = edge.bend?.y ?? 0;
     let pts: Pt[];
+    let seg: [number, number];
+    let axis: "x" | "y";
     if (horiz(da) && horiz(db)) {
-      const mx = (a1.x + b1.x) / 2;
+      const mx = (a1.x + b1.x) / 2 + bx;
       pts = [a, a1, { x: mx, y: a1.y }, { x: mx, y: b1.y }, b1, b];
+      seg = [2, 3];
+      axis = "x";
     } else if (!horiz(da) && !horiz(db)) {
-      const my = (a1.y + b1.y) / 2;
+      const my = (a1.y + b1.y) / 2 + by;
       pts = [a, a1, { x: a1.x, y: my }, { x: b1.x, y: my }, b1, b];
-    } else if (horiz(da)) pts = [a, a1, { x: b1.x, y: a1.y }, b1, b];
-    else pts = [a, a1, { x: a1.x, y: b1.y }, b1, b];
+      seg = [2, 3];
+      axis = "y";
+    } else if (horiz(da)) {
+      const my = a1.y + by;
+      pts = [a, a1, { x: a1.x, y: my }, { x: b1.x, y: my }, b1, b];
+      seg = [2, 3];
+      axis = "y";
+    } else {
+      const mx = a1.x + bx;
+      pts = [a, a1, { x: mx, y: a1.y }, { x: mx, y: b1.y }, b1, b];
+      seg = [2, 3];
+      axis = "x";
+    }
+    const handle = { x: (pts[seg[0]].x + pts[seg[1]].x) / 2, y: (pts[seg[0]].y + pts[seg[1]].y) / 2 };
     pts = pts.filter((p, i) => i === 0 || len(sub(p, pts[i - 1])) > 0.5);
     const mid = polyMid(pts);
     const before = pts[pts.length - 2] ?? a;
-    return { d: `M${pts.map((p) => `${p.x} ${p.y}`).join("L")}`, a, b, inA: unit(sub(a, pts[1] ?? b)), inB: unit(sub(b, before)), mid };
+    return { d: `M${pts.map((p) => `${p.x} ${p.y}`).join("L")}`, a, b, inA: unit(sub(a, pts[1] ?? b)), inB: unit(sub(b, before)), mid, handle, axis };
   }
 
   return { d: `M${a.x} ${a.y}L${b.x} ${b.y}`, a, b, inA: { x: -ab.x, y: -ab.y }, inB: ab, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
@@ -223,7 +248,7 @@ export function shapePath(shape: ShapeKind, w: number, h: number): string {
 
 /* ----------------------------------------------------------------- colour */
 
-const VAR: Record<Color, string> = {
+const VAR: Record<ThemeColor, string> = {
   ink: "var(--ink-100)",
   muted: "var(--ink-300)",
   accent: "var(--accent)",
@@ -234,10 +259,10 @@ const VAR: Record<Color, string> = {
   sand: "var(--data-4)",
 };
 
-/** A palette colour as CSS (always a theme variable). */
-export const css = (c: Color | "none") => (c === "none" ? "transparent" : VAR[c]);
-/** A soft fill of a palette colour over the board's surface. */
-export const tint = (c: Color | "none", pct = 18) => (c === "none" ? "transparent" : `color-mix(in srgb, ${VAR[c]} ${pct}%, var(--bg-300))`);
+/** A colour as CSS: theme tokens become theme variables; fixed colours are validated hex. */
+export const css = (c: Color | "none") => (c === "none" ? "transparent" : c.startsWith("#") ? (HEX_RE.test(c) ? c : VAR.muted) : (VAR[c as ThemeColor] ?? VAR.muted));
+/** A soft fill of a colour over the board's surface. */
+export const tint = (c: Color | "none", pct = 18) => (c === "none" ? "transparent" : `color-mix(in srgb, ${css(c)} ${pct}%, var(--bg-300))`);
 
 /** Smooth SVG path through flat [x, y, …] points (quadratic midpoints). */
 export function smoothPath(pts: number[]): string {

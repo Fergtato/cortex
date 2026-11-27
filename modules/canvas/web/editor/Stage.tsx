@@ -1,8 +1,9 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { newId } from "@cortex/core";
-import { isAttached, type BoardData, type Edge, type End, type Item, type ShapeKind, type Side } from "../../shared/types";
+import { isAttached, type BoardData, type Color, type Edge, type End, type Item, type ShapeKind, type Side } from "../../shared/types";
 import { arrowHead, boundsOf, css, edgeGeom, intersects, itemAt, nearestSide, sidePoint, smoothPath, snap, textCss, tint, toWorld, zoomAt, type Box, type EdgeGeom, type Pt, type Viewport } from "./geometry";
 import { defaultItem, KINDS } from "./items";
+import { withDefaults, type StyleDefaults } from "./defaults";
 import { addContent, frameContents, maxZ, minZ, updateEdges, updateItems, type EditorApi, type EditorState } from "./state";
 
 /*
@@ -30,6 +31,8 @@ interface StageProps {
   fixedSides: boolean;
   background: BoardData["background"];
   onDropData: (data: DataTransfer, at: Pt) => void;
+  /** The person's saved style for new items of each kind. */
+  defaults?: StyleDefaults;
 }
 
 type Dir = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
@@ -42,6 +45,7 @@ type Gesture =
   | { t: "line"; from: End; fromPt: Pt; arrow: boolean }
   | { t: "connect"; from: string; side: Side }
   | { t: "end"; edge: string; which: "from" | "to"; began: boolean }
+  | { t: "bend"; edge: string; start: Pt; orig: { x: number; y: number }; axis: "x" | "y" | "xy"; began: boolean }
   | { t: "pen"; pts: number[] };
 
 interface Ui {
@@ -251,6 +255,17 @@ export function Stage(p: StageProps) {
         case "create":
           setUi((u) => ({ ...u, draftBox: { x: Math.min(ges.start.x, w.x), y: Math.min(ges.start.y, w.y), w: Math.abs(w.x - ges.start.x), h: Math.abs(w.y - ges.start.y) } }));
           break;
+        case "bend": {
+          if (!ges.began) {
+            ges.began = true;
+            P.api.checkpoint();
+          }
+          const dx = ges.axis === "y" ? 0 : w.x - ges.start.x;
+          const dy = ges.axis === "x" ? 0 : w.y - ges.start.y;
+          const bend = { x: Math.round(ges.orig.x + dx), y: Math.round(ges.orig.y + dy) };
+          P.api.change((d) => updateEdges(d, [ges.edge], (ed) => ({ ...ed, bend })), false);
+          break;
+        }
         case "line":
         case "connect":
         case "end": {
@@ -310,12 +325,14 @@ export function Stage(p: StageProps) {
         case "move":
         case "resize":
         case "end":
+        case "bend":
           if (ges.began) P.api.endGesture();
           break;
         case "create": {
           const box = { x: Math.min(ges.start.x, w.x), y: Math.min(ges.start.y, w.y), w: Math.abs(w.x - ges.start.x), h: Math.abs(w.y - ges.start.y) };
           const dragged = box.w * P.vp.zoom > 12 && box.h * P.vp.zoom > 12;
-          const base = defaultItem(ges.kind, ges.start, { shape: P.shapeKind, box: dragged ? (P.snapOn ? { x: snap(box.x), y: snap(box.y), w: snap(box.w) || 8, h: snap(box.h) || 8 } : box) : undefined });
+          const made = defaultItem(ges.kind, ges.start, { shape: P.shapeKind, box: dragged ? (P.snapOn ? { x: snap(box.x), y: snap(box.y), w: snap(box.w) || 8, h: snap(box.h) || 8 } : box) : undefined });
+          const base = ges.kind === "mermaid" ? made : withDefaults(ges.kind, made, P.defaults);
           const id = newId();
           const item = { ...base, id, z: ges.kind === "frame" ? minZ(d) - 1 : maxZ(d) + 1 } as Item;
           P.api.change((dd) => addContent(dd, [item]));
@@ -332,7 +349,7 @@ export function Stage(p: StageProps) {
           const start = ges.t === "connect" ? sidePoint(P.state.data.items.find((i) => i.id === ges.from)!, ges.side) : ges.fromPt;
           const far = Math.hypot(w.x - start.x, w.y - start.y) * P.vp.zoom > 16;
           if ((ges.t === "connect" && (over || far)) || (ges.t === "line" && far)) {
-            const edge: Edge = { id: newId(), from, to, route: ges.t === "connect" ? "curve" : "straight", startArrow: false, endArrow: ges.t === "connect" || ges.arrow, label: "", color: "muted", dash: false, width: 2 };
+            const edge: Edge = withDefaults("line", { id: newId(), from, to, route: ges.t === "connect" ? "curve" : "straight", startArrow: false, endArrow: ges.t === "connect" || ges.arrow, label: "", color: "muted", dash: false, width: 2 } as Edge, P.defaults);
             P.api.change((dd) => addContent(dd, [], [edge]));
             P.api.select([edge.id]);
           }
@@ -347,7 +364,7 @@ export function Stage(p: StageProps) {
           const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad;
           const bw = Math.max(...xs) - x + pad, bh = Math.max(...ys) - y + pad;
           const points = ges.pts.map((v, i) => Math.round((v - (i % 2 === 0 ? x : y)) * 10) / 10);
-          const item: Item = { id: newId(), kind: "draw", x, y, w: Math.max(4, bw), h: Math.max(4, bh), z: maxZ(d) + 1, points, vw: Math.max(4, bw), vh: Math.max(4, bh), color: "ink", width: 3 };
+          const item: Item = { id: newId(), kind: "draw", x, y, w: Math.max(4, bw), h: Math.max(4, bh), z: maxZ(d) + 1, points, vw: Math.max(4, bw), vh: Math.max(4, bh), ...withDefaults("draw", { color: "ink" as const, width: 3 }, P.defaults) };
           P.api.change((dd) => addContent(dd, [item]));
           break;
         }
@@ -423,6 +440,13 @@ export function Stage(p: StageProps) {
     const anchor = target.closest<HTMLElement>("[data-anchor]");
     if (anchor) {
       g.current = { t: "connect", from: anchor.dataset.for!, side: anchor.dataset.anchor as Side };
+      return;
+    }
+    const bendEl = target.closest<HTMLElement>("[data-bend]");
+    if (bendEl) {
+      const ed = state.data.edges.find((x) => x.id === bendEl.dataset.bend);
+      const geo = ed && geoms.get(ed.id);
+      if (ed && geo?.axis) g.current = { t: "bend", edge: ed.id, start: w, orig: ed.bend ?? { x: 0, y: 0 }, axis: geo.axis, began: false };
       return;
     }
     const end = target.closest<HTMLElement>("[data-end]");
@@ -506,7 +530,7 @@ export function Stage(p: StageProps) {
       // Double-click on empty space starts a text box there.
       const w = world(e);
       const id = newId();
-      const item = { ...defaultItem("text", w), id, z: maxZ(state.data) + 1 } as Item;
+      const item = { ...withDefaults("text", defaultItem("text", w), p.defaults), id, z: maxZ(state.data) + 1 } as Item;
       api.change((d) => addContent(d, [item]));
       api.select([id]);
       setEditing(id);
@@ -544,7 +568,11 @@ export function Stage(p: StageProps) {
       onAuxClick={(e) => e.preventDefault()}
       onDoubleClick={onDoubleClick}
       onContextMenu={(e) => !(e.target as HTMLElement).closest(".cv-edit, [data-ui]") && e.preventDefault()}
-      onDragOver={(e) => e.preventDefault()}
+      onDragOver={(e) => {
+        e.preventDefault();
+        // Content from another tab or app is copied in, never moved.
+        e.dataTransfer.dropEffect = "copy";
+      }}
       onDrop={(e) => {
         e.preventDefault();
         p.onDropData(e.dataTransfer, world(e));
@@ -561,7 +589,7 @@ export function Stage(p: StageProps) {
             return geo ? <EdgeView key={ed.id} edge={ed} geo={geo} selected={sel.has(ed.id)} /> : null;
           })}
           {ui.draftEdge && <DraftEdge {...ui.draftEdge} items={byId} fixed={p.fixedSides} />}
-          {ui.pen && <path className="cv-pen-draft" d={smoothPath(ui.pen)} style={{ stroke: css("ink") }} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
+          {ui.pen && <PenDraft pts={ui.pen} defaults={p.defaults} />}
         </svg>
 
         {state.data.edges.map((ed) => {
@@ -604,10 +632,25 @@ export function Stage(p: StageProps) {
           .map((ed) => {
             const geo = geoms.get(ed.id);
             if (!geo) return null;
-            return (["from", "to"] as const).map((which) => {
+            const ends = (["from", "to"] as const).map((which) => {
               const pt = which === "from" ? geo.a : geo.b;
               return <div key={which} className="cv-end" data-end={which} data-edge-id={ed.id} style={{ left: pt.x, top: pt.y }} />;
             });
+            if (!geo.handle || ed.route === "straight") return ends;
+            return [
+              ...ends,
+              <div
+                key="bend"
+                className={`cv-bend cv-bend--${geo.axis}`}
+                data-bend={ed.id}
+                title="Drag to bend. Double-click to reset."
+                style={{ left: geo.handle.x, top: geo.handle.y }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  if (ed.bend) api.change((d) => updateEdges(d, [ed.id], ({ bend: _, ...rest }) => rest as Edge));
+                }}
+              />,
+            ];
           })}
         {ui.marquee && <div className="cv-marquee" style={{ left: ui.marquee.x, top: ui.marquee.y, width: ui.marquee.w, height: ui.marquee.h }} />}
         {ui.draftBox && <div className="cv-marquee cv-marquee--draft" style={{ left: ui.draftBox.x, top: ui.draftBox.y, width: ui.draftBox.w, height: ui.draftBox.h }} />}
@@ -702,4 +745,10 @@ function labelCss(ed: Edge): React.CSSProperties {
   const c = textCss(ed, ed.size ?? 13);
   const bg = ed.highlight && ed.highlight !== "none" ? tint(ed.highlight, 40) : undefined;
   return { ...c, lineHeight: 1.4, background: bg };
+}
+
+/** The stroke being drawn, in the style it will be saved with. */
+function PenDraft({ pts, defaults }: { pts: number[]; defaults?: StyleDefaults }) {
+  const st = withDefaults("draw", { color: "ink" as Color, width: 3 }, defaults);
+  return <path className="cv-pen-draft" d={smoothPath(pts)} style={{ stroke: css(st.color) }} strokeWidth={st.width} fill="none" strokeLinecap="round" strokeLinejoin="round" />;
 }

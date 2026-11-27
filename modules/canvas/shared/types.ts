@@ -1,13 +1,36 @@
 /*
  * Canvas types shared by server and web. A board is one JSON document:
  * items (positioned boxes of different kinds) and edges (lines and arrows,
- * attached to items or free). Colours are theme tokens, never raw values,
- * so boards follow the active theme.
+ * attached to items or free). Colours are either theme tokens (they follow
+ * the active theme) or fixed `#rrggbb` values: the standard palette and
+ * custom picks, which look the same in every theme.
  */
 
-export type Color = "ink" | "muted" | "accent" | "positive" | "negative" | "info" | "blue" | "sand";
-export const COLORS: Color[] = ["ink", "muted", "accent", "positive", "negative", "info", "blue", "sand"];
+export type ThemeColor = "ink" | "muted" | "accent" | "positive" | "negative" | "info" | "blue" | "sand";
+export const COLORS: ThemeColor[] = ["ink", "muted", "accent", "positive", "negative", "info", "blue", "sand"];
+export type Hex = `#${string}`;
+export type Color = ThemeColor | Hex;
 export type Fill = Color | "none";
+
+/** A fixed palette that reads well on light and dark boards alike. */
+export const STANDARD_COLORS: { hex: Hex; name: string }[] = [
+  { hex: "#e5484d", name: "Red" },
+  { hex: "#f76b15", name: "Orange" },
+  { hex: "#ffc53d", name: "Yellow" },
+  { hex: "#46a758", name: "Green" },
+  { hex: "#12a594", name: "Teal" },
+  { hex: "#0090ff", name: "Blue" },
+  { hex: "#3e63dd", name: "Indigo" },
+  { hex: "#8e4ec6", name: "Purple" },
+  { hex: "#d6409f", name: "Pink" },
+  { hex: "#a18072", name: "Brown" },
+  { hex: "#8b8d98", name: "Grey" },
+  { hex: "#1c2024", name: "Black" },
+  { hex: "#ffffff", name: "White" },
+];
+
+export const HEX_RE = /^#[0-9a-f]{6}$/i;
+export const isColor = (v: unknown): v is Color => typeof v === "string" && (HEX_RE.test(v) || (COLORS as string[]).includes(v));
 
 export type ShapeKind = "rect" | "rounded" | "ellipse" | "diamond" | "triangle" | "hexagon" | "cylinder" | "parallelogram";
 export const SHAPES: ShapeKind[] = ["rect", "rounded", "ellipse", "diamond", "triangle", "hexagon", "cylinder", "parallelogram"];
@@ -132,6 +155,8 @@ export interface Edge extends Omit<TextStyle, "align"> {
   width: number;
   /** Label text size. */
   size?: number;
+  /** Where the bend handle was dragged, as an offset from the automatic route (curve and elbow). */
+  bend?: { x: number; y: number };
 }
 
 export type Background = "dots" | "grid" | "plain";
@@ -181,6 +206,8 @@ export interface LinkPreview {
   title: string;
   description: string;
   image: string;
+  /** The link itself is a picture; `image` is the stored copy. */
+  isImage?: boolean;
 }
 
 export const LIMITS = { items: 5000, edges: 5000, text: 20_000, code: 50_000, points: 20_000, bytes: 5_000_000 } as const;

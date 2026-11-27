@@ -99,6 +99,10 @@
 .cv-anchor:hover { opacity: 1; transform: translate(calc(-50% + var(--ox) * 18px / var(--z)), calc(-50% + var(--oy) * 18px / var(--z))) scale(1.3); }
 .cv-anchor--hint { pointer-events: none; opacity: 0.45; background: var(--ink-300); }
 .cv-anchor--hint.is-on { opacity: 1; background: var(--accent); transform: translate(-50%, -50%) scale(1.3); }
+.cv-bend { position: absolute; width: calc(10px / var(--z)); height: calc(10px / var(--z)); transform: translate(-50%, -50%) rotate(45deg); background: var(--accent); border: calc(2px / var(--z)) solid var(--bg-000); border-radius: calc(2px / var(--z)); }
+.cv-bend--x { cursor: ew-resize; }
+.cv-bend--y { cursor: ns-resize; }
+.cv-bend--xy { cursor: move; }
 .cv-end { position: absolute; width: calc(12px / var(--z)); height: calc(12px / var(--z)); transform: translate(-50%, -50%); background: var(--bg-000); border: calc(2px / var(--z)) solid var(--accent); border-radius: 50%; cursor: grab; }
 .cv-marquee { position: absolute; pointer-events: none; background: var(--accent-soft); border: calc(1px / var(--z)) solid var(--accent); }
 .cv-marquee--draft { background: none; border-style: dashed; }
@@ -214,6 +218,27 @@
 .cv-swatches { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
 .cv-swatch { width: 20px; height: 20px; padding: 0; border: 1px solid var(--line-200); border-radius: var(--radius-xs); cursor: pointer; }
 .cv-swatch.is-on { outline: 2px solid var(--ink-100); outline-offset: 1px; }
+.cv-swatches { position: relative; }
+.cv-swatch--more { display: inline-grid; place-items: center; color: var(--ink-300); background: var(--bg-200); }
+.cv-swatch--more:hover { color: var(--ink-100); border-color: var(--line-300); }
+.cv-colors {
+  position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; width: 220px;
+  display: flex; flex-direction: column; gap: 6px; padding: var(--space-3);
+  background: var(--bg-100); border: 1px solid var(--line-200); border-radius: var(--radius-sm);
+}
+.cv-colors .cx-label { font-size: 10px; }
+.cv-colors__grid { display: grid; grid-template-columns: repeat(8, 20px); gap: 4px; margin-bottom: 4px; }
+.cv-colors__custom { display: flex; gap: 6px; align-items: center; }
+.cv-colors__picker { width: 32px; height: 26px; padding: 0; border: 1px solid var(--line-200); border-radius: var(--radius-xs); background: none; cursor: pointer; }
+.cv-colors__picker::-webkit-color-swatch-wrapper { padding: 2px; }
+.cv-colors__picker::-webkit-color-swatch { border: 0; border-radius: 2px; }
+.cv-colors__picker::-moz-color-swatch { border: 0; border-radius: 2px; }
+.cv-colors__hex {
+  flex: 1; min-width: 0; height: 26px; padding: 0 var(--space-2);
+  font: 12px var(--font-mono); color: var(--ink-100); text-transform: uppercase;
+  background: var(--bg-000); border: 1px solid var(--line-200); border-radius: var(--radius-xs);
+}
+.cv-colors__hex:focus { outline: 2px solid var(--focus); outline-offset: -1px; }
 .cv-swatch--none { background: linear-gradient(135deg, transparent 45%, var(--negative) 45%, var(--negative) 55%, transparent 55%), var(--bg-200); }
 .cv-seg { display: inline-flex; flex-wrap: nowrap; border: 1px solid var(--line-200); border-radius: var(--radius-xs); overflow: hidden; }
 .cv-seg--wrap { flex-wrap: wrap; flex: 1; }
@@ -224,6 +249,10 @@
 .cv-seg--wrap .cv-seg__btn { padding: 0 4px; }
 .cv-action { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: var(--bg-400); border: 1px solid var(--line-200); border-radius: var(--radius-xs); color: var(--ink-100); font: inherit; font-size: 12px; cursor: pointer; align-self: flex-start; }
 .cv-action:hover { border-color: var(--line-300); }
+.cv-action--quiet { background: none; border-color: transparent; color: var(--ink-300); }
+.cv-action--quiet:hover { color: var(--ink-100); }
+.cv-defaults { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--line-100); }
+.cv-defaults__note { font-size: 12px; color: var(--ink-300); }
 .cv-style__sub { margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--line-100); color: var(--ink-200); }
 .cv-select--grow { flex: 1; }
 .cv-num { width: 52px; height: 28px; box-sizing: border-box; padding: 0 6px; background: var(--bg-200); border: 1px solid var(--line-200); border-radius: var(--radius-xs); color: var(--ink-100); font: var(--text-data); font-size: 12px; }

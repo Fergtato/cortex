@@ -1,12 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiError, newId, PageFrame, storedSrc, storeImageFile, uploadFile, useDialog, useRouter } from "@cortex/core";
+import { ApiError, newId, PageFrame, storedSrc, storeImageFile, uploadFile, useDialog, useModulePrefs, useRouter } from "@cortex/core";
 import { Button, Icon } from "@cortex/ui";
 import "./canvas.css";
 import { isAttached, type Board, type BoardData, type Edge, type Item, type ShapeKind } from "../shared/types";
 import { BASE, canvasApi, KEY, useBoard, useBoardsMutation } from "./data";
 import { boundsOf, centre, fitBox, toWorld, zoomAt, type Pt, type Viewport } from "./editor/geometry";
 import { videoEmbed } from "./editor/items";
+import { defaultKindOf, styleOf, withDefaults, type DefaultKind, type StyleDefaults } from "./editor/defaults";
 import { Minimap } from "./editor/minimap";
 import { StylePanel, Toolbar, ZoomBar, type StyleActions } from "./editor/panels";
 import { Stage, type Tool } from "./editor/Stage";
@@ -57,6 +58,23 @@ function loadVp(id: string): Viewport | null {
   }
 }
 
+/** Files in a drop or paste; some browsers list them only under `items`. */
+function filesOf(dt: DataTransfer): File[] {
+  const files = [...dt.files];
+  if (files.length) return files;
+  return [...dt.items].filter((i) => i.kind === "file").map((i) => i.getAsFile()).filter((f): f is File => !!f);
+}
+
+/** The picture in dragged or copied HTML, when the HTML is essentially one image. */
+function imageInHtml(html: string): string | null {
+  if (!html || !/<img\b/i.test(html)) return null;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const imgs = doc.querySelectorAll("img");
+  if (imgs.length !== 1 || (doc.body.textContent ?? "").trim().length > 200) return null;
+  const src = imgs[0].getAttribute("src") ?? "";
+  return /^(https?:\/\/|data:image\/)/i.test(src) ? src : null;
+}
+
 type SaveState = "saved" | "saving" | "unsaved" | "error" | "conflict";
 
 function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }) {
@@ -76,6 +94,8 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
   const [showMap, setShowMap] = useState(readMap);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [save, setSave] = useState<SaveState>("saved");
+  const { prefs, setPrefs } = useModulePrefs<{ defaults?: StyleDefaults }>("canvas", {});
+  const styleDefaults = prefs.defaults;
   const wrap = useRef<HTMLDivElement>(null);
   const live = useRef({ state, vp, editing });
   live.current = { state, vp, editing };
@@ -240,11 +260,25 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
 
   const addUrl = useCallback(
     async (url: string, at: Pt) => {
-      if (/\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i.test(url)) return addImage(url, at);
       if (videoEmbed(url)) return void addItem({ kind: "video", x: at.x - 240, y: at.y - 150, w: 480, h: 300, url } as Omit<Item, "id" | "z">);
+      const looksImage = /\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i.test(url);
+      // A picture address is copied to Cortex (works for addresses without an extension too).
+      // If that fails, an obvious image address is shown from its site instead.
+      if (looksImage) {
+        try {
+          const p = await canvasApi.preview(url);
+          return addImage(p.isImage && p.image ? p.image : url, at);
+        } catch {
+          return addImage(url, at);
+        }
+      }
       const id = addItem({ kind: "link", x: at.x - 160, y: at.y - 60, w: 320, h: 120, url, title: "", description: "", image: "" } as Omit<Item, "id" | "z">);
       try {
         const p = await canvasApi.preview(url);
+        if (p.isImage && p.image) {
+          api.change((d) => removeIds(d, [id]), false);
+          return addImage(p.image, at);
+        }
         api.change((d) => updateItems(d, [id], (i) => (i.kind === "link" ? { ...i, title: p.title, description: p.description, image: p.image, h: p.image ? Math.max(i.h, 280) : i.description ? i.h : 120 } : i)), false);
       } catch {
         /* a plain card is fine */
@@ -285,19 +319,36 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
     [addItem, addUrl],
   );
 
+  /** An image source from another page: `data:` pictures are uploaded, addresses go through addUrl. */
+  const addImageSrc = useCallback(
+    async (src: string, at: Pt) => {
+      if (src.startsWith("data:")) {
+        const blob = await fetch(src).then((r) => r.blob()).catch(() => null);
+        if (blob && blob.type.startsWith("image/")) return addFiles([new File([blob], `image.${blob.type.split("/")[1] || "png"}`, { type: blob.type })], at);
+        return;
+      }
+      return addUrl(src, at);
+    },
+    [addFiles, addUrl],
+  );
+
   const onDropData = useCallback(
     async (dt: DataTransfer, at: Pt) => {
       place.current = "exact";
       try {
-        const files = [...dt.files];
+        const files = filesOf(dt);
         if (files.length) return await addFiles(files, at);
+        // An image dragged from another tab: its <img> beats the uri-list, which
+        // holds the surrounding link's address when the image is inside one.
+        const img = imageInHtml(dt.getData("text/html"));
+        if (img) return await addImageSrc(img, at);
         const uri = dt.getData("text/uri-list").split("\n").find((l) => l && !l.startsWith("#"));
         await addText(uri || dt.getData("text/plain"), at);
       } finally {
         place.current = "free";
       }
     },
-    [addFiles, addText],
+    [addFiles, addText, addImageSrc],
   );
 
   const pickImage = () => {
@@ -315,10 +366,10 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
       setIconPick(null);
       if (target && target !== "new") return api.change((d) => updateItems(d, [target], (i) => (i.kind === "icon" ? { ...i, name } : i)));
       const c = viewCentre();
-      addItem({ kind: "icon", x: c.x - 48, y: c.y - 48, w: 96, h: 96, name, color: "ink", width: 1.75 } as Omit<Item, "id" | "z">);
+      addItem(withDefaults("icon", { kind: "icon", x: c.x - 48, y: c.y - 48, w: 96, h: 96, name, color: "ink", width: 1.75 } as Omit<Item, "id" | "z">, styleDefaults));
       setToolState("select");
     },
-    [iconPick, api, addItem, viewCentre],
+    [iconPick, api, addItem, viewCentre, styleDefaults],
   );
 
   /** Replaces a Mermaid flowchart with editable shapes and lines, centred where it was. */
@@ -370,7 +421,27 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
     api.select([]);
   }, [api]);
 
+  // "Set as default" applies when everything selected is one kind (or all lines).
+  const defaultTarget = useMemo((): { kind: DefaultKind; from: Item | Edge } | null => {
+    const { items, edges } = selected;
+    if (edges.length && !items.length) return { kind: "line", from: edges[0] };
+    if (!items.length || edges.length) return null;
+    const kind = defaultKindOf(items[0]);
+    return kind && items.every((i) => defaultKindOf(i) === kind) ? { kind, from: items[0] } : null;
+  }, [selected]);
+  const setDefaults = (next: StyleDefaults) => setPrefs({ defaults: next });
+
   const act: StyleActions = {
+    defaults: defaultTarget && {
+      kind: defaultTarget.kind,
+      isSet: !!styleDefaults?.[defaultTarget.kind],
+      set: () => setDefaults({ ...styleDefaults, [defaultTarget.kind]: styleOf(defaultTarget.kind, defaultTarget.from) }),
+      reset: () => {
+        const next = { ...styleDefaults };
+        delete next[defaultTarget.kind];
+        setDefaults(next);
+      },
+    },
     items: (patch) => api.change((d) => updateItems(d, state.sel, (i) => ({ ...i, ...(typeof patch === "function" ? patch(i) : patch) }) as Item)),
     edges: (patch) => api.change((d) => updateEdges(d, state.sel, (e) => ({ ...e, ...patch }))),
     front: () => api.change((d) => {
@@ -485,10 +556,13 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
       const dt = e.clipboardData;
       if (!dt) return;
       e.preventDefault();
-      const files = [...dt.files];
+      const files = filesOf(dt);
       const at = viewCentre();
       if (files.length) return void addFiles(files, at);
       const text = dt.getData("text/plain");
+      // "Copy image" in some browsers gives only HTML with an <img>.
+      const img = !text.trim() || /^https?:\/\/\S+$/i.test(text.trim()) ? imageInHtml(dt.getData("text/html")) : null;
+      if (img) return void addImageSrc(img, at);
       let src = clipboard;
       if (text.startsWith(CLIP)) {
         try {
@@ -519,7 +593,7 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
       window.removeEventListener("cut", onCut);
       window.removeEventListener("paste", onPaste);
     };
-  }, [api, addFiles, addText, remove, viewCentre]);
+  }, [api, addFiles, addText, addImageSrc, remove, viewCentre]);
 
   /* ---------------------------------------------------------- header */
   const rename = useBoardsMutation((t: string) => canvasApi.patch(board.id, { title: t }));
@@ -612,6 +686,7 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
           fixedSides={fixedSides}
           background={state.data.background}
           onDropData={onDropData}
+          defaults={styleDefaults}
         />
         <Toolbar tool={tool} setTool={setTool} shapeKind={shapeKind} setShapeKind={setShapeKind} onImage={pickImage} onEmbed={embed} onIcon={() => setIconPick((x) => (x ? null : "new"))} iconOpen={!!iconPick} />
         {iconPick && (

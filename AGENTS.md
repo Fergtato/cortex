@@ -141,7 +141,8 @@ its last commit if you need to look something up.
   `parseIngredient` / `formatQty` (scaling) and `schedule()`, the timeline:
   a step starts when the cook is free and its `after` step is done, and a
   `handsOff` step frees the cook as soon as it starts. The hero is a
-  `cortex-file:` photo or empty (one generic placeholder; old `art:` values
+  `cortex-file:` photo (uploads keep 3200px for sharp banners; `POST
+  /photo` takes an image or page link) or empty (one generic placeholder; old `art:` values
   mean the same). Photos are cropped only by CSS, centred on `heroFocus`.
   Link import (`server/import.ts`) reads schema.org JSON-LD only, through
   `ctx.outbound`, and saves the photo with `ctx.files.save`. It returns a
@@ -159,12 +160,20 @@ its last commit if you need to look something up.
   document + undo history; a gesture checkpoints once), `geometry.ts`
   (viewport maths, anchors, edge routes), `items.tsx` (the `KINDS`
   registry: one view per kind, and the place other apps' cards will plug
-  in). Colours are palette tokens mapped to theme variables (`css()` /
-  `tint()`), never raw values. Video and link embeds stay inert until
+  in). A colour is a theme token (follows the theme) or a validated
+  `#rrggbb` (the standard palette and custom picks, fixed in every theme);
+  always render through `css()` / `tint()`. "Set as default" stores a
+  per-kind style in Canvas prefs (`editor/defaults.ts`); every field is
+  checked there, because a bad value copied into a board makes the server
+  reject its saves. Curved and elbow lines keep an optional `bend`
+  offset from the automatic route. Video and link embeds stay inert until
   played, so iframes never swallow drags. Mermaid is a lazy chunk
   (`editor/mermaid.tsx`), `securityLevel: "strict"`, themed from the CSS
   variables in force and redrawn when the theme changes. Link cards unfurl
-  through `ctx.outbound` and save the picture with `ctx.files.save`.
+  through `ctx.outbound` and save the picture with `ctx.files.save`;
+  a link that is itself a picture comes back `isImage` and becomes an
+  image item. Drops prefer an `<img>` in the dragged HTML over the
+  uri-list, which holds the surrounding link when the image is inside one.
   The wheel always zooms; right or middle drag pans. The stage cancels
   `pointerdown`, which suppresses `mousedown`, so anything that must see
   the middle button (the guard against Linux's middle-click paste) listens
@@ -177,6 +186,9 @@ its last commit if you need to look something up.
   (`editor/icons.tsx`). "Turn into shapes" handles flowcharts only:
   nodes, links and subgraphs come from Mermaid's parse, positions from a
   hidden render (`flowchartToShapes`).
+- **Sidebar**: the topbar toggle (Ctrl+\) hides it on wide screens,
+  remembered per device (`cortex.sidebarHidden`); narrow screens open it
+  as an overlay. Pages must keep `.cx-top` as the toggle's next sibling.
 - **App order**: `UserSettings.appOrder` (Settings → Apps), applied with
   `orderModules()`. Apps not in it go last, in registry order.
 - **Router**: `useRouter()` gives `path` and `search`. Keep shareable filters

@@ -174,9 +174,15 @@ function routes(ctx: ServerContext) {
     const ua = "Mozilla/5.0 (compatible; Cortex link preview)";
     const out: LinkPreview = { url, title: new URL(url).hostname, description: "", image: "" };
     try {
-      const res = await ctx.outbound(url, { "user-agent": ua, accept: "text/html,application/xhtml+xml" });
+      const res = await ctx.outbound(url, { "user-agent": ua, accept: "text/html,application/xhtml+xml,image/*;q=0.8" });
       const type = String(res.headers["content-type"] ?? "");
-      if (res.status < 400 && /html/i.test(type)) {
+      const imgType = type.split(";")[0].trim().toLowerCase();
+      if (res.status < 400 && /^image\/(jpeg|png|webp|gif|avif)$/.test(imgType)) {
+        // A picture address (dragged or pasted from another tab): keep our own copy,
+        // so it survives the site moving it or blocking hotlinks.
+        out.isImage = true;
+        out.image = `cortex-file:${await ctx.files.save(c.get("userId"), res.bytes(), `image.${imgType.split("/")[1]}`, imgType)}`;
+      } else if (res.status < 400 && /html/i.test(type)) {
         const p = readPreview(res.text(), url);
         out.title = p.title;
         out.description = p.description;

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@cortex/ui";
-import { COLORS, FONTS, SHAPES, type Align, type Color, type Edge, type Fill, type Font, type Item, type ShapeKind, type TextStyle } from "../../shared/types";
+import { COLORS, FONTS, HEX_RE, SHAPES, STANDARD_COLORS, type Align, type Color, type Edge, type Fill, type Font, type Item, type ShapeKind, type TextStyle, type ThemeColor } from "../../shared/types";
 import { css, FONT_LABEL, shapePath, type Viewport } from "./geometry";
 import type { Tool } from "./Stage";
+import { DEFAULT_LABEL, type DefaultKind } from "./defaults";
 
 /* The floating tool bar, the style panel for the selection, and the zoom controls. */
 
@@ -63,14 +64,88 @@ export function Toolbar({ tool, setTool, shapeKind, setShapeKind, onImage, onEmb
 /* ------------------------------------------------------------ style panel */
 
 function Swatches({ value, onChange, none, label, noneLabel = "None" }: { value: Fill; onChange: (c: Fill) => void; none?: boolean; label: string; noneLabel?: string }) {
+  const [more, setMore] = useState(false);
+  const fixed = value !== "none" && value.startsWith("#");
+  const swatch = (c: Color, name: string) => (
+    <button key={c} type="button" role="radio" aria-checked={value === c} className={`cv-swatch${value === c ? " is-on" : ""}`} style={{ background: css(c) }} title={name} aria-label={name} onClick={() => onChange(c)} />
+  );
   return (
     <div className="cv-swatches" role="radiogroup" aria-label={label}>
       {none && (
         <button type="button" role="radio" aria-checked={value === "none"} className={`cv-swatch cv-swatch--none${value === "none" ? " is-on" : ""}`} title={noneLabel} aria-label={noneLabel} onClick={() => onChange("none")} />
       )}
-      {COLORS.map((c) => (
-        <button key={c} type="button" role="radio" aria-checked={value === c} className={`cv-swatch${value === c ? " is-on" : ""}`} style={{ background: css(c) }} title={c} aria-label={c} onClick={() => onChange(c)} />
-      ))}
+      {COLORS.map((c) => swatch(c, THEME_NAME[c]))}
+      <button
+        type="button"
+        className={`cv-swatch cv-swatch--more${fixed ? " is-on" : ""}`}
+        style={fixed ? { background: css(value) } : undefined}
+        title={fixed ? `${colorName(value)} · more colours` : "More colours"}
+        aria-label="More colours"
+        aria-expanded={more}
+        onClick={() => setMore((m) => !m)}
+      >
+        {!fixed && <Icon name="plus" size={12} />}
+      </button>
+      {more && <ColorPopover value={value} onChange={onChange} onClose={() => setMore(false)} swatch={swatch} label={label} />}
+    </div>
+  );
+}
+
+const THEME_NAME: Record<ThemeColor, string> = { ink: "Ink", muted: "Muted", accent: "Accent", positive: "Positive", negative: "Negative", info: "Info", blue: "Blue", sand: "Sand" };
+const colorName = (c: Color) => (c.startsWith("#") ? (STANDARD_COLORS.find((s) => s.hex.toLowerCase() === c.toLowerCase())?.name ?? c.toUpperCase()) : THEME_NAME[c as ThemeColor]);
+
+/** The three palettes: theme colours (follow the theme), a fixed standard set, and any custom colour. */
+function ColorPopover({ value, onChange, onClose, swatch, label }: { value: Fill; onChange: (c: Fill) => void; onClose: () => void; swatch: (c: Color, name: string) => React.ReactNode; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const current = value !== "none" && value.startsWith("#") ? value : "#3e63dd";
+  const [hex, setHex] = useState<string>(current);
+  useEffect(() => setHex(current), [current]);
+  useEffect(() => {
+    const away = (e: PointerEvent) => {
+      if (!ref.current?.parentElement?.contains(e.target as Node)) onClose();
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), onClose());
+    window.addEventListener("pointerdown", away, true);
+    window.addEventListener("keydown", esc, true);
+    return () => {
+      window.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("keydown", esc, true);
+    };
+  }, [onClose]);
+  // The native picker reports every drag step; apply only the final pick so undo gets one step.
+  useEffect(() => {
+    const el = picker.current;
+    if (!el) return;
+    const done = () => onChange(el.value.toLowerCase() as Color);
+    el.addEventListener("change", done);
+    return () => el.removeEventListener("change", done);
+  }, [onChange]);
+  const applyHex = () => {
+    const v = (hex.startsWith("#") ? hex : `#${hex}`).toLowerCase();
+    if (HEX_RE.test(v)) onChange(v as Color);
+    else setHex(current);
+  };
+  return (
+    <div ref={ref} className="cv-colors" role="dialog" aria-label={`${label}: more colours`}>
+      <span className="cx-label">Theme</span>
+      <div className="cv-colors__grid">{COLORS.map((c) => swatch(c, THEME_NAME[c]))}</div>
+      <span className="cx-label">Standard</span>
+      <div className="cv-colors__grid">{STANDARD_COLORS.map((c) => swatch(c.hex, c.name))}</div>
+      <span className="cx-label">Custom</span>
+      <div className="cv-colors__custom">
+        <input ref={picker} type="color" className="cv-colors__picker" aria-label="Pick a custom colour" defaultValue={current} key={current} onInput={(e) => setHex(e.currentTarget.value)} />
+        <input
+          className="cv-colors__hex"
+          aria-label="Hex colour"
+          spellCheck={false}
+          maxLength={7}
+          value={hex}
+          onChange={(e) => setHex(e.target.value.trim())}
+          onBlur={applyHex}
+          onKeyDown={(e) => e.key === "Enter" && applyHex()}
+        />
+      </div>
     </div>
   );
 }
@@ -185,6 +260,8 @@ function TextSection({ items, edges, act }: { items: Texty[]; edges: Edge[]; act
 }
 
 export interface StyleActions {
+  /** Saving the selection's style as the default for its kind; null when the selection mixes kinds. */
+  defaults: { kind: DefaultKind; isSet: boolean; set: () => void; reset: () => void } | null;
   items: (patch: Partial<Item> | ((i: Item) => Partial<Item>)) => void;
   edges: (patch: Partial<Edge>) => void;
   front: () => void;
@@ -286,7 +363,7 @@ export function StylePanel({ items, edges, act }: { items: Item[]; edges: Edge[]
               </div>
               <div className="cv-row">
                 <span className="cv-row__label">Route</span>
-                <Seg label="Route" value={e0.route} options={[{ v: "straight", label: "Straight" }, { v: "curve", label: "Curved" }, { v: "elbow", label: "Elbow" }]} onChange={(v) => act.edges({ route: v })} />
+                <Seg label="Route" value={e0.route} options={[{ v: "straight", label: "Straight" }, { v: "curve", label: "Curved" }, { v: "elbow", label: "Elbow" }]} onChange={(v) => act.edges({ route: v, bend: undefined })} />
               </div>
               <div className="cv-row">
                 <span className="cv-row__label">Ends</span>
@@ -325,6 +402,7 @@ export function StylePanel({ items, edges, act }: { items: Item[]; edges: Edge[]
               )}
             </div>
           )}
+          {act.defaults && <DefaultsRow d={act.defaults} />}
           <div className="cv-actions">
             {items.length > 0 && (
               <>
@@ -348,6 +426,29 @@ export function StylePanel({ items, edges, act }: { items: Item[]; edges: Edge[]
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Save the selection's look for new items of its kind, with a brief confirmation. */
+function DefaultsRow({ d }: { d: NonNullable<StyleActions["defaults"]> }) {
+  const [done, setDone] = useState<"" | "set" | "reset">("");
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(""), 1800);
+    return () => clearTimeout(t);
+  }, [done]);
+  return (
+    <div className="cv-defaults">
+      <button type="button" className="cv-action" title={`New ${DEFAULT_LABEL[d.kind]} on every board start with this style`} onClick={() => (d.set(), setDone("set"))}>
+        <Icon name="check" size={14} /> {done === "set" ? "Saved as default" : "Set as default"}
+      </button>
+      {d.isSet && (
+        <button type="button" className="cv-action cv-action--quiet" title={`Go back to the built-in style for new ${DEFAULT_LABEL[d.kind]}`} onClick={() => (d.reset(), setDone("reset"))}>
+          Reset
+        </button>
+      )}
+      {done === "reset" && <span className="cv-defaults__note">Built-in style restored</span>}
     </div>
   );
 }
