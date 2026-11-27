@@ -4,6 +4,7 @@ import graphite from "../../themes/graphite.json";
 import paper from "../../themes/paper.json";
 import {
   COLOR_TOKENS,
+  EXTRA_TOKENS,
   themeSchema,
   type ColorToken,
   type DENSITIES,
@@ -13,13 +14,52 @@ import {
   type Theme,
 } from "./schema";
 
-/** Built-in themes, keyed by id. Ids are stable: they are saved in user settings. */
+/**
+ * The core built-in themes, keyed by id, always in the main bundle (Dark and
+ * Light also fill the gaps of partial themes). Ids are stable: they are saved
+ * in user settings. The full catalogue is a lazy chunk: `loadThemeCatalog()`.
+ */
 export const BUILTIN_THEMES: Record<string, Theme> = {
   dark: themeSchema.parse(dark),
   light: themeSchema.parse(light),
   graphite: themeSchema.parse(graphite),
   paper: themeSchema.parse(paper),
 };
+
+let catalog: Promise<Record<string, Theme>> | null = null;
+/** Every built-in theme (core + catalogue). Loaded once, on demand. */
+export function loadThemeCatalog(): Promise<Record<string, Theme>> {
+  catalog ??= import("./catalog").then((m) => ({ ...BUILTIN_THEMES, ...m.CATALOG }));
+  return catalog;
+}
+
+/** The card a theme belongs to. */
+export const familyOf = (t: Theme) => t.family ?? t.name;
+
+/** Theme ids grouped by family, in the order first seen. */
+export function groupFamilies(themes: Record<string, Theme>): { family: string; ids: string[] }[] {
+  const out = new Map<string, string[]>();
+  for (const [id, t] of Object.entries(themes)) {
+    const f = familyOf(t);
+    out.set(f, [...(out.get(f) ?? []), id]);
+  }
+  return [...out].map(([family, ids]) => ({ family, ids }));
+}
+
+/**
+ * The theme to show. With `follow`, the chosen family's variant for the
+ * system's light or dark mode (the one picked for that mode, else its first).
+ */
+export function pickThemeId(themes: Record<string, Theme>, prefs: ThemePrefs, systemDark: boolean): string {
+  const id = themes[prefs.themeId] ? prefs.themeId : "dark";
+  if (!prefs.follow) return id;
+  const mode = systemDark ? "dark" : "light";
+  const fam = familyOf(themes[id]);
+  const chosen = prefs.pair?.[mode];
+  if (chosen && themes[chosen] && familyOf(themes[chosen]) === fam && themes[chosen].mode === mode) return chosen;
+  if (themes[id].mode === mode) return id;
+  return Object.keys(themes).find((k) => familyOf(themes[k]) === fam && themes[k].mode === mode) ?? id;
+}
 
 /** Accent presets from the design system (tuned for dark palettes). */
 export const ACCENT_PRESETS: Record<string, string> = {
@@ -37,18 +77,27 @@ export const ACCENT_PRESETS: Record<string, string> = {
  */
 export interface ThemePrefs {
   themeId: string;
+  /** Follow the system's light/dark setting within the chosen family. */
+  follow?: boolean;
+  /** The variant picked for each mode while following the system. */
+  pair?: { light?: string; dark?: string };
   accent?: string;
   shape?: (typeof SHAPES)[number];
   font?: (typeof FONTS)[number];
   icons?: (typeof ICON_STYLES)[number];
   density?: (typeof DENSITIES)[number];
+  /** "off" drops CRT glow and scanlines from retro themes. */
+  effects?: "theme" | "off";
 }
 
 export const DEFAULT_PREFS: ThemePrefs = { themeId: "dark" };
 
+export const THEME_ATTRS = ["data-shape", "data-font", "data-icons", "data-density", "data-borders", "data-glow", "data-scanlines", "data-caps", "data-texture"] as const;
+
 export interface ResolvedTheme {
   vars: Record<string, string>;
-  attrs: { "data-shape"?: string; "data-font"?: string; "data-icons": string; "data-density": string };
+  /** Every look attribute is always set, so a scoped preview never inherits its page's look. */
+  attrs: Partial<Record<(typeof THEME_ATTRS)[number], string>>;
   mode: "dark" | "light";
 }
 
@@ -101,11 +150,19 @@ export function resolveTheme(theme: Theme, prefs: ThemePrefs): ResolvedTheme {
   for (const t of COLOR_TOKENS) vars[`--${t}`] = colors[t];
   vars["--focus"] = colors.accent;
   vars["--data-2"] = colors.accent;
+  for (const t of EXTRA_TOKENS) if (theme.colors[t]) vars[`--${t}`] = theme.colors[t]!;
   if (prefs.accent) Object.assign(vars, accentVars(prefs.accent));
 
+  const look = theme.look ?? {};
+  const effects = prefs.effects !== "off";
   const attrs: ResolvedTheme["attrs"] = {
     "data-icons": prefs.icons ?? theme.icons ?? "square",
     "data-density": prefs.density ?? theme.density ?? "default",
+    "data-borders": look.borders ?? "line",
+    "data-glow": effects && look.glow ? "on" : "off",
+    "data-scanlines": effects && look.scanlines ? "on" : "off",
+    "data-caps": look.caps ? "on" : "off",
+    "data-texture": look.texture ?? "none",
   };
 
   const shape = prefs.shape ?? theme.shape ?? "machined";
@@ -128,12 +185,12 @@ export function resolveTheme(theme: Theme, prefs: ThemePrefs): ResolvedTheme {
 
 /** Writes a resolved theme onto an element (the `<html>` root by default). */
 export function applyTheme(resolved: ResolvedTheme, el: HTMLElement = document.documentElement): void {
-  for (const t of COLOR_TOKENS) el.style.removeProperty(`--${t}`);
+  for (const t of [...COLOR_TOKENS, ...EXTRA_TOKENS]) el.style.removeProperty(`--${t}`);
   for (const v of ["--focus", "--data-2", "--radius-xs", "--radius-sm", "--font-sans", "--font-mono", "--font-display"]) {
     el.style.removeProperty(v);
   }
   for (const [k, v] of Object.entries(resolved.vars)) el.style.setProperty(k, v);
-  for (const a of ["data-shape", "data-font", "data-icons", "data-density"] as const) {
+  for (const a of THEME_ATTRS) {
     const v = resolved.attrs[a];
     if (v) el.setAttribute(a, v);
     else el.removeAttribute(a);

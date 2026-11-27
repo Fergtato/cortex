@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "name": "Nord Snow storm",
+  "family": "Nord",
+  "variant": "Snow storm",
+  "mode": "light",
+  "credit": "Nord (MIT)",
+  "colors": {
+    "bg-000": "#d8dee9",
+    "bg-100": "#e5e9f0",
+    "bg-200": "#eceff4",
+    "bg-300": "#f8f9fb",
+    "bg-400": "#e5e9f0",
+    "line-100": "#dde2ea",
+    "line-200": "#c8d0dc",
+    "line-300": "#748097",
+    "ink-100": "#2e3440",
+    "ink-200": "#3b4252",
+    "ink-300": "#4c566a",
+    "accent": "#5e81ac",
+    "accent-soft": "rgba(94, 129, 172, 0.1)",
+    "on-accent": "#050506",
+    "positive": "#4a6837",
+    "positive-soft": "rgba(74, 104, 55, 0.1)",
+    "negative": "#993f48",
+    "negative-soft": "rgba(153, 63, 72, 0.1)",
+    "info": "#436083",
+    "info-soft": "rgba(67, 96, 131, 0.1)",
+    "data-1": "#2e3440",
+    "data-3": "#8a5f87",
+    "data-4": "#9a7a2c"
+  },
+  "accents": [
+    "#5e81ac",
+    "#6b85a0",
+    "#688a89",
+    "#957690",
+    "#ad705d"
+  ],
+  "shape": "machined"
+}

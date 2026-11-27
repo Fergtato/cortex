@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "Solarized Dark",
+  "family": "Solarized",
+  "variant": "Dark",
+  "mode": "dark",
+  "credit": "Solarized (MIT)",
+  "colors": {
+    "bg-000": "#00212b",
+    "bg-100": "#002631",
+    "bg-200": "#002b36",
+    "bg-300": "#04313d",
+    "bg-400": "#073642",
+    "line-100": "#073642",
+    "line-200": "#0e4553",
+    "line-300": "#6c8288",
+    "ink-100": "#eee8d5",
+    "ink-200": "#93a1a1",
+    "ink-300": "#8a9a9c",
+    "accent": "#b58900",
+    "accent-soft": "rgba(181, 137, 0, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#8c9f0f",
+    "positive-soft": "rgba(140, 159, 15, 0.14)",
+    "negative": "#e8726f",
+    "negative-soft": "rgba(232, 114, 111, 0.14)",
+    "info": "#4b9fda",
+    "info-soft": "rgba(75, 159, 218, 0.14)",
+    "data-1": "#eee8d5",
+    "data-3": "#2aa198",
+    "data-4": "#6c71c4"
+  },
+  "accents": [
+    "#b58900",
+    "#cb4b16",
+    "#d33682",
+    "#6c71c4",
+    "#268bd2",
+    "#2aa198"
+  ],
+  "shape": "machined",
+  "fonts": "plex"
+}

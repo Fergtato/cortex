@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "name": "Phosphor Amber",
+  "family": "Phosphor",
+  "variant": "Amber",
+  "mode": "dark",
+  "colors": {
+    "bg-000": "#0b0701",
+    "bg-100": "#0e0802",
+    "bg-200": "#120b02",
+    "bg-300": "#1b1205",
+    "bg-400": "#271a08",
+    "line-100": "#2e1f0a",
+    "line-200": "#463011",
+    "line-300": "#946928",
+    "ink-100": "#ffb547",
+    "ink-200": "#dc9b3b",
+    "ink-300": "#b8802e",
+    "accent": "#ffd27a",
+    "accent-soft": "rgba(255, 210, 122, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#ffb547",
+    "positive-soft": "rgba(255, 181, 71, 0.14)",
+    "negative": "#ff7043",
+    "negative-soft": "rgba(255, 112, 67, 0.14)",
+    "info": "#ffcf87",
+    "info-soft": "rgba(255, 207, 135, 0.14)",
+    "data-1": "#ffb547",
+    "data-3": "#ac7a2f",
+    "data-4": "#7d5721"
+  },
+  "shape": "square",
+  "fonts": "terminal",
+  "icons": "square",
+  "look": {
+    "glow": true,
+    "scanlines": true,
+    "caps": true
+  }
+}

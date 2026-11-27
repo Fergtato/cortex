@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "name": "One bit Night",
+  "family": "One bit",
+  "variant": "Night",
+  "mode": "dark",
+  "colors": {
+    "bg-000": "#000000",
+    "bg-100": "#000000",
+    "bg-200": "#000000",
+    "bg-300": "#000000",
+    "bg-400": "#1c1c1c",
+    "line-100": "#ffffff",
+    "line-200": "#ffffff",
+    "line-300": "#ffffff",
+    "ink-100": "#ffffff",
+    "ink-200": "#ffffff",
+    "ink-300": "#ffffff",
+    "accent": "#ffffff",
+    "accent-soft": "rgba(255, 255, 255, 0.12)",
+    "on-accent": "#050506",
+    "positive": "#ffffff",
+    "positive-soft": "rgba(255, 255, 255, 0.12)",
+    "negative": "#ffffff",
+    "negative-soft": "rgba(255, 255, 255, 0.12)",
+    "info": "#ffffff",
+    "info-soft": "rgba(255, 255, 255, 0.12)",
+    "data-1": "#ffffff",
+    "data-3": "#aaaaaa",
+    "data-4": "#777777"
+  },
+  "shape": "square",
+  "fonts": "pixel",
+  "icons": "bold",
+  "look": {
+    "borders": "thick",
+    "texture": "dither",
+    "caps": true
+  }
+}

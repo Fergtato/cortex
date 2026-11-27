@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "name": "One bit Paper",
+  "family": "One bit",
+  "variant": "Paper",
+  "mode": "light",
+  "colors": {
+    "bg-000": "#ffffff",
+    "bg-100": "#ffffff",
+    "bg-200": "#ffffff",
+    "bg-300": "#ffffff",
+    "bg-400": "#e8e8e8",
+    "line-100": "#000000",
+    "line-200": "#000000",
+    "line-300": "#000000",
+    "ink-100": "#000000",
+    "ink-200": "#000000",
+    "ink-300": "#000000",
+    "accent": "#000000",
+    "accent-soft": "rgba(0, 0, 0, 0.08)",
+    "on-accent": "#ffffff",
+    "positive": "#000000",
+    "positive-soft": "rgba(0, 0, 0, 0.08)",
+    "negative": "#000000",
+    "negative-soft": "rgba(0, 0, 0, 0.08)",
+    "info": "#000000",
+    "info-soft": "rgba(0, 0, 0, 0.08)",
+    "data-1": "#000000",
+    "data-3": "#555555",
+    "data-4": "#8a8a8a"
+  },
+  "shape": "square",
+  "fonts": "pixel",
+  "icons": "bold",
+  "look": {
+    "borders": "thick",
+    "texture": "dither",
+    "caps": true
+  }
+}

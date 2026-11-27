@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "name": "Phosphor Green",
+  "family": "Phosphor",
+  "variant": "Green",
+  "mode": "dark",
+  "colors": {
+    "bg-000": "#020a06",
+    "bg-100": "#020d08",
+    "bg-200": "#03110a",
+    "bg-300": "#061b0f",
+    "bg-400": "#0a2615",
+    "line-100": "#0c2e19",
+    "line-200": "#134526",
+    "line-300": "#2c944f",
+    "ink-100": "#4dff88",
+    "ink-200": "#3ece6f",
+    "ink-300": "#2e9c56",
+    "accent": "#b0ffc8",
+    "accent-soft": "rgba(176, 255, 200, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#4dff88",
+    "positive-soft": "rgba(77, 255, 136, 0.14)",
+    "negative": "#ffd84d",
+    "negative-soft": "rgba(255, 216, 77, 0.14)",
+    "info": "#8bffb2",
+    "info-soft": "rgba(139, 255, 178, 0.14)",
+    "data-1": "#4dff88",
+    "data-3": "#33ac5c",
+    "data-4": "#247c43"
+  },
+  "shape": "square",
+  "fonts": "terminal",
+  "icons": "square",
+  "look": {
+    "glow": true,
+    "scanlines": true,
+    "caps": true
+  }
+}

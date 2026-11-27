@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "High contrast Light",
+  "family": "High contrast",
+  "variant": "Light",
+  "mode": "light",
+  "colors": {
+    "bg-000": "#ffffff",
+    "bg-100": "#ffffff",
+    "bg-200": "#ffffff",
+    "bg-300": "#ffffff",
+    "bg-400": "#ececec",
+    "line-100": "#8a8a8a",
+    "line-200": "#3a3a3a",
+    "line-300": "#000000",
+    "ink-100": "#000000",
+    "ink-200": "#111111",
+    "ink-300": "#2a2a2a",
+    "accent": "#0033cc",
+    "accent-soft": "rgba(0, 51, 204, 0.1)",
+    "on-accent": "#ffffff",
+    "positive": "#00661f",
+    "positive-soft": "rgba(0, 102, 31, 0.1)",
+    "negative": "#b30000",
+    "negative-soft": "rgba(179, 0, 0, 0.1)",
+    "info": "#004c99",
+    "info-soft": "rgba(0, 76, 153, 0.1)",
+    "data-1": "#000000",
+    "data-3": "#7a00b3",
+    "data-4": "#8a5200"
+  },
+  "accents": [
+    "#0033cc",
+    "#b30000",
+    "#00661f",
+    "#7a00b3"
+  ],
+  "shape": "machined",
+  "icons": "bold",
+  "look": {
+    "borders": "thick"
+  }
+}

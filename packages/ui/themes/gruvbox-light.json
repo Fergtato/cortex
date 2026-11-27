@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "name": "Gruvbox Light",
+  "family": "Gruvbox",
+  "variant": "Light",
+  "mode": "light",
+  "credit": "Gruvbox (MIT)",
+  "colors": {
+    "bg-000": "#ebdbb2",
+    "bg-100": "#f2e5bc",
+    "bg-200": "#fbf1c7",
+    "bg-300": "#f9f5d7",
+    "bg-400": "#ebdbb2",
+    "line-100": "#e5d5ab",
+    "line-200": "#d5c4a1",
+    "line-300": "#7c6f64",
+    "ink-100": "#3c3836",
+    "ink-200": "#504945",
+    "ink-300": "#665c54",
+    "accent": "#af3a03",
+    "accent-soft": "rgba(175, 58, 3, 0.1)",
+    "on-accent": "#ffffff",
+    "positive": "#65600b",
+    "positive-soft": "rgba(101, 96, 11, 0.1)",
+    "negative": "#9d0006",
+    "negative-soft": "rgba(157, 0, 6, 0.1)",
+    "info": "#076678",
+    "info-soft": "rgba(7, 102, 120, 0.1)",
+    "data-1": "#3c3836",
+    "data-3": "#427b58",
+    "data-4": "#8f3f71"
+  },
+  "accents": [
+    "#af3a03",
+    "#b57614",
+    "#427b58",
+    "#076678",
+    "#8f3f71"
+  ],
+  "shape": "square",
+  "fonts": "plex"
+}

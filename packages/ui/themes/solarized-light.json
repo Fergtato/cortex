@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "Solarized Light",
+  "family": "Solarized",
+  "variant": "Light",
+  "mode": "light",
+  "credit": "Solarized (MIT)",
+  "colors": {
+    "bg-000": "#e4ddc8",
+    "bg-100": "#eee8d5",
+    "bg-200": "#fdf6e3",
+    "bg-300": "#fffbef",
+    "bg-400": "#eee8d5",
+    "line-100": "#e6dfc9",
+    "line-200": "#d6cfb8",
+    "line-300": "#748385",
+    "ink-100": "#073642",
+    "ink-200": "#4e6167",
+    "ink-300": "#4f6066",
+    "accent": "#a07900",
+    "accent-soft": "rgba(160, 121, 0, 0.1)",
+    "on-accent": "#050506",
+    "positive": "#566300",
+    "positive-soft": "rgba(86, 99, 0, 0.1)",
+    "negative": "#b72927",
+    "negative-soft": "rgba(183, 41, 39, 0.1)",
+    "info": "#1c669a",
+    "info-soft": "rgba(28, 102, 154, 0.1)",
+    "data-1": "#073642",
+    "data-3": "#2aa198",
+    "data-4": "#6c71c4"
+  },
+  "accents": [
+    "#a07900",
+    "#cb4b16",
+    "#d33682",
+    "#6c71c4",
+    "#268bd2",
+    "#258e86"
+  ],
+  "shape": "machined",
+  "fonts": "plex"
+}

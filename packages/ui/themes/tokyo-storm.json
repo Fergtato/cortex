@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "name": "Tokyo Night Storm",
+  "family": "Tokyo Night",
+  "variant": "Storm",
+  "mode": "dark",
+  "credit": "Tokyo Night (MIT)",
+  "colors": {
+    "bg-000": "#1b1e2d",
+    "bg-100": "#1f2335",
+    "bg-200": "#24283b",
+    "bg-300": "#292e42",
+    "bg-400": "#2f344d",
+    "line-100": "#2c3049",
+    "line-200": "#3b4261",
+    "line-300": "#737a9d",
+    "ink-100": "#c0caf5",
+    "ink-200": "#a9b1d6",
+    "ink-300": "#9199c3",
+    "accent": "#7aa2f7",
+    "accent-soft": "rgba(122, 162, 247, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#9ece6a",
+    "positive-soft": "rgba(158, 206, 106, 0.14)",
+    "negative": "#f7768e",
+    "negative-soft": "rgba(247, 118, 142, 0.14)",
+    "info": "#7dcfff",
+    "info-soft": "rgba(125, 207, 255, 0.14)",
+    "data-1": "#c0caf5",
+    "data-3": "#bb9af7",
+    "data-4": "#e0af68"
+  },
+  "accents": [
+    "#7aa2f7",
+    "#7dcfff",
+    "#bb9af7",
+    "#9ece6a",
+    "#ff9e64",
+    "#e0af68"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "Rosé Pine Main",
+  "family": "Rosé Pine",
+  "variant": "Main",
+  "mode": "dark",
+  "credit": "Rosé Pine (MIT)",
+  "colors": {
+    "bg-000": "#13111b",
+    "bg-100": "#161420",
+    "bg-200": "#191724",
+    "bg-300": "#1f1d2e",
+    "bg-400": "#26233a",
+    "line-100": "#26233a",
+    "line-200": "#403d52",
+    "line-300": "#6e6a86",
+    "ink-100": "#e0def4",
+    "ink-200": "#908caa",
+    "ink-300": "#87839a",
+    "accent": "#ebbcba",
+    "accent-soft": "rgba(235, 188, 186, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#9ccfd8",
+    "positive-soft": "rgba(156, 207, 216, 0.14)",
+    "negative": "#eb6f92",
+    "negative-soft": "rgba(235, 111, 146, 0.14)",
+    "info": "#c4a7e7",
+    "info-soft": "rgba(196, 167, 231, 0.14)",
+    "data-1": "#e0def4",
+    "data-3": "#f6c177",
+    "data-4": "#31748f"
+  },
+  "accents": [
+    "#ebbcba",
+    "#c4a7e7",
+    "#9ccfd8",
+    "#f6c177",
+    "#eb6f92",
+    "#31748f"
+  ],
+  "shape": "soft",
+  "icons": "rounded"
+}

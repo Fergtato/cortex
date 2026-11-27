@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "name": "Dracula Alucard",
+  "family": "Dracula",
+  "variant": "Alucard",
+  "mode": "light",
+  "credit": "Dracula (MIT)",
+  "colors": {
+    "bg-000": "#ece8d6",
+    "bg-100": "#f5f1df",
+    "bg-200": "#fffbeb",
+    "bg-300": "#fffdf5",
+    "bg-400": "#efebd9",
+    "line-100": "#e9e4cf",
+    "line-200": "#d8d2bb",
+    "line-300": "#8c8670",
+    "ink-100": "#1f1f1f",
+    "ink-200": "#45423a",
+    "ink-300": "#6c664b",
+    "accent": "#644ac9",
+    "accent-soft": "rgba(100, 74, 201, 0.1)",
+    "on-accent": "#ffffff",
+    "positive": "#14710a",
+    "positive-soft": "rgba(20, 113, 10, 0.1)",
+    "negative": "#bf3727",
+    "negative-soft": "rgba(191, 55, 39, 0.1)",
+    "info": "#036a96",
+    "info-soft": "rgba(3, 106, 150, 0.1)",
+    "data-1": "#1f1f1f",
+    "data-3": "#a3144d",
+    "data-4": "#846e15"
+  },
+  "accents": [
+    "#644ac9",
+    "#a3144d",
+    "#036a96",
+    "#14710a",
+    "#a34d14"
+  ],
+  "shape": "soft"
+}

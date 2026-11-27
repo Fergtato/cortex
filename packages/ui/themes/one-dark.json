@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "name": "One Dark",
+  "family": "One",
+  "variant": "Dark",
+  "mode": "dark",
+  "credit": "Atom One (MIT)",
+  "colors": {
+    "bg-000": "#1b1f24",
+    "bg-100": "#21252b",
+    "bg-200": "#282c34",
+    "bg-300": "#2c313a",
+    "bg-400": "#333842",
+    "line-100": "#2f343d",
+    "line-200": "#3e4451",
+    "line-300": "#747a88",
+    "ink-100": "#d7dae0",
+    "ink-200": "#abb2bf",
+    "ink-300": "#9299a4",
+    "accent": "#61afef",
+    "accent-soft": "rgba(97, 175, 239, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#98c379",
+    "positive-soft": "rgba(152, 195, 121, 0.14)",
+    "negative": "#e47d85",
+    "negative-soft": "rgba(228, 125, 133, 0.14)",
+    "info": "#56b6c2",
+    "info-soft": "rgba(86, 182, 194, 0.14)",
+    "data-1": "#d7dae0",
+    "data-3": "#c678dd",
+    "data-4": "#e5c07b"
+  },
+  "accents": [
+    "#61afef",
+    "#56b6c2",
+    "#c678dd",
+    "#98c379",
+    "#d19a66",
+    "#e06c75"
+  ]
+}

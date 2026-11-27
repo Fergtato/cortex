@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "name": "Phosphor White",
+  "family": "Phosphor",
+  "variant": "White",
+  "mode": "dark",
+  "colors": {
+    "bg-000": "#060708",
+    "bg-100": "#08090b",
+    "bg-200": "#0a0c0e",
+    "bg-300": "#131517",
+    "bg-400": "#1e2023",
+    "line-100": "#252729",
+    "line-200": "#3b3e40",
+    "line-300": "#84888b",
+    "ink-100": "#e8eef2",
+    "ink-200": "#c0c9cf",
+    "ink-300": "#97a3ab",
+    "accent": "#ffffff",
+    "accent-soft": "rgba(255, 255, 255, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#e8eef2",
+    "positive-soft": "rgba(232, 238, 242, 0.14)",
+    "negative": "#ff8a7a",
+    "negative-soft": "rgba(255, 138, 122, 0.14)",
+    "info": "#f0f4f7",
+    "info-soft": "rgba(240, 244, 247, 0.14)",
+    "data-1": "#e8eef2",
+    "data-3": "#9a9fa2",
+    "data-4": "#6e7275"
+  },
+  "shape": "square",
+  "fonts": "terminal",
+  "icons": "square",
+  "look": {
+    "glow": true,
+    "scanlines": true,
+    "caps": true
+  }
+}

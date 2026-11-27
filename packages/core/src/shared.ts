@@ -8,11 +8,17 @@ export interface UserSettings {
   /** Selected theme + overrides (see `ThemePrefs` in @cortex/ui). */
   theme: {
     themeId: string;
+    /** Follow the system's light/dark setting within the chosen theme family. */
+    follow?: boolean;
+    /** The variant picked for each mode while following the system. */
+    pair?: { light?: string; dark?: string };
     accent?: string;
     shape?: "square" | "machined" | "soft";
-    font?: "geist" | "plex" | "system";
+    font?: "geist" | "plex" | "system" | "serif" | "terminal" | "pixel";
     icons?: "square" | "rounded" | "bold";
     density?: "compact" | "default" | "comfy";
+    /** "off" drops CRT glow and scanlines from retro themes. */
+    effects?: "theme" | "off";
   };
   /** Uploaded theme files, keyed `custom-<id>`. Validated on the client with `parseTheme`. */
   customThemes: Record<string, unknown>;

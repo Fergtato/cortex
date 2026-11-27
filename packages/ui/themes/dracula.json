@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "name": "Dracula",
+  "family": "Dracula",
+  "variant": "Dracula",
+  "mode": "dark",
+  "credit": "Dracula (MIT)",
+  "colors": {
+    "bg-000": "#191a21",
+    "bg-100": "#21222c",
+    "bg-200": "#282a36",
+    "bg-300": "#2d2f3d",
+    "bg-400": "#343746",
+    "line-100": "#343746",
+    "line-200": "#44475a",
+    "line-300": "#6b7aa9",
+    "ink-100": "#f8f8f2",
+    "ink-200": "#d0d0d8",
+    "ink-300": "#a4a8c8",
+    "accent": "#bd93f9",
+    "accent-soft": "rgba(189, 147, 249, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#50fa7b",
+    "positive-soft": "rgba(80, 250, 123, 0.14)",
+    "negative": "#ff6969",
+    "negative-soft": "rgba(255, 105, 105, 0.14)",
+    "info": "#8be9fd",
+    "info-soft": "rgba(139, 233, 253, 0.14)",
+    "data-1": "#f8f8f2",
+    "data-3": "#ff79c6",
+    "data-4": "#f1fa8c"
+  },
+  "accents": [
+    "#bd93f9",
+    "#ff79c6",
+    "#8be9fd",
+    "#50fa7b",
+    "#ffb86c",
+    "#f1fa8c"
+  ],
+  "shape": "soft"
+}

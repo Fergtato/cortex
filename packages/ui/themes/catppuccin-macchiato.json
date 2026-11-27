@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "Catppuccin Macchiato",
+  "family": "Catppuccin",
+  "variant": "Macchiato",
+  "mode": "dark",
+  "credit": "Catppuccin (MIT)",
+  "colors": {
+    "bg-000": "#181926",
+    "bg-100": "#1e2030",
+    "bg-200": "#24273a",
+    "bg-300": "#2a2e41",
+    "bg-400": "#363a4f",
+    "line-100": "#2f3247",
+    "line-200": "#494d64",
+    "line-300": "#8087a2",
+    "ink-100": "#cad3f5",
+    "ink-200": "#a5adcb",
+    "ink-300": "#939ab7",
+    "accent": "#c6a0f6",
+    "accent-soft": "rgba(198, 160, 246, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#a6da95",
+    "positive-soft": "rgba(166, 218, 149, 0.14)",
+    "negative": "#ed8796",
+    "negative-soft": "rgba(237, 135, 150, 0.14)",
+    "info": "#8aadf4",
+    "info-soft": "rgba(138, 173, 244, 0.14)",
+    "data-1": "#cad3f5",
+    "data-3": "#8bd5ca",
+    "data-4": "#f5a97f"
+  },
+  "accents": [
+    "#c6a0f6",
+    "#f5bde6",
+    "#8aadf4",
+    "#8bd5ca",
+    "#a6da95",
+    "#f5a97f"
+  ],
+  "shape": "soft",
+  "icons": "rounded"
+}

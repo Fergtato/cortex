@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "Rosé Pine Dawn",
+  "family": "Rosé Pine",
+  "variant": "Dawn",
+  "mode": "light",
+  "credit": "Rosé Pine (MIT)",
+  "colors": {
+    "bg-000": "#f2e9e1",
+    "bg-100": "#f4ede8",
+    "bg-200": "#faf4ed",
+    "bg-300": "#fffaf3",
+    "bg-400": "#f2e9e1",
+    "line-100": "#f4ede8",
+    "line-200": "#dfdad9",
+    "line-300": "#868292",
+    "ink-100": "#575279",
+    "ink-200": "#6b6782",
+    "ink-300": "#686672",
+    "accent": "#be736f",
+    "accent-soft": "rgba(190, 115, 111, 0.1)",
+    "on-accent": "#050506",
+    "positive": "#3f6d75",
+    "positive-soft": "rgba(63, 109, 117, 0.1)",
+    "negative": "#955266",
+    "negative-soft": "rgba(149, 82, 102, 0.1)",
+    "info": "#706084",
+    "info-soft": "rgba(112, 96, 132, 0.1)",
+    "data-1": "#575279",
+    "data-3": "#ea9d34",
+    "data-4": "#286983"
+  },
+  "accents": [
+    "#be736f",
+    "#907aa9",
+    "#518b95",
+    "#b77b28",
+    "#b4637a",
+    "#286983"
+  ],
+  "shape": "soft",
+  "icons": "rounded"
+}

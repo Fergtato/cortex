@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "name": "Blueprint",
+  "family": "Blueprint",
+  "variant": "Blueprint",
+  "mode": "dark",
+  "colors": {
+    "bg-000": "#08213b",
+    "bg-100": "#0a2643",
+    "bg-200": "#0c2b4b",
+    "bg-300": "#0f3256",
+    "bg-400": "#133a62",
+    "line-100": "#1d4a78",
+    "line-200": "#2c5d91",
+    "line-300": "#8fb3d9",
+    "ink-100": "#eaf3ff",
+    "ink-200": "#bcd3ec",
+    "ink-300": "#9ab9da",
+    "accent": "#ffd166",
+    "accent-soft": "rgba(255, 209, 102, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#7ee0a6",
+    "positive-soft": "rgba(126, 224, 166, 0.14)",
+    "negative": "#ff9a8a",
+    "negative-soft": "rgba(255, 154, 138, 0.14)",
+    "info": "#9cc9ff",
+    "info-soft": "rgba(156, 201, 255, 0.14)",
+    "data-1": "#eaf3ff",
+    "data-3": "#7fb2e5",
+    "data-4": "#c9d8e8"
+  },
+  "accents": [
+    "#ffd166",
+    "#ffffff",
+    "#7ee0a6",
+    "#ff9a8a"
+  ],
+  "shape": "square",
+  "fonts": "plex",
+  "icons": "square",
+  "look": {
+    "texture": "grid",
+    "caps": true
+  }
+}

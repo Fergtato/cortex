@@ -1,10 +1,17 @@
-import { useRouter, type ModuleViewProps } from "@cortex/core";
+import { lazy, Suspense } from "react";
+import { PageFrame, useRouter, type ModuleViewProps } from "@cortex/core";
 import { Sidebar, type SidebarSection } from "@cortex/ui";
 import { authClient } from "../auth";
 import { MODULES } from "../modules";
 import { AccountSettings } from "./AccountSettings";
 import { AiSettings } from "./AiSettings";
-import { AppearanceSettings } from "./AppearanceSettings";
+// Appearance (theme cards and previews) is its own chunk, so the main bundle stays light.
+const LazyAppearance = lazy(() => import("./AppearanceSettings").then((m) => ({ default: m.AppearanceSettings })));
+const AppearanceSettings = () => (
+  <Suspense fallback={<PageFrame crumbs={["Settings", "Appearance"]} title="Appearance" />}>
+    <LazyAppearance />
+  </Suspense>
+);
 import { BackupSettings } from "./BackupSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
 import { ModuleSettings } from "./ModuleSettings";

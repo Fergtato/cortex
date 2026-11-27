@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "Catppuccin Mocha",
+  "family": "Catppuccin",
+  "variant": "Mocha",
+  "mode": "dark",
+  "credit": "Catppuccin (MIT)",
+  "colors": {
+    "bg-000": "#11111b",
+    "bg-100": "#181825",
+    "bg-200": "#1e1e2e",
+    "bg-300": "#252536",
+    "bg-400": "#313244",
+    "line-100": "#292a3b",
+    "line-200": "#45475a",
+    "line-300": "#7f849c",
+    "ink-100": "#cdd6f4",
+    "ink-200": "#a6adc8",
+    "ink-300": "#9399b2",
+    "accent": "#cba6f7",
+    "accent-soft": "rgba(203, 166, 247, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#a6e3a1",
+    "positive-soft": "rgba(166, 227, 161, 0.14)",
+    "negative": "#f38ba8",
+    "negative-soft": "rgba(243, 139, 168, 0.14)",
+    "info": "#89b4fa",
+    "info-soft": "rgba(137, 180, 250, 0.14)",
+    "data-1": "#cdd6f4",
+    "data-3": "#94e2d5",
+    "data-4": "#fab387"
+  },
+  "accents": [
+    "#cba6f7",
+    "#f5c2e7",
+    "#89b4fa",
+    "#94e2d5",
+    "#a6e3a1",
+    "#fab387"
+  ],
+  "shape": "soft",
+  "icons": "rounded"
+}

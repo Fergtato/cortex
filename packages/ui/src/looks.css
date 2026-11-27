@@ -1,0 +1,121 @@
+/*
+ * Retro looks. A theme's `look` becomes attributes on the themed element
+ * (<html>, or a ThemeScope preview); each attribute only sets custom
+ * properties, and the rules below read them. Every scope sets every
+ * attribute, so a preview never inherits its page's look.
+ *
+ * The default look ("line", no effects) changes nothing: the rules for
+ * borders, glow, scanlines, capitals and textures only match when a theme
+ * asks for them.
+ */
+
+/* ---------- fonts a look can choose ----------
+   :is(html, .cx-theme) outranks the :root token block in styles.css. */
+:is(html, .cx-theme)[data-font="serif"] {
+  --font-sans: "Iowan Old Style", "Palatino Linotype", Charter, Georgia, serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Charter, Georgia, serif;
+}
+/* Terminal and pixel faces run small, so their x-height is evened out. */
+:is(html, .cx-theme)[data-font="terminal"] {
+  --font-sans: "VT323", ui-monospace, monospace;
+  --font-mono: "VT323", ui-monospace, monospace;
+  --font-display: "VT323", ui-monospace, monospace;
+  font-size-adjust: 0.56;
+}
+:is(html, .cx-theme)[data-font="pixel"] {
+  --font-sans: "Pixelify Sans Variable", "Pixelify Sans", ui-monospace, monospace;
+  --font-mono: "Pixelify Sans Variable", "Pixelify Sans", ui-monospace, monospace;
+  --font-display: "Pixelify Sans Variable", "Pixelify Sans", ui-monospace, monospace;
+  font-size-adjust: 0.52;
+}
+/* A Geist preview inside a retro page resets to the default faces. */
+.cx-theme[data-font="geist"] {
+  --font-sans: "Geist Variable", Geist, "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --font-display: "Saira Variable", Saira, "Eurostile", "Bank Gothic", Geist, system-ui, sans-serif;
+}
+[data-font]:not([data-font="terminal"], [data-font="pixel"]) { font-size-adjust: none; }
+
+/* ---------- edges: line (default), bevel, thick ---------- */
+[data-borders="line"] { --edge-w: 1px; --edge-hi: var(--line-200); --edge-lo: var(--line-200); }
+[data-borders="bevel"] {
+  --edge-w: 2px;
+  --edge-hi: var(--bevel-hi, color-mix(in srgb, #ffffff 55%, var(--bg-300)));
+  --edge-lo: var(--bevel-lo, color-mix(in srgb, #000000 45%, var(--bg-300)));
+}
+[data-borders="thick"] { --edge-w: 2px; --edge-hi: var(--line-300); --edge-lo: var(--line-300); }
+
+/* Raised surfaces: light top-left, dark bottom-right. */
+:is([data-borders="bevel"], [data-borders="thick"]) :is(.cx-panel, .cx-dialog, .cx-btn--secondary, .cx-btn--primary, .cx-seg button[aria-pressed="false"]) {
+  border-width: var(--edge-w);
+  border-style: solid;
+  border-color: var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi);
+}
+/* Sunken: inputs, segmented tracks and pressed controls. */
+:is([data-borders="bevel"], [data-borders="thick"]) :is(.cx-input, .cx-seg, .cx-seg button[aria-pressed="true"], .cx-btn--secondary:active, .cx-btn--primary:active) {
+  border-width: var(--edge-w);
+  border-style: solid;
+  border-color: var(--edge-lo) var(--edge-hi) var(--edge-hi) var(--edge-lo);
+}
+[data-borders="bevel"] :is(.cx-panel, .cx-dialog) { border-radius: 0; }
+[data-borders="bevel"] .cx-btn--primary { background: var(--bg-300); color: var(--ink-100); }
+[data-borders="bevel"] .cx-btn--primary:hover { background: var(--bg-400); }
+[data-borders="bevel"] :is(.cx-rail, .cx-side, .cx-top) { border-color: var(--edge-lo); }
+[data-borders="bevel"] .cx-side { box-shadow: inset -1px 0 0 var(--edge-hi); }
+[data-borders="thick"] :is(.cx-rail, .cx-side, .cx-top) { border-width: 0; }
+[data-borders="thick"] .cx-rail { border-right: 2px solid var(--line-300); }
+[data-borders="thick"] .cx-side { border-right: 2px solid var(--line-300); }
+[data-borders="thick"] .cx-top { border-bottom: 2px solid var(--line-300); }
+
+/* ---------- CRT glow and scanlines ---------- */
+/* text-shadow inherits, so the glow is set once on the themed element. */
+[data-glow="off"] { text-shadow: none; }
+[data-glow="on"] { text-shadow: 0 0 1px color-mix(in srgb, currentColor 70%, transparent), 0 0 7px color-mix(in srgb, currentColor 45%, transparent); }
+[data-glow="on"] svg { filter: drop-shadow(0 0 2px color-mix(in srgb, currentColor 55%, transparent)); }
+
+html[data-scanlines="on"]::after,
+.cx-theme[data-scanlines="on"]::after {
+  content: ""; pointer-events: none; inset: 0; z-index: 2147483000;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.35) 100%);
+}
+html[data-scanlines="on"]::after { position: fixed; }
+.cx-theme[data-scanlines="on"] { position: relative; }
+.cx-theme[data-scanlines="on"]::after { position: absolute; }
+
+/* ---------- capitals ---------- */
+[data-caps="off"] { --caps: none; --caps-track: normal; }
+[data-caps="on"] { --caps: uppercase; --caps-track: 0.06em; }
+[data-caps="on"] :is(.cx-btn__label, .cx-page-head h1, .page-title, .cx-side__title, .cx-crumbs, .cx-nav, .cx-seg button, .cx-panel__head, .cx-dialog__message) {
+  text-transform: var(--caps);
+  letter-spacing: var(--caps-track);
+}
+
+/* ---------- textures behind the page ---------- */
+[data-texture="none"] { --texture: none; --texture-size: auto; }
+[data-texture="dither"] {
+  --texture: conic-gradient(var(--line-200) 25%, transparent 0 50%, var(--line-200) 0 75%, transparent 0);
+  --texture-size: 4px 4px;
+}
+[data-texture="grid"] {
+  --texture:
+    linear-gradient(var(--line-100) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line-100) 1px, transparent 1px),
+    linear-gradient(color-mix(in srgb, var(--line-100) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--line-100) 45%, transparent) 1px, transparent 1px);
+  --texture-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+}
+[data-texture="dots"] {
+  --texture: radial-gradient(var(--line-200) 1px, transparent 1.5px);
+  --texture-size: 16px 16px;
+}
+:is([data-texture="dither"], [data-texture="grid"], [data-texture="dots"]) :is(.cx-main, .cx-rail),
+.cx-theme:is([data-texture="dither"], [data-texture="grid"], [data-texture="dots"]) {
+  background-image: var(--texture);
+  background-size: var(--texture-size);
+}
+/* The dither sits only on the frame, never behind reading text. */
+[data-texture="dither"] .cx-main { background-image: none; }
+[data-texture="dither"] .cx-rail { background-color: var(--bg-000); }

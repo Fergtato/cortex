@@ -10,9 +10,15 @@ export const COLOR_TOKENS = [
   "data-1", "data-3", "data-4",
 ] as const;
 export type ColorToken = (typeof COLOR_TOKENS)[number];
+/** Optional colours only some looks use (bevel edges). Unset falls back in CSS. */
+export const EXTRA_TOKENS = ["bevel-hi", "bevel-lo"] as const;
+export type ExtraToken = (typeof EXTRA_TOKENS)[number];
 
 export const SHAPES = ["square", "machined", "soft"] as const;
-export const FONTS = ["geist", "plex", "system"] as const;
+export const FONTS = ["geist", "plex", "system", "serif", "terminal", "pixel"] as const;
+/** Retro looks: edge style, CRT glow and scanlines, capitals, and a background texture. */
+export const BORDERS = ["line", "bevel", "thick"] as const;
+export const TEXTURES = ["none", "dither", "grid", "dots"] as const;
 export const ICON_STYLES = ["square", "rounded", "bold"] as const;
 export const DENSITIES = ["compact", "default", "comfy"] as const;
 
@@ -28,9 +34,26 @@ const fontFamily = z.string().trim().max(200).regex(/^[\w\s",'.-]+$/, "Unsupport
 export const themeSchema = z.object({
   format: z.literal(1).default(1),
   name: z.string().trim().min(1).max(60),
+  /** Themes sharing a family show as one card with their variants (e.g. Solarized Light / Dark). */
+  family: z.string().trim().min(1).max(60).optional(),
+  variant: z.string().trim().min(1).max(60).optional(),
+  /** Where a palette comes from, shown on its card. */
+  credit: z.string().trim().max(120).optional(),
   /** Light or dark: sets `color-scheme` and the palette a partial theme fills gaps from. */
   mode: z.enum(["dark", "light"]).default("dark"),
-  colors: z.partialRecord(z.enum(COLOR_TOKENS), color).default({}),
+  colors: z.partialRecord(z.enum([...COLOR_TOKENS, ...EXTRA_TOKENS]), color).default({}),
+  /** Accent colours offered with this theme. */
+  accents: z.array(z.string().trim().regex(/^#[0-9a-f]{6}$/i, "Expected #rrggbb")).max(12).optional(),
+  look: z
+    .object({
+      borders: z.enum(BORDERS),
+      glow: z.boolean(),
+      scanlines: z.boolean(),
+      caps: z.boolean(),
+      texture: z.enum(TEXTURES),
+    })
+    .partial()
+    .optional(),
   shape: z
     .union([z.enum(SHAPES), z.object({ "radius-xs": length, "radius-sm": length })])
     .optional(),

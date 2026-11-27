@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "High contrast Dark",
+  "family": "High contrast",
+  "variant": "Dark",
+  "mode": "dark",
+  "colors": {
+    "bg-000": "#000000",
+    "bg-100": "#000000",
+    "bg-200": "#000000",
+    "bg-300": "#0c0c0c",
+    "bg-400": "#1f1f1f",
+    "line-100": "#4a4a4a",
+    "line-200": "#9a9a9a",
+    "line-300": "#ffffff",
+    "ink-100": "#ffffff",
+    "ink-200": "#f0f0f0",
+    "ink-300": "#d8d8d8",
+    "accent": "#ffd400",
+    "accent-soft": "rgba(255, 212, 0, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#5cff8a",
+    "positive-soft": "rgba(92, 255, 138, 0.14)",
+    "negative": "#ff6b6b",
+    "negative-soft": "rgba(255, 107, 107, 0.14)",
+    "info": "#6bd4ff",
+    "info-soft": "rgba(107, 212, 255, 0.14)",
+    "data-1": "#ffffff",
+    "data-3": "#6bd4ff",
+    "data-4": "#ff9ef5"
+  },
+  "accents": [
+    "#ffd400",
+    "#6bd4ff",
+    "#5cff8a",
+    "#ff9ef5"
+  ],
+  "shape": "machined",
+  "icons": "bold",
+  "look": {
+    "borders": "thick"
+  }
+}

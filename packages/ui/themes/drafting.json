@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "name": "Blueprint Drafting",
+  "family": "Blueprint",
+  "variant": "Drafting",
+  "mode": "light",
+  "colors": {
+    "bg-000": "#dfe8f3",
+    "bg-100": "#e9f0f8",
+    "bg-200": "#f4f8fc",
+    "bg-300": "#ffffff",
+    "bg-400": "#e6edf6",
+    "line-100": "#d6e2f0",
+    "line-200": "#b9cde4",
+    "line-300": "#5f7fa8",
+    "ink-100": "#12325c",
+    "ink-200": "#2b4c78",
+    "ink-300": "#3f5f8a",
+    "accent": "#c2410c",
+    "accent-soft": "rgba(194, 65, 12, 0.1)",
+    "on-accent": "#ffffff",
+    "positive": "#1d6b3a",
+    "positive-soft": "rgba(29, 107, 58, 0.1)",
+    "negative": "#b42318",
+    "negative-soft": "rgba(180, 35, 24, 0.1)",
+    "info": "#1f5fa8",
+    "info-soft": "rgba(31, 95, 168, 0.1)",
+    "data-1": "#12325c",
+    "data-3": "#3d6fb0",
+    "data-4": "#7b8aa0"
+  },
+  "accents": [
+    "#c2410c",
+    "#1f5fa8",
+    "#1d6b3a"
+  ],
+  "shape": "square",
+  "fonts": "plex",
+  "icons": "square",
+  "look": {
+    "texture": "grid",
+    "caps": true
+  }
+}

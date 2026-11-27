@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "Catppuccin Latte",
+  "family": "Catppuccin",
+  "variant": "Latte",
+  "mode": "light",
+  "credit": "Catppuccin (MIT)",
+  "colors": {
+    "bg-000": "#dce0e8",
+    "bg-100": "#e6e9ef",
+    "bg-200": "#eff1f5",
+    "bg-300": "#ffffff",
+    "bg-400": "#ccd0da",
+    "line-100": "#ccd0da",
+    "line-200": "#bcc0cc",
+    "line-300": "#7c7e8e",
+    "ink-100": "#4c4f69",
+    "ink-200": "#606276",
+    "ink-300": "#5b5d6c",
+    "accent": "#8839ef",
+    "accent-soft": "rgba(136, 57, 239, 0.1)",
+    "on-accent": "#ffffff",
+    "positive": "#2c6f1e",
+    "positive-soft": "rgba(44, 111, 30, 0.1)",
+    "negative": "#c50e36",
+    "negative-soft": "rgba(197, 14, 54, 0.1)",
+    "info": "#1a5ad8",
+    "info-soft": "rgba(26, 90, 216, 0.1)",
+    "data-1": "#4c4f69",
+    "data-3": "#179299",
+    "data-4": "#fe640b"
+  },
+  "accents": [
+    "#8839ef",
+    "#c362a9",
+    "#1e66f5",
+    "#179299",
+    "#3c9628",
+    "#e15809"
+  ],
+  "shape": "soft",
+  "icons": "rounded"
+}

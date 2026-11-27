@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "name": "Tokyo Night Night",
+  "family": "Tokyo Night",
+  "variant": "Night",
+  "mode": "dark",
+  "credit": "Tokyo Night (MIT)",
+  "colors": {
+    "bg-000": "#111118",
+    "bg-100": "#16161e",
+    "bg-200": "#1a1b26",
+    "bg-300": "#1f2030",
+    "bg-400": "#292e42",
+    "line-100": "#232433",
+    "line-200": "#2f3449",
+    "line-300": "#6a7297",
+    "ink-100": "#c0caf5",
+    "ink-200": "#a9b1d6",
+    "ink-300": "#8089b3",
+    "accent": "#7aa2f7",
+    "accent-soft": "rgba(122, 162, 247, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#9ece6a",
+    "positive-soft": "rgba(158, 206, 106, 0.14)",
+    "negative": "#f7768e",
+    "negative-soft": "rgba(247, 118, 142, 0.14)",
+    "info": "#7dcfff",
+    "info-soft": "rgba(125, 207, 255, 0.14)",
+    "data-1": "#c0caf5",
+    "data-3": "#bb9af7",
+    "data-4": "#e0af68"
+  },
+  "accents": [
+    "#7aa2f7",
+    "#7dcfff",
+    "#bb9af7",
+    "#9ece6a",
+    "#ff9e64",
+    "#e0af68"
+  ]
+}

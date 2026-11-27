@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "name": "Nord Polar night",
+  "family": "Nord",
+  "variant": "Polar night",
+  "mode": "dark",
+  "credit": "Nord (MIT)",
+  "colors": {
+    "bg-000": "#242933",
+    "bg-100": "#2a303b",
+    "bg-200": "#2e3440",
+    "bg-300": "#343a47",
+    "bg-400": "#3b4252",
+    "line-100": "#3b4252",
+    "line-200": "#434c5e",
+    "line-300": "#7b88a1",
+    "ink-100": "#eceff4",
+    "ink-200": "#d8dee9",
+    "ink-300": "#a7b1c2",
+    "accent": "#88c0d0",
+    "accent-soft": "rgba(136, 192, 208, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#a3be8c",
+    "positive-soft": "rgba(163, 190, 140, 0.14)",
+    "negative": "#d6989e",
+    "negative-soft": "rgba(214, 152, 158, 0.14)",
+    "info": "#89a7c5",
+    "info-soft": "rgba(137, 167, 197, 0.14)",
+    "data-1": "#eceff4",
+    "data-3": "#b48ead",
+    "data-4": "#ebcb8b"
+  },
+  "accents": [
+    "#88c0d0",
+    "#8fbcbb",
+    "#81a1c1",
+    "#6889b1",
+    "#b48ead",
+    "#ebcb8b"
+  ],
+  "shape": "machined"
+}

@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "name": "Clay Light",
+  "family": "Clay",
+  "variant": "Light",
+  "mode": "light",
+  "colors": {
+    "bg-000": "#e6d9cc",
+    "bg-100": "#efe4d8",
+    "bg-200": "#f6eee5",
+    "bg-300": "#fdf8f2",
+    "bg-400": "#eadfd2",
+    "line-100": "#e2d4c5",
+    "line-200": "#cfbeab",
+    "line-300": "#8a7462",
+    "ink-100": "#2d211b",
+    "ink-200": "#5a4639",
+    "ink-300": "#6f5a4b",
+    "accent": "#b4532a",
+    "accent-soft": "rgba(180, 83, 42, 0.1)",
+    "on-accent": "#ffffff",
+    "positive": "#426631",
+    "positive-soft": "rgba(66, 102, 49, 0.1)",
+    "negative": "#a8322a",
+    "negative-soft": "rgba(168, 50, 42, 0.1)",
+    "info": "#396482",
+    "info-soft": "rgba(57, 100, 130, 0.1)",
+    "data-1": "#2d211b",
+    "data-3": "#7a8f5c",
+    "data-4": "#c08a4a"
+  },
+  "accents": [
+    "#b4532a",
+    "#8a5a2b",
+    "#5f7a3a",
+    "#3d6a8a",
+    "#9a4a6a"
+  ],
+  "shape": "soft",
+  "fonts": {
+    "display": "\"Iowan Old Style\", \"Palatino Linotype\", Charter, Georgia, serif"
+  },
+  "icons": "rounded",
+  "density": "comfy"
+}

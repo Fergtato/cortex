@@ -1,6 +1,8 @@
 {
   "format": 1,
   "name": "Dark",
+  "family": "Cortex",
+  "variant": "Dark",
   "mode": "dark",
   "colors": {
     "bg-000": "#040405",

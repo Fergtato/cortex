@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "name": "One Light",
+  "family": "One",
+  "variant": "Light",
+  "mode": "light",
+  "credit": "Atom One (MIT)",
+  "colors": {
+    "bg-000": "#e5e5e6",
+    "bg-100": "#f0f0f1",
+    "bg-200": "#fafafa",
+    "bg-300": "#ffffff",
+    "bg-400": "#eaeaeb",
+    "line-100": "#e5e5e6",
+    "line-200": "#d4d4d6",
+    "line-300": "#858790",
+    "ink-100": "#383a42",
+    "ink-200": "#50525a",
+    "ink-300": "#636670",
+    "accent": "#4078f2",
+    "accent-soft": "rgba(64, 120, 242, 0.1)",
+    "on-accent": "#050506",
+    "positive": "#376f37",
+    "positive-soft": "rgba(55, 111, 55, 0.1)",
+    "negative": "#a73f36",
+    "negative-soft": "rgba(167, 63, 54, 0.1)",
+    "info": "#016793",
+    "info-soft": "rgba(1, 103, 147, 0.1)",
+    "data-1": "#383a42",
+    "data-3": "#a626a4",
+    "data-4": "#c18401"
+  },
+  "accents": [
+    "#4078f2",
+    "#0184bc",
+    "#a626a4",
+    "#4b974a",
+    "#b57c01",
+    "#e45649"
+  ]
+}

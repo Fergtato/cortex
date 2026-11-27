@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "name": "Clay Dark",
+  "family": "Clay",
+  "variant": "Dark",
+  "mode": "dark",
+  "colors": {
+    "bg-000": "#140f0c",
+    "bg-100": "#1a1410",
+    "bg-200": "#1f1813",
+    "bg-300": "#271f19",
+    "bg-400": "#302620",
+    "line-100": "#2e251e",
+    "line-200": "#40342b",
+    "line-300": "#8f7a69",
+    "ink-100": "#f3e8dc",
+    "ink-200": "#cdbba9",
+    "ink-300": "#ad9a88",
+    "accent": "#e07a4f",
+    "accent-soft": "rgba(224, 122, 79, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#9bc47f",
+    "positive-soft": "rgba(155, 196, 127, 0.14)",
+    "negative": "#ff8a74",
+    "negative-soft": "rgba(255, 138, 116, 0.14)",
+    "info": "#8fb5d1",
+    "info-soft": "rgba(143, 181, 209, 0.14)",
+    "data-1": "#f3e8dc",
+    "data-3": "#b7c98f",
+    "data-4": "#e2b27a"
+  },
+  "accents": [
+    "#e07a4f",
+    "#d9a45c",
+    "#9bc47f",
+    "#8fb5d1",
+    "#d68fb0"
+  ],
+  "shape": "soft",
+  "fonts": {
+    "display": "\"Iowan Old Style\", \"Palatino Linotype\", Charter, Georgia, serif"
+  },
+  "icons": "rounded",
+  "density": "comfy"
+}

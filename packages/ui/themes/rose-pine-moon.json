@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "Rosé Pine Moon",
+  "family": "Rosé Pine",
+  "variant": "Moon",
+  "mode": "dark",
+  "credit": "Rosé Pine (MIT)",
+  "colors": {
+    "bg-000": "#1a1929",
+    "bg-100": "#1f1d30",
+    "bg-200": "#232136",
+    "bg-300": "#2a273f",
+    "bg-400": "#393552",
+    "line-100": "#393552",
+    "line-200": "#44415a",
+    "line-300": "#77738d",
+    "ink-100": "#e0def4",
+    "ink-200": "#9793af",
+    "ink-300": "#9591a6",
+    "accent": "#ea9a97",
+    "accent-soft": "rgba(234, 154, 151, 0.14)",
+    "on-accent": "#050506",
+    "positive": "#9ccfd8",
+    "positive-soft": "rgba(156, 207, 216, 0.14)",
+    "negative": "#eb6f92",
+    "negative-soft": "rgba(235, 111, 146, 0.14)",
+    "info": "#c4a7e7",
+    "info-soft": "rgba(196, 167, 231, 0.14)",
+    "data-1": "#e0def4",
+    "data-3": "#f6c177",
+    "data-4": "#3e8fb0"
+  },
+  "accents": [
+    "#ea9a97",
+    "#c4a7e7",
+    "#9ccfd8",
+    "#f6c177",
+    "#eb6f92",
+    "#3e8fb0"
+  ],
+  "shape": "soft",
+  "icons": "rounded"
+}

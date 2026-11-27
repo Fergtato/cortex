@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "name": "Bevel Light",
+  "family": "Bevel",
+  "variant": "Light",
+  "mode": "light",
+  "colors": {
+    "bg-000": "#bcbab2",
+    "bg-100": "#cfcdc6",
+    "bg-200": "#c6c4bd",
+    "bg-300": "#dddbd4",
+    "bg-400": "#e8e6e0",
+    "line-100": "#b3b1a9",
+    "line-200": "#8e8c84",
+    "line-300": "#5d5b55",
+    "ink-100": "#111111",
+    "ink-200": "#2a2926",
+    "ink-300": "#3b3a36",
+    "accent": "#1f3f99",
+    "accent-soft": "rgba(31, 63, 153, 0.1)",
+    "on-accent": "#ffffff",
+    "positive": "#175425",
+    "positive-soft": "rgba(23, 84, 37, 0.1)",
+    "negative": "#8e2218",
+    "negative-soft": "rgba(142, 34, 24, 0.1)",
+    "info": "#184a6e",
+    "info-soft": "rgba(24, 74, 110, 0.1)",
+    "data-1": "#111111",
+    "data-3": "#3a63b8",
+    "data-4": "#8a6d2f",
+    "bevel-hi": "#f6f5f1",
+    "bevel-lo": "#6f6d66"
+  },
+  "accents": [
+    "#1f3f99",
+    "#0f6b6b",
+    "#7a1f6b",
+    "#1d6b2f"
+  ],
+  "shape": "square",
+  "fonts": "system",
+  "icons": "square",
+  "look": {
+    "borders": "bevel"
+  }
+}
