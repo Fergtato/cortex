@@ -66,7 +66,10 @@ export function BackupSettings() {
       const parsed = parseBackupFile(await f.text());
       const data: Record<string, unknown> = {};
       for (const { m } of hooks) {
-        const d = parsed.version === 1 ? m.backup.fromV0?.(parsed.raw) : parsed.modules?.[m.id];
+        const d =
+          parsed.version === 1
+            ? m.backup.fromV0?.(parsed.raw)
+            : (parsed.modules?.[m.id] ?? (parsed.modules ? m.backup.fromLegacy?.(parsed.modules) : undefined));
         if (d !== undefined) data[m.id] = d;
       }
       if (!Object.keys(data).length) throw new Error("The backup has nothing this Cortex can import.");

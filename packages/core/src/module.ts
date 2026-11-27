@@ -85,8 +85,35 @@ export interface ModuleBackup {
   };
   /** This module's data from a Cortex v0 (version 1) backup, if it has any. */
   fromV0?: (raw: Record<string, unknown>) => unknown | undefined;
+  /**
+   * This module's data from a v2 backup made before it existed, when another
+   * module held it (Lists reads `modules.notes.databases`). Used only when
+   * the file has no `modules.<id>`.
+   */
+  fromLegacy?: (modules: Record<string, unknown>) => unknown | undefined;
   /** Short description of data from a file, for the import preview. */
   describe: (data: unknown) => string;
+}
+
+/** What an embed receives from the module hosting it (a Notes page, later a canvas). */
+export interface EmbedProps {
+  /** The embed's stored attributes, e.g. `{ dbId, viewId }`. */
+  attrs: Record<string, unknown>;
+  /** Merges new attributes into the stored ones. */
+  update: (patch: Record<string, unknown>) => void;
+  /** Removes the embed from its host. */
+  remove: () => void;
+}
+
+/**
+ * Content one module lets others embed (Lists → a list on a Notes page). The
+ * host looks it up with `useEmbed(type)` and never imports the module, so
+ * either can be removed without breaking the other.
+ */
+export interface EmbedDef {
+  type: string;
+  label: string;
+  Component: ComponentType<EmbedProps>;
 }
 
 /**
@@ -107,6 +134,8 @@ export interface CortexModule {
   widgets?: WidgetDef[];
   /** Data this module contributes to Settings → Backup. */
   backup?: ModuleBackup;
+  /** Content other modules can embed (see `EmbedDef`). */
+  embeds?: EmbedDef[];
   /**
    * Wraps the whole signed-in app (not just this module's page), so module
    * state such as a loaded store survives switching apps and other modules'
