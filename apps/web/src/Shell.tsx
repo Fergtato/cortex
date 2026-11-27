@@ -19,7 +19,10 @@ function readHidden(): boolean {
 
 function readLast(): Record<string, string> {
   try {
-    return JSON.parse(sessionStorage.getItem(LAST_KEY) ?? "{}") ?? {};
+    const saved: Record<string, string> = JSON.parse(sessionStorage.getItem(LAST_KEY) ?? "{}") ?? {};
+    // Lists used to live at /notes/database/…; that address now leaves Notes.
+    if (saved.notes?.startsWith("/notes/database")) delete saved.notes;
+    return saved;
   } catch {
     return {};
   }
@@ -31,7 +34,7 @@ function readLast(): Record<string, string> {
  * `/settings/…` is the built-in settings app.
  */
 export function Shell() {
-  const { path, search, navigate } = useRouter();
+  const { path, search, navigate, replaced } = useRouter();
   const { settings } = useSettings();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Wide screens can hide the sidebar for good (remembered per device); narrow
@@ -72,14 +75,19 @@ export function Shell() {
 
   // Each app remembers where you were, so switching apps and back returns there.
   const last = useRef<Record<string, string>>(readLast());
+  const prevApp = useRef(activeId);
   useEffect(() => {
+    // A redirect that left an app (Notes' old list links now open Lists):
+    // that app's remembered address is gone, so it starts fresh next time.
+    if (replaced && prevApp.current !== activeId) delete last.current[prevApp.current];
+    prevApp.current = activeId;
     last.current[activeId] = path + search;
     try {
       sessionStorage.setItem(LAST_KEY, JSON.stringify(last.current));
     } catch {
       /* storage unavailable: memory still works for this tab */
     }
-  }, [activeId, path, search]);
+  }, [activeId, path, search, replaced]);
   const openApp = (id: string) => {
     const root = id === HOME_ID ? "/" : `/${id}`;
     // Clicking the app you're in goes to its start; another app resumes where you left it.

@@ -5,6 +5,8 @@ interface RouterApi {
   /** The query string, including "?" (or ""). */
   search: string;
   navigate: (to: string, opts?: { replace?: boolean }) => void;
+  /** True when the current address replaced the previous one (a redirect), not pushed or popped. */
+  replaced: boolean;
 }
 
 const RouterContext = createContext<RouterApi | null>(null);
@@ -13,11 +15,13 @@ const RouterContext = createContext<RouterApi | null>(null);
 export function RouterProvider({ children }: { children: ReactNode }) {
   const [path, setPath] = useState(() => window.location.pathname);
   const [search, setSearch] = useState(() => window.location.search);
+  const [replaced, setReplaced] = useState(false);
 
   useEffect(() => {
     const onPop = () => {
       setPath(window.location.pathname);
       setSearch(window.location.search);
+      setReplaced(false);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -29,9 +33,10 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     else window.history.pushState(null, "", to);
     setPath(window.location.pathname);
     setSearch(window.location.search);
+    setReplaced(!!opts?.replace);
   }, []);
 
-  return <RouterContext.Provider value={{ path, search, navigate }}>{children}</RouterContext.Provider>;
+  return <RouterContext.Provider value={{ path, search, navigate, replaced }}>{children}</RouterContext.Provider>;
 }
 
 export function useRouter(): RouterApi {
