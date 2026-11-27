@@ -1,6 +1,6 @@
 # cortex — context for AI assistants / new contributors
 
-Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Lists, Finance,
+Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Lists, Calendar, Finance,
 Watchlist, Recipes, Canvas, Health, Outfits…) built as **one modular monolith**: one
 repo, one Docker image, one database. Home dashboards pull widgets from every
 module. Full brief: **[docs/v2-architecture.md](docs/v2-architecture.md)**.
@@ -194,7 +194,9 @@ its last commit if you need to look something up.
   rendered by `textCss()`); the handwritten font (Caveat) is a fontsource
   import in `canvas.css`. Icon items use the shared catalogue through
   `@cortex/icons/lazy`, and the chooser is its own chunk
-  (`editor/icons.tsx`). "Turn into shapes" handles flowcharts only:
+  (`editor/icons.tsx`). Filled images may carry `focus` {x, y} for
+  `object-position`; the style panel's FocusPicker saves it once on
+  release. "Turn into shapes" handles flowcharts only:
   nodes, links and subgraphs come from Mermaid's parse, positions from a
   hidden render (`flowchartToShapes`).
 - **Lists** (`modules/lists`): two list types in one collection
@@ -219,7 +221,32 @@ its last commit if you need to look something up.
   same ids; module migrations sort by name, so it checks the old table
   exists. Conversion simple → advanced is server-side and one way.
   Styles: `advanced.css` (moved v0 classes, inside `.lists-root`) and
-  `lists.css` (`ls-*`).
+  `lists.css` (`ls-*`). Both list types share the Notes-style title row and
+  top-bar icon actions (`components/ListChrome.tsx`); advanced lists hide
+  `DatabaseBlock`'s own head (`noHead`). Column widths are
+  `PropertyDef.width`. Quick-add words also apply when editing a title
+  (`useQuickEdit`); dragging an item right of the tick box nests it.
+- **Calendar** (`modules/calendar`): `calendar_calendars` (local, or
+  `subscription` with a URL) and `calendar_events`. Times are wall
+  strings (`YYYY-MM-DD` all-day, else `YYYY-MM-DDTHH:MM`) plus `tz`:
+  null = floating (events made in Cortex), else an IANA zone
+  (subscriptions). Repeats are one series row (`rrule`, `exdates`) plus
+  override rows (`parent_id` + `recurrence_id`); `shared/rrule.ts`
+  expands in wall time, then `toIso` converts zoned occurrences, so DST
+  never moves 09:00. Edits and deletes take `scope` this / following /
+  all and the occurrence's series start; "following" ends the old series
+  (UNTIL, or COUNT split) and starts a new one. `/range` pads a day each
+  side for zones, so callers filter to their days. `.ics` in/out is
+  `shared/ics.ts` (no packages; Windows zone names mapped; 5 MB cap).
+  Subscriptions fetch through `ctx.outbound`, refresh from the
+  `calendar.refresh` job, and record `last_error` instead of throwing.
+  Subscription events are read-only. All writes go through
+  `server/service.ts`. The column is `end_at` (`end` is reserved).
+- **Agenda hook**: `CortexServerModule.agenda(ctx, userId, range)` returns
+  `AgendaItem`s (core `shared.ts`); `ctx.agenda` gathers every module's
+  and drops a failing one. Calendar shows them by source (Lists items with
+  `complete` / `move` paths, Recipes meals, Watchlist releases cached 6 h
+  per person). Keep agendas quick: Calendar asks on every view.
 - **Embeds**: `CortexModule.embeds` + `useEmbed(type)` let one app show
   another's content without importing it (`EmbedProps`: attrs, update,
   remove). `ModuleBackup.fromLegacy` reads a module's data from older v2
@@ -248,6 +275,13 @@ its last commit if you need to look something up.
 
 ### Notes (`modules/notes`)
 
+- **Folders and smart views.** `notes_folders` (entity table) holds
+  one-level folders for top-level pages (`Page.folderId`, ignored when
+  `parentId` is set); pages still nest. The sidebar wraps every tree in one
+  `PageDndProvider` so pages drag between folders. Recents / Favourites /
+  Templates live at `/notes/recents|favourites|templates`; `favourite`,
+  `template` and `fullWidth` toggles don't bump `updatedAt`. Page options
+  are icon buttons in the top bar (`PageFrame actions`).
 - **Lists moved out.** Notes holds pages only. A page's list block is the
   Tiptap `databaseEmbed` node (name and `dbId`/`viewId` attributes kept so
   old pages work), which renders the Lists app's `lists.list` embed via
@@ -333,4 +367,5 @@ docker compose up -d --build   # the one-container image on :8080
 - `apps/server/src/connections.ts`: connections + the guarded proxy
 - `apps/web/src/settings/BackupSettings.tsx`, `ConnectionsSettings.tsx`
 - `modules/notes/web/index.tsx` (Provider + lazy views), `views.tsx`, `store.ts`; `modules/notes/server` (tables + `/api/notes`)
+- `modules/calendar`: `server/` (index.ts routes, migration, refresh job; service.ts all logic), `shared/` (time.ts zones, rrule.ts, ics.ts, schema, types), `web/` (`views.tsx` page + sidebar, `grids.tsx` month/week/day/agenda, `EventPanel.tsx`)
 - `modules/lists`: `server/` (index.ts routes + migrations, service.ts all logic), `shared/` (types + dates/repeat, schema, quickadd, templates), `web/` (`store.ts` collection, `views.tsx` sidebar + router, `simple/` simple lists, `components/database/` advanced lists, `embed.tsx`, `widgets/`)
