@@ -6,6 +6,16 @@ import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
 
 const SETTINGS_ID = "settings";
 const LAST_KEY = "cortex.lastPaths";
+const HIDDEN_KEY = "cortex.sidebarHidden";
+const WIDE = "(min-width: 1024px)";
+
+function readHidden(): boolean {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function readLast(): Record<string, string> {
   try {
@@ -24,6 +34,33 @@ export function Shell() {
   const { path, search, navigate } = useRouter();
   const { settings } = useSettings();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Wide screens can hide the sidebar for good (remembered per device); narrow
+  // screens always start hidden and open it as an overlay.
+  const [sidebarHidden, setSidebarHidden] = useState(readHidden);
+  const toggleSidebar = () => {
+    if (!window.matchMedia(WIDE).matches) return setSidebarOpen((o) => !o);
+    setSidebarHidden((h) => {
+      try {
+        localStorage.setItem(HIDDEN_KEY, h ? "0" : "1");
+      } catch {
+        /* storage unavailable: it still toggles for this visit */
+      }
+      return !h;
+    });
+  };
+  const toggleRef = useRef(toggleSidebar);
+  toggleRef.current = toggleSidebar;
+  // Ctrl/⌘ + \ toggles the sidebar from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === "\\") {
+        e.preventDefault();
+        toggleRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const enabled = orderModules(settings.appOrder).filter((m) => !m.hidden && (m.id === HOME_ID || !settings.disabledModules.includes(m.id)));
   const { moduleId, subpath } = splitPath(path);
@@ -58,7 +95,7 @@ export function Shell() {
   const Sidebar = isSettings ? SettingsSidebar : mod?.Sidebar;
 
   return (
-    <div className="cx-shell" data-sidebar-open={sidebarOpen}>
+    <div className="cx-shell" data-sidebar-open={sidebarOpen} data-sidebar-hidden={sidebarHidden}>
       <AppRail apps={apps} active={activeId} onSelect={openApp} />
       {Sidebar && <Sidebar subpath={subpath} />}
       <main className="cx-main">
@@ -68,8 +105,9 @@ export function Shell() {
             variant="ghost"
             size="sm"
             icon="sidebar"
-            aria-label="Toggle sidebar"
-            onClick={() => setSidebarOpen((o) => !o)}
+            aria-label={sidebarHidden ? "Show sidebar" : "Hide sidebar"}
+            title="Sidebar (Ctrl+\\)"
+            onClick={toggleSidebar}
           />
         )}
         {isSettings ? (
