@@ -237,4 +237,9 @@ function routes(ctx: ServerContext) {
   return app;
 }
 
-export const listsServer: CortexServerModule = { id: "lists", migrations, routes };
+export const listsServer: CortexServerModule = {
+  id: "lists",
+  migrations,
+  routes,
+  agenda: (ctx, userId, range) => listsService(ctx.db, userId).agenda(range),
+};

@@ -105,3 +105,36 @@ export interface AiStatus {
   available: boolean;
   connection: { id: string; name: string; model: string; shared: boolean } | null;
 }
+
+/**
+ * Something dated that a module contributes to Calendar (a list item, a
+ * planned meal, a release). Modules return these from
+ * `CortexServerModule.agenda`; Calendar shows them without importing the
+ * module. `complete` and `move` are API paths (under /api) Calendar may call:
+ * POST `complete` with `{ done, today }`, PATCH `move` with `{ dueDate }`.
+ */
+export interface AgendaItem {
+  /** Module id, e.g. "lists". */
+  source: string;
+  id: string;
+  title: string;
+  /** Floating local day, YYYY-MM-DD. */
+  date: string;
+  /** Optional HH:MM. */
+  time?: string | null;
+  /** Short extra text (list name, "S2 E5"). */
+  meta?: string;
+  done?: boolean;
+  /** App path to open it, e.g. "/recipes/r/abc". */
+  href?: string;
+  complete?: string;
+  move?: string;
+}
+
+export interface AgendaRange {
+  /** Inclusive days, YYYY-MM-DD. */
+  from: string;
+  to: string;
+  /** The viewer's local today. */
+  today: string;
+}

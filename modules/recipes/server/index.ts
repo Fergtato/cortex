@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { AiError, forUser, newId, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
+import { AiError, forUser, newId, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import type { PlanEntry, Recipe, RecipeData } from "../shared/types";
 import { findRecipe, mapRecipe, pagePhoto } from "./import";
 import { aiRecipe, recipePrompt, toDraft } from "./ai";
@@ -338,4 +338,21 @@ function routes(ctx: ServerContext) {
   return app;
 }
 
-export const recipesServer: CortexServerModule = { id: "recipes", migrations, routes };
+/** Planned meals for Calendar. */
+async function agenda(ctx: ServerContext, userId: string, range: AgendaRange): Promise<AgendaItem[]> {
+  const q = forUser(ctx.db, userId);
+  const plan = await q.selectFrom(T.plan).selectAll().where("date", ">=", range.from).where("date", "<=", range.to).orderBy("sort").execute();
+  if (!plan.length) return [];
+  const ids = [...new Set(plan.map((p) => p.recipe_id).filter(Boolean))] as string[];
+  const titles = new Map(ids.length ? (await q.selectFrom(T.recipes).select(["id", "title"]).where("id", "in", ids).execute()).map((r) => [r.id, r.title as string]) : []);
+  return plan.map((p) => ({
+    source: "recipes",
+    id: p.id,
+    title: (p.recipe_id && titles.get(p.recipe_id)) || p.note || "Meal",
+    date: p.date,
+    meta: p.recipe_id && p.note ? p.note : undefined,
+    href: p.recipe_id ? `/recipes/r/${p.recipe_id}` : "/recipes/plan",
+  }));
+}
+
+export const recipesServer: CortexServerModule = { id: "recipes", migrations, routes, agenda };

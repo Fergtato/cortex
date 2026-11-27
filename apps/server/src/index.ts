@@ -45,6 +45,18 @@ const ctx: ServerContext = {
   outboundStream,
   ai: createAiService(db, aiTransport),
   files: { save: (uid, data, name, type) => saveUserFile(db, config.dataDir, uid, data, name, type) },
+  // A module whose agenda fails is left out rather than breaking Calendar.
+  agenda: async (uid, range) =>
+    (
+      await Promise.all(
+        SERVER_MODULES.filter((m) => m.agenda).map((m) =>
+          m.agenda!(ctx, uid, range).catch((err) => {
+            console.error(`[agenda] ${m.id}:`, err);
+            return [];
+          }),
+        ),
+      )
+    ).flat(),
 };
 const auth = createAuth(db, dialect);
 

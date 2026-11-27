@@ -1,6 +1,6 @@
 import type { Kysely } from "kysely";
 import type { z } from "zod";
-import { forUser, newId } from "@cortex/core/server";
+import { forUser, newId, type AgendaItem, type AgendaRange } from "@cortex/core/server";
 import {
   describeRepeat,
   nextDue,
@@ -609,6 +609,27 @@ export function listsService(db: Kysely<any>, userId: string) {
     return entity;
   }
 
+  /* ------------------------------ agenda ----------------------------- */
+
+  /** Dated simple-list items for Calendar (ticked ones too, shown struck through). */
+  async function agenda(range: AgendaRange): Promise<AgendaItem[]> {
+    const rows = await q.selectFrom(T.items).selectAll().where("due_date", ">=", range.from).where("due_date", "<=", range.to).limit(2000).execute();
+    if (!rows.length) return [];
+    const names = new Map((await q.selectFrom(T.lists).select(["id", "name"]).execute()).map((r) => [r.id, r.name as string]));
+    return rows.map((r) => ({
+      source: "lists",
+      id: r.id,
+      title: r.title || "Untitled",
+      date: r.due_date,
+      time: r.due_time ?? null,
+      meta: names.get(r.list_id) || "Untitled",
+      done: !!num(r.done),
+      href: `/lists/l/${r.list_id}`,
+      complete: `/lists/items/${r.id}/complete`,
+      move: `/lists/items/${r.id}`,
+    }));
+  }
+
   /* ------------------------------ backup ----------------------------- */
 
   async function exportAll() {
@@ -705,6 +726,7 @@ export function listsService(db: Kysely<any>, userId: string) {
     updateLabel,
     deleteLabel,
     convertToAdvanced,
+    agenda,
     exportAll,
     importAll,
   };

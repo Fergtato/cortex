@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { forUser, newId, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
+import { forUser, newId, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import type { CustomList, LibraryEntry, LibraryState, MediaDetails, MediaSummary, MediaType, Paged, Stats, TrackStatus, TypeStats, UpcomingItem, WatchEvent, WatchlistConfig } from "../shared/types";
 import { isAnime, MOVIE_TO_TV, TV_TO_MOVIE } from "../shared/types";
 import { similarity, variants } from "./fuzzy";
@@ -996,4 +996,50 @@ function routes(ctx: ServerContext) {
   return app;
 }
 
-export const watchlistServer: CortexServerModule = { id: "watchlist", migrations, routes };
+/**
+ * Releases for Calendar: the next episode of shows you're following and
+ * watchlist films by release date. Episode dates come from TMDB details, so
+ * results are kept per person for 6 hours; Calendar never fans out to TMDB
+ * on every view.
+ */
+const agendaCache = new Map<string, { at: number; items: AgendaItem[] }>();
+const AGENDA_TTL = 6 * 60 * 60_000;
+
+async function agenda(ctx: ServerContext, userId: string, range: AgendaRange): Promise<AgendaItem[]> {
+  let hit = agendaCache.get(userId);
+  if (!hit || Date.now() - hit.at > AGENDA_TTL) {
+    const u = forUser(ctx.db, userId);
+    const items: AgendaItem[] = [];
+    const films = (await u.selectFrom(T.entries).select(["tmdb_id", "title", "release_date"]).where("media_type", "=", "movie").where("status", "=", "watchlist").execute()) as any[];
+    for (const f of films) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f.release_date ?? "")) continue;
+      items.push({ source: "watchlist", id: `movie:${num(f.tmdb_id)}`, title: f.title, date: f.release_date, meta: "Release", href: `/watchlist/movie/${num(f.tmdb_id)}` });
+    }
+    if (await tmdbKey(ctx).catch(() => null)) {
+      const shows = ((await u.selectFrom(T.entries).selectAll().where("media_type", "=", "tv").where("status", "in", ["watching", "watchlist", "completed"]).execute()) as any[]).filter(
+        (s) => !["Ended", "Canceled"].includes(s.show_status),
+      );
+      for (let i = 0; i < shows.length; i += 6) {
+        const batch = await Promise.all(
+          shows.slice(i, i + 6).map(async (s) => {
+            try {
+              const d = await details(ctx, "tv", num(s.tmdb_id));
+              const n = d.nextEpisode;
+              return n?.airDate
+                ? ({ source: "watchlist", id: `tv:${d.id}:${n.seasonNumber}x${n.episodeNumber}`, title: d.title, date: n.airDate, meta: `S${n.seasonNumber} E${n.episodeNumber}`, href: `/watchlist/tv/${d.id}` } as AgendaItem)
+                : null;
+            } catch {
+              return null;
+            }
+          }),
+        );
+        items.push(...batch.filter((x): x is AgendaItem => !!x));
+      }
+    }
+    hit = { at: Date.now(), items };
+    agendaCache.set(userId, hit);
+  }
+  return hit.items.filter((it) => it.date >= range.from && it.date <= range.to);
+}
+
+export const watchlistServer: CortexServerModule = { id: "watchlist", migrations, routes, agenda };

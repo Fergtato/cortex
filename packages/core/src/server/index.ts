@@ -3,6 +3,7 @@ import type { Kysely } from "kysely";
 import type { Migration } from "kysely/migration";
 
 export * from "../shared";
+import type { AgendaItem, AgendaRange } from "../shared";
 
 /** Hono env for module routers: auth middleware has already set `userId`. */
 export type AppEnv = {
@@ -31,6 +32,8 @@ export interface ServerContext {
   ai: AiService;
   /** Stores a file for a user (same storage as uploads) and returns its id, for a `cortex-file:<id>` ref. */
   files: { save: (userId: string, data: Uint8Array, name: string, type: string) => Promise<string> };
+  /** Every module's dated things for a person and a range (see `CortexServerModule.agenda`). */
+  agenda: (userId: string, range: AgendaRange) => Promise<AgendaItem[]>;
 }
 
 export interface OutboundInit {
@@ -105,6 +108,8 @@ export interface CortexServerModule {
   migrations?: Record<string, Migration>;
   routes?: (ctx: ServerContext) => Hono<AppEnv>;
   jobs?: JobDef[];
+  /** Dated things this module shows in Calendar. Must be quick: Calendar asks on every view. */
+  agenda?: (ctx: ServerContext, userId: string, range: AgendaRange) => Promise<AgendaItem[]>;
 }
 
 /**
