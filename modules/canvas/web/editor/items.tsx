@@ -125,7 +125,7 @@ const ImageView = memo(function ImageView({ item }: ItemViewProps<Extract<Item, 
   const src = storedSrc(item.src);
   return (
     <div className="cv-image">
-      {src && !failed ? <img src={src} alt="" draggable={false} style={{ objectFit: item.fit }} onError={() => setFailed(true)} /> : <span className="cv-media__empty"><Icon name="image" size={20} />Image unavailable</span>}
+      {src && !failed ? <img src={src} alt="" draggable={false} style={{ objectFit: item.fit, objectPosition: item.focus ? `${item.focus.x}% ${item.focus.y}%` : undefined }} onError={() => setFailed(true)} /> : <span className="cv-media__empty"><Icon name="image" size={20} />Image unavailable</span>}
     </div>
   );
 });

@@ -92,6 +92,8 @@ export interface ImageItem extends Base {
   /** `cortex-file:<id>` or an https URL. */
   src: string;
   fit: "cover" | "contain";
+  /** With "cover", the point of the picture kept in view (0–100 each axis; default centre). */
+  focus?: { x: number; y: number };
 }
 export interface VideoItem extends Base {
   kind: "video";

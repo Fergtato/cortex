@@ -30,7 +30,7 @@ export const item = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("text"), text: TEXT, color: COLOR, size: FONT, align: ALIGN, ...style }),
   z.object({ ...base, kind: z.literal("shape"), shape: z.enum(SHAPES as [string, ...string[]]), text: TEXT, fill: FILL, stroke: FILL, dash: z.boolean(), size: FONT, ...style, align: ALIGN.optional() }),
   z.object({ ...base, kind: z.literal("icon"), name: z.string().regex(/^[a-z0-9-]{1,64}$/), color: COLOR, width: z.number().min(0.25).max(6) }),
-  z.object({ ...base, kind: z.literal("image"), src: SRC, fit: z.enum(["cover", "contain"]) }),
+  z.object({ ...base, kind: z.literal("image"), src: SRC, fit: z.enum(["cover", "contain"]), focus: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).optional() }),
   z.object({ ...base, kind: z.literal("video"), url: SRC }),
   z.object({ ...base, kind: z.literal("link"), url: z.string().max(2000).regex(/^https?:\/\//i), title: z.string().max(500), description: z.string().max(2000), image: SRC }),
   z.object({ ...base, kind: z.literal("mermaid"), code: z.string().max(LIMITS.code) }),

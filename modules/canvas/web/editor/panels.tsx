@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { storedSrc } from "@cortex/core";
 import { Icon, type IconName } from "@cortex/ui";
 import { COLORS, FONTS, HEX_RE, SHAPES, STANDARD_COLORS, type Align, type Color, type Edge, type Fill, type Font, type Item, type ShapeKind, type TextStyle, type ThemeColor } from "../../shared/types";
 import { css, FONT_LABEL, shapePath, type Viewport } from "./geometry";
@@ -355,6 +356,16 @@ export function StylePanel({ items, edges, act }: { items: Item[]; edges: Edge[]
               <Seg label="Image fit" value={images[0].fit} options={[{ v: "cover", label: "Fill" }, { v: "contain", label: "Whole image" }]} onChange={(v) => act.items((i) => (i.kind === "image" ? { fit: v } : {}))} />
             </div>
           )}
+          {images.length === 1 && images[0].fit === "cover" && (
+            <div className="cv-row cv-row--stack">
+              <span className="cv-row__label">Focus</span>
+              <FocusPicker
+                src={images[0].src}
+                value={images[0].focus ?? { x: 50, y: 50 }}
+                onChange={(focus) => act.items((i) => (i.kind === "image" ? { focus } : {}))}
+              />
+            </div>
+          )}
           {e0 && (
             <>
               <div className="cv-row">
@@ -482,6 +493,53 @@ export function ZoomBar({ vp, zoomBy, setZoom, fit, undo, redo, canUndo, canRedo
       <button type="button" className={`cv-iconbtn${map ? " is-on" : ""}`} title="Minimap" aria-label="Minimap" aria-pressed={map} onClick={toggleMap}>
         <Icon name="map" size={14} />
       </button>
+    </div>
+  );
+}
+
+/**
+ * Where a filled image is centred: drag the dot on the whole picture. Saves
+ * once on release, so a drag is one undo step.
+ */
+function FocusPicker({ src, value, onChange }: { src: string; value: { x: number; y: number }; onChange: (v: { x: number; y: number }) => void }) {
+  const [live, setLive] = useState<{ x: number; y: number } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const at = (e: { clientX: number; clientY: number }) => {
+    const r = ref.current!.getBoundingClientRect();
+    const clamp = (n: number) => Math.round(Math.max(0, Math.min(100, n)));
+    return { x: clamp(((e.clientX - r.left) / r.width) * 100), y: clamp(((e.clientY - r.top) / r.height) * 100) };
+  };
+  const v = live ?? value;
+  const url = storedSrc(src);
+  return (
+    <div
+      ref={ref}
+      className="cv-focus"
+      role="slider"
+      aria-label="Image focus point"
+      aria-valuetext={`${v.x}% across, ${v.y}% down`}
+      tabIndex={0}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setLive(at(e));
+      }}
+      onPointerMove={(e) => live && setLive(at(e))}
+      onPointerUp={(e) => {
+        const next = at(e);
+        setLive(null);
+        onChange(next);
+      }}
+      onKeyDown={(e) => {
+        const d = e.shiftKey ? 10 : 2;
+        const k: Record<string, [number, number]> = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
+        if (!k[e.key]) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onChange({ x: Math.max(0, Math.min(100, value.x + k[e.key][0])), y: Math.max(0, Math.min(100, value.y + k[e.key][1])) });
+      }}
+    >
+      {url && <img src={url} alt="" draggable={false} />}
+      <span className="cv-focus__dot" style={{ left: `${v.x}%`, top: `${v.y}%` }} />
     </div>
   );
 }
