@@ -112,8 +112,11 @@
 }
 .page-meta > span { margin-right: var(--space-2); }
 
-.notes-crumb { color: inherit; padding: 0; }
-.notes-crumb:hover { color: var(--ink-100); text-decoration: underline; }
+/* Crumbs sit in the shell's topbar, outside .notes-root and its button reset,
+   so they reset themselves fully (no browser button background or border). */
+.notes-crumb { appearance: none; background: none; border: 0; margin: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.notes-crumb:hover { color: var(--ink-100); text-decoration: underline; text-decoration-color: var(--line-300); text-underline-offset: 3px; }
+.notes-crumb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* ---------- editor ---------- */
 .editor { border: 0; }
