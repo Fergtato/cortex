@@ -1,26 +1,22 @@
-import type { DatabaseMap, PageMap } from "../types";
+import type { PageMap } from "../types";
 
 /**
  * URL routing inside the Notes module. Paths here are relative to `/notes`
- * (the shell strips the module prefix). Every page and database gets a short,
+ * (the shell strips the module prefix). Every page gets a short,
  * readable, bookmarkable path built only from names:
  *   /page/life/travel/japan      (ancestor pages, then the page)
- *   /database/projects/todos     (containing folder, then the database)
+ * (Lists moved to the Lists app; NotesPage redirects old /database/… links.)
  * Names that collide among siblings are numbered in creation order
  * (`notes`, `notes-2`, …) so every path is unique. Because paths are derived
  * from names, renaming or moving an item changes its URL (the address bar is
  * rewritten in place). Legacy `…/<slug>-<id>` links still resolve by id.
  */
-export type Selection =
-  | { kind: "page"; id: string }
-  | { kind: "database"; id: string }
-  | null;
+export type Selection = { kind: "page"; id: string } | null;
 
-type Kind = "page" | "database";
+type Kind = "page";
 
 interface RouteData {
   pages: PageMap;
-  databases: DatabaseMap;
 }
 
 export interface RouteTable {
@@ -115,23 +111,6 @@ export function buildRouteTable(data: RouteData): RouteTable {
     add("page", page.id, `/page/${segs.join("/")}`);
   }
 
-  // Databases: folders dedupe among folders; items dedupe within
-  // their folder (or the top level).
-  const flat = (kind: "database", map: Record<string, unknown>) => {
-    const all = Object.values(map) as (Node & { kind?: string; folderId?: string | null })[];
-    const folders = all.filter((x) => x.kind === "folder");
-    const items = all.filter((x) => x.kind !== "folder");
-    const folderSeg = siblingSlugs(folders);
-    for (const group of groupBy(items, (x) => x.folderId ?? "").values()) {
-      for (const [id, s] of siblingSlugs(group)) {
-        const item = map[id] as { folderId?: string | null };
-        const f = item.folderId ? folderSeg.get(item.folderId) : undefined;
-        add(kind, id, `/${kind}/${f ? `${f}/` : ""}${s}`);
-      }
-    }
-  };
-  flat("database", data.databases);
-
   return { pathOf, byPath };
 }
 
@@ -153,21 +132,14 @@ export function parsePath(pathname: string, data: RouteData, table: RouteTable):
   // Legacy links: `/<kind>/…/<slug>-<id>` — resolve by the trailing id.
   const segs = path.split("/").filter(Boolean);
   const kind = segs[0] as Kind;
-  if (segs.length < 2 || !["page", "database"].includes(kind)) return null;
+  if (segs.length < 2 || kind !== "page") return null;
   const last = segs[segs.length - 1];
-  const map = (
-    kind === "page" ? data.pages : data.databases
-  ) as Record<string, { kind?: string }>;
-  const id = Object.keys(map).find(
-    (k) => (last === k || last.endsWith(`-${k}`)) && map[k]?.kind !== "folder"
-  );
+  const id = Object.keys(data.pages).find((k) => last === k || last.endsWith(`-${k}`));
   return id ? { kind, id } : null;
 }
 
 /** Display name for the browser tab title. */
 export function selectionTitle(sel: Selection, data: RouteData): string | null {
   if (!sel) return null;
-  if (sel.kind === "page") return data.pages[sel.id]?.title || "Untitled";
-  const item = data.databases[sel.id] as { name?: string } | undefined;
-  return item ? item.name || "Untitled" : null;
+  return data.pages[sel.id]?.title || "Untitled";
 }

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { WidgetRegistryProvider, type CortexModule } from "@cortex/core";
+import { EmbedRegistryProvider, WidgetRegistryProvider, type CortexModule } from "@cortex/core";
 import { canvasModule } from "@cortex/module-canvas/web";
 import { financeModule } from "@cortex/module-finance/web";
 import { homeModule } from "@cortex/module-home/web";
+import { listsModule } from "@cortex/module-lists/web";
 import { notesModule } from "@cortex/module-notes/web";
 import { recipesModule } from "@cortex/module-recipes/web";
 import { watchlistModule } from "@cortex/module-watchlist/web";
@@ -12,7 +13,7 @@ import { watchlistModule } from "@cortex/module-watchlist/web";
  * first: it is the landing page at `/`. Adding a module = one import + one
  * entry here (its server half goes in apps/server/src/modules.ts).
  */
-export const MODULES: CortexModule[] = [homeModule, notesModule, financeModule, watchlistModule, recipesModule, canvasModule];
+export const MODULES: CortexModule[] = [homeModule, notesModule, listsModule, financeModule, watchlistModule, recipesModule, canvasModule];
 
 export const HOME_ID = homeModule.id;
 
@@ -24,12 +25,15 @@ export function orderModules(order: string[] | undefined): CortexModule[] {
 }
 
 const WIDGETS = MODULES.flatMap((m) => m.widgets ?? []);
+const EMBEDS = MODULES.flatMap((m) => m.embeds ?? []);
 
-/** Nests every module's Provider around the app (registry order) inside the widget registry. */
+/** Nests every module's Provider around the app (registry order) inside the widget and embed registries. */
 export function ModuleProviders({ children }: { children: ReactNode }) {
   return (
     <WidgetRegistryProvider defs={WIDGETS}>
-      {MODULES.reduceRight<ReactNode>((inner, m) => (m.Provider ? <m.Provider>{inner}</m.Provider> : inner), children)}
+      <EmbedRegistryProvider defs={EMBEDS}>
+        {MODULES.reduceRight<ReactNode>((inner, m) => (m.Provider ? <m.Provider>{inner}</m.Provider> : inner), children)}
+      </EmbedRegistryProvider>
     </WidgetRegistryProvider>
   );
 }

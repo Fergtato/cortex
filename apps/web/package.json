@@ -13,6 +13,7 @@
     "@cortex/core": "*",
     "@cortex/module-finance": "*",
     "@cortex/module-home": "*",
+    "@cortex/module-lists": "*",
     "@cortex/module-notes": "*",
     "@cortex/module-canvas": "*",
     "@cortex/module-recipes": "*",

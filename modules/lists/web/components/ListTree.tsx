@@ -4,7 +4,8 @@ import {
   useState,
   type DragEvent as ReactDragEvent,
 } from "react";
-import { isFolder, type Database, type DbItem, type Folder } from "../types";
+import { Icon, IconPicker } from "@cortex/icons";
+import { isFolder, isSimple, type AnyList, type DbItem, type Folder } from "../types";
 import type { Store } from "../store";
 import { useDialog } from "@cortex/core";
 import { InlineRename } from "./InlineRename";
@@ -31,14 +32,24 @@ interface Props {
   /** Folder id whose name should open in inline-rename (freshly created). */
   renamingId?: string | null;
   onRenameEnd?: () => void;
+  /** Open items per simple list, shown after the name. */
+  counts?: Record<string, number>;
 }
 
-export function DatabaseTree({
+const CountsContext = createContext<Record<string, number> | undefined>(undefined);
+
+/** A list's icon: its chosen one, else a default per type. */
+export function ListGlyph({ list, size = 14 }: { list: AnyList; size?: number }) {
+  return <Icon name={list.icon || (isSimple(list) ? "list-todo" : "table")} size={size} color={list.iconColor} className="tree-icon" />;
+}
+
+export function ListTree({
   store,
   selectedId,
   onOpenDatabase,
   renamingId = null,
   onRenameEnd,
+  counts,
 }: Props) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingFolder, setDraggingFolder] = useState(false);
@@ -67,6 +78,7 @@ export function DatabaseTree({
   }
 
   return (
+    <CountsContext.Provider value={counts}>
     <DbDnd.Provider value={dnd}>
       <ul className="db-list">
         {items.map((item) =>
@@ -92,6 +104,7 @@ export function DatabaseTree({
         )}
       </ul>
     </DbDnd.Provider>
+    </CountsContext.Provider>
   );
 }
 
@@ -111,7 +124,7 @@ function DbRow({
   inFolder,
 }: {
   store: Store;
-  db: Database;
+  db: AnyList;
   selectedId: string | null;
   onOpenDatabase: (id: string) => void;
   inFolder?: boolean;
@@ -120,6 +133,8 @@ function DbRow({
   const dialog = useDialog();
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const count = useContext(CountsContext)?.[db.id];
   const dragging = dnd.draggingId === db.id;
   const zone = dnd.target?.id === db.id ? dnd.target.zone : null;
   // Databases never accept an "inside" drop (no nesting under a database).
@@ -142,7 +157,7 @@ function DbRow({
     if (!dragId || dragId === db.id || z === "inside" || !z) return;
     if (inFolder && db.folderId) {
       // Reorder within the same folder.
-      const list = store.databasesInFolder(db.folderId);
+      const list = store.listsInFolder(db.folderId);
       let idx = list.findIndex((d) => d.id === db.id);
       if (z === "after") idx += 1;
       store.moveDbItem(dragId, db.folderId, idx);
@@ -174,7 +189,20 @@ function DbRow({
       onDragLeave={() => dnd.clear(db.id)}
       onDrop={onDrop}
     >
-      <span className="db-list-icon">▤</span>
+      <span className="db-list-icon icon-picker-anchor">
+        <ListGlyph list={db} />
+        {picking && (
+          <span onClick={(e) => e.stopPropagation()} draggable={false}>
+          <IconPicker
+            current={db.icon}
+            currentColor={db.iconColor}
+            onPick={(icon) => store.updateList(db.id, { icon })}
+            onPickColor={(iconColor) => store.updateList(db.id, { iconColor })}
+            onClose={() => setPicking(false)}
+          />
+          </span>
+        )}
+      </span>
       {renaming ? (
         <InlineRename
           value={db.name}
@@ -197,6 +225,7 @@ function DbRow({
           {db.name || "Untitled"}
         </span>
       )}
+      {!!count && <span className="lists-count">{count}</span>}
       <span className="tree-actions">
         <span className="tree-menu-wrap">
           <button
@@ -231,12 +260,22 @@ function DbRow({
                   Rename
                 </button>
                 <button
+                  className="tree-menu-item"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                    setPicking(true);
+                  }}
+                >
+                  Change icon
+                </button>
+                <button
                   className="tree-menu-item danger"
                   onClick={async (e) => {
                     e.stopPropagation();
                     setMenuOpen(false);
                     const ok = await dialog.confirm(
-                      `Delete list "${db.name || "Untitled"}"?`,
+                      `Delete list "${db.name || "Untitled"}" and everything in it?`,
                       { confirmLabel: "Delete", danger: true }
                     );
                     if (ok) store.deleteDatabase(db.id);
@@ -278,7 +317,7 @@ function FolderRow({
     setRenaming(false);
     onRenameEnd?.();
   };
-  const children = store.databasesInFolder(folder.id);
+  const children = store.listsInFolder(folder.id);
   const dragging = dnd.draggingId === folder.id;
   const zone = dnd.target?.id === folder.id ? dnd.target.zone : null;
   // A folder can't be dropped inside another folder — only databases can nest.
@@ -304,7 +343,7 @@ function FolderRow({
     if (!dragId || dragId === folder.id || !z) return;
     if (z === "inside") {
       if (!allowInside) return;
-      store.moveDbItem(dragId, folder.id, store.databasesInFolder(folder.id).length);
+      store.moveDbItem(dragId, folder.id, store.listsInFolder(folder.id).length);
       setOpen(true);
       return;
     }
@@ -363,6 +402,7 @@ function FolderRow({
         onDrop={onDrop}
       >
         <span className="tree-toggle db-folder-toggle">{open ? "▼" : "▶"}</span>
+        <Icon name={open ? "folder-open" : "folder"} size={14} className="tree-icon" />
         {editing ? (
           <InlineRename
             value={folder.name}

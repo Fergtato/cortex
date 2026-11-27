@@ -1,5 +1,5 @@
-// The Notes widgets chunk: loaded the first time a dashboard shows one.
-import "../notes.css";
+// The advanced-list widgets chunk: loaded the first time a dashboard shows one.
+import "../advanced.css";
 export { DbViewWidget, DbViewConfigForm } from "./DbViewWidget";
 export { ListWidget, ListConfigForm } from "./ListWidget";
 export { MetricWidget, MetricConfigForm } from "./MetricWidget";

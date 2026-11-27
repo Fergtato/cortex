@@ -1,7 +1,10 @@
 import { entityRoutes, entityTable, type CortexServerModule } from "@cortex/core/server";
 import { addAiRoutes } from "./ai";
 
-/** Notes storage: one row per page and per database (or database folder). See entityRoutes. */
+/**
+ * Notes storage: one row per page (see entityRoutes). Lists moved to the
+ * Lists module, which copied `notes_databases` (left in place, unread).
+ */
 export const notesServer: CortexServerModule = {
   id: "notes",
   migrations: {
@@ -9,7 +12,7 @@ export const notesServer: CortexServerModule = {
     "0002_databases": entityTable("notes_databases"),
   },
   routes: (ctx) => {
-    const app = entityRoutes(ctx, { pages: "notes_pages", databases: "notes_databases" });
+    const app = entityRoutes(ctx, { pages: "notes_pages" });
     addAiRoutes(app, ctx);
     return app;
   },

@@ -4,14 +4,13 @@ import { NavContext, StoreContext, type Nav } from "./context";
 import { useStore } from "./store";
 import { buildPath, buildRouteTable, type Selection } from "./lib/routes";
 import { BASE, LastSelection } from "./selection";
-import { NOTES_WIDGETS } from "./widgets";
 import { notesBackup } from "./backup";
 
 /*
- * Notes: pages (rich-text, nestable) and databases (six views, formulas,
- * filters), ported from Cortex v0. The store lives in a module Provider so it
- * stays loaded while you use other apps, and so Home widgets can read it. The
- * views (editor, icon set) are code-split and load on first visit.
+ * Notes: rich-text, nestable pages, ported from Cortex v0. Lists (and their
+ * widgets) moved to the Lists app; pages embed them through the "lists.list"
+ * embed. The store lives in a module Provider so it stays loaded while you
+ * use other apps. The views (editor, icon set) load on first visit.
  */
 
 const views = () => import("./views");
@@ -41,7 +40,6 @@ function NotesProvider({ children }: { children: ReactNode }) {
   const nav: Nav = useMemo(
     () => ({
       openPage: (id) => navigate(BASE + buildPath({ kind: "page", id }, tableRef.current)),
-      openDatabase: (id) => navigate(BASE + buildPath({ kind: "database", id }, tableRef.current)),
     }),
     [navigate],
   );
@@ -64,9 +62,5 @@ export const notesModule: CortexModule = {
   Provider: NotesProvider,
   Sidebar: NotesSidebar,
   Page: NotesPage,
-  widgets: NOTES_WIDGETS,
   backup: notesBackup,
 };
-
-// Re-exported for Home widgets (Phase 3).
-export { useStoreContext as useNotesStore } from "./context";

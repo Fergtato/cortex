@@ -1,6 +1,6 @@
 # cortex — context for AI assistants / new contributors
 
-Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Finance,
+Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Lists, Finance,
 Watchlist, Recipes, Canvas, Health, Outfits…) built as **one modular monolith**: one
 repo, one Docker image, one database. Home dashboards pull widgets from every
 module. Full brief: **[docs/v2-architecture.md](docs/v2-architecture.md)**.
@@ -197,6 +197,33 @@ its last commit if you need to look something up.
   (`editor/icons.tsx`). "Turn into shapes" handles flowcharts only:
   nodes, links and subgraphs come from Mermaid's parse, positions from a
   hidden render (`flowchartToShapes`).
+- **Lists** (`modules/lists`): two list types in one collection
+  (`lists_lists`: folders, list headers, and an advanced list's whole
+  table in its `data` JSON). *Advanced* lists are the table-style lists
+  moved from Notes; their code keeps `database` / `db` names, and their
+  widget type ids (`db-view`, `list`, `metric`, `habit`, `chart`, `form`,
+  `button`) are unchanged so dashboards still resolve. *Simple* lists are
+  rows: `lists_sections`, `lists_items` (one level of subtasks via
+  `parent_id`), shared `lists_labels` + `lists_item_labels`. Every read and
+  write goes through `server/service.ts`, and validation lives in
+  `shared/schema.ts`: a future REST API (token auth) must call the same
+  service, never the tables. Dates are floating local `YYYY-MM-DD` (+
+  optional `HH:MM`); the client sends its own `today` because the server
+  doesn't know the time zone. Ticking a repeating item moves it to
+  `nextDue()` and leaves it open. Quick add (`shared/quickadd.ts`) is pure
+  and tested; short weekday names only count after "on" so "sun cream"
+  stays text. The web store diff-saves the collection to `/lists/sync`
+  (same identity rules as Notes); creating rows in a list that was just
+  made needs `store.flush()` first, because the server checks the list
+  exists. Migration `lists_0002_from_notes` copies Notes lists with the
+  same ids; module migrations sort by name, so it checks the old table
+  exists. Conversion simple → advanced is server-side and one way.
+  Styles: `advanced.css` (moved v0 classes, inside `.lists-root`) and
+  `lists.css` (`ls-*`).
+- **Embeds**: `CortexModule.embeds` + `useEmbed(type)` let one app show
+  another's content without importing it (`EmbedProps`: attrs, update,
+  remove). `ModuleBackup.fromLegacy` reads a module's data from older v2
+  backups where another module held it.
 - **Sidebar**: the topbar toggle (Ctrl+\) hides it on wide screens,
   remembered per device (`cortex.sidebarHidden`); narrow screens open it
   as an overlay. Pages must keep `.cx-top` as the toggle's next sibling.
@@ -221,10 +248,12 @@ its last commit if you need to look something up.
 
 ### Notes (`modules/notes`)
 
-- **"Lists" in the UI, `database` in code.** People see Notes databases as
-  *lists*; types, store methods, tables, routes, widget ids and the backup
-  format keep `database` / `db` so existing data and v0 imports keep working.
-  Write "list" in any new copy. The checklist widget is labelled "Checklist".
+- **Lists moved out.** Notes holds pages only. A page's list block is the
+  Tiptap `databaseEmbed` node (name and `dbId`/`viewId` attributes kept so
+  old pages work), which renders the Lists app's `lists.list` embed via
+  `useEmbed()`. Notes never imports Lists. `/notes/database/…` redirects to
+  `/lists/l/…`. The `notes_databases` table is left in place, unread
+  (Lists copied it); drop it in a later release.
 
 - **Ported from v0, styled by a variable bridge.** `notes.css` is the v0
   stylesheet trimmed to Notes. `@cortex/ui/compat.css` maps v0 variables
@@ -256,8 +285,9 @@ its last commit if you need to look something up.
 - **NodeView embeds stop propagation** (`onMouseDown`, `onKeyDown`) on
   `<NodeViewWrapper>`. `<NodeViewContent>` adds an extra wrapper div, so CSS
   targets one level deeper.
-- **Select options are `{id, name, color}`; cells store ids.** Old string
-  options are migrated on load and import (`storage/migrateDatabases.ts`).
+- **Advanced lists (now `modules/lists/web`):** select options are
+  `{id, name, color}` and cells store ids. Old string options are migrated
+  on load and import (`storage/migrateDatabases.ts`).
 - **View config lives on the view** (filters, sort, groupBy…). Embeds store
   only the view id.
 - **Computed properties** (`formula`, `created_time`, `last_edited_time`,
@@ -303,3 +333,4 @@ docker compose up -d --build   # the one-container image on :8080
 - `apps/server/src/connections.ts`: connections + the guarded proxy
 - `apps/web/src/settings/BackupSettings.tsx`, `ConnectionsSettings.tsx`
 - `modules/notes/web/index.tsx` (Provider + lazy views), `views.tsx`, `store.ts`; `modules/notes/server` (tables + `/api/notes`)
+- `modules/lists`: `server/` (index.ts routes + migrations, service.ts all logic), `shared/` (types + dates/repeat, schema, quickadd, templates), `web/` (`store.ts` collection, `views.tsx` sidebar + router, `simple/` simple lists, `components/database/` advanced lists, `embed.tsx`, `widgets/`)

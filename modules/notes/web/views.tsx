@@ -1,23 +1,20 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
+import { PageFrame, StoredImg, useRouter, type ModuleViewProps } from "@cortex/core";
 import { Button, Sidebar } from "@cortex/ui";
 import "./notes.css";
 import { useStoreContext } from "./context";
 import type { Page } from "./types";
 import { buildPath, buildRouteTable, parsePath, selectionTitle, type Selection } from "./lib/routes";
-import { importFromCSV, importFromJSON } from "./lib/importDB";
 import { pickImage } from "./lib/image";
 import { PageTree } from "./components/PageTree";
-import { DatabaseTree } from "./components/DatabaseTree";
 import { Editor } from "./components/Editor";
-import { DatabaseBlock } from "./components/database/DatabaseBlock";
 import { Icon, isIconName } from "./components/Icon";
 import { IconPicker } from "./components/IconPicker";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { BASE, LastSelection } from "./selection";
 
 /*
- * Notes views (sidebar + pages + databases). Loaded on demand: this file pulls
+ * Notes views (sidebar + pages). Loaded on demand: this file pulls
  * in Tiptap and the full icon set, which only Notes needs.
  */
 
@@ -44,13 +41,13 @@ function useSelection(subpath: string): Selection {
     const hit = parsePath(subpath, data, table);
     if (hit) return (last.current = hit);
     const prev = last.current;
-    if (prev && (prev.kind === "page" ? store.pages[prev.id] : store.getDatabase(prev.id))) return prev;
+    if (prev && store.pages[prev.id]) return prev;
     return null;
   }, [subpath, data, table, last, store]);
 }
 
 /**
- * Opens an item once it has a route. A just-created page or database isn't in
+ * Opens an item once it has a route. A just-created page isn't in
  * the route table until the store re-renders, so navigation waits for it.
  */
 function useOpenWhenRouted(): (s: Selection) => void {
@@ -78,32 +75,11 @@ function SectionHead({ label, children }: { label: string; children?: ReactNode 
 export function NotesSidebar({ subpath }: ModuleViewProps) {
   const store = useStoreContext();
   const { navigate } = useRouter();
-  const dialog = useDialog();
   const sel = useSelection(subpath);
   const { table } = useRoutes();
-  const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
-  const importRef = useRef<HTMLInputElement>(null);
   const open = (s: Selection) => navigate(BASE + buildPath(s, table));
 
   const setPending = useOpenWhenRouted();
-
-  const handleImport = async (file: File) => {
-    const ext = file.name.split(".").pop()?.toLowerCase();
-    const baseName = file.name.replace(/\.[^.]+$/, "");
-    try {
-      const text = await file.text();
-      const data = ext === "json" ? importFromJSON(text) : ext === "csv" ? importFromCSV(text, baseName) : null;
-      if (!data) {
-        await dialog.confirm(`Couldn't import "${file.name}". Use a .json or .csv file exported from Cortex.`, { confirmLabel: "OK" });
-        return;
-      }
-      const id = store.createDatabase();
-      store.updateDatabase(id, (db) => ({ ...db, name: data.name, properties: data.properties, rows: data.rows, nextSeq: data.rows.length + 1 }));
-      setPending({ kind: "database", id });
-    } catch (err) {
-      await dialog.confirm(`Import failed: ${String(err)}`, { confirmLabel: "OK" });
-    }
-  };
 
   return (
     <Sidebar
@@ -121,7 +97,7 @@ export function NotesSidebar({ subpath }: ModuleViewProps) {
       }
       footer={
         <span className="notes-side-count">
-          {Object.keys(store.pages).length} pages · {store.databases.length} lists
+          {Object.keys(store.pages).length} pages
         </span>
       }
     >
@@ -141,29 +117,6 @@ export function NotesSidebar({ subpath }: ModuleViewProps) {
         />
       )}
 
-      <SectionHead label="Lists">
-        <Button size="sm" variant="ghost" icon="plus" aria-label="New list" title="New list" onClick={() => setPending({ kind: "database", id: store.createDatabase() })} />
-        <Button size="sm" variant="ghost" icon="archive" aria-label="New folder" title="New folder" onClick={() => setRenamingFolderId(store.createFolder())} />
-        <Button size="sm" variant="ghost" icon="arrow-down" aria-label="Import list" title="Import list (.json or .csv)" onClick={() => importRef.current?.click()} />
-        <input
-          ref={importRef}
-          type="file"
-          accept=".json,.csv,application/json,text/csv"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = "";
-            if (f) void handleImport(f);
-          }}
-        />
-      </SectionHead>
-      <DatabaseTree
-        store={store}
-        selectedId={sel?.kind === "database" ? sel.id : null}
-        onOpenDatabase={(id) => open({ kind: "database", id })}
-        renamingId={renamingFolderId}
-        onRenameEnd={() => setRenamingFolderId(null)}
-      />
     </Sidebar>
   );
 }
@@ -174,6 +127,12 @@ export function NotesPage({ subpath }: ModuleViewProps) {
   const { data, table } = useRoutes();
   const sel = useSelection(subpath);
   const openWhenRouted = useOpenWhenRouted();
+
+  // Lists moved to their own app: old /notes/database/… links go there.
+  const legacyList = subpath.startsWith("/database/") ? subpath.slice("/database".length) : null;
+  useEffect(() => {
+    if (legacyList) navigate(`/lists/l${legacyList}`, { replace: true });
+  }, [legacyList, navigate]);
 
   // Renames and moves change an item's path: rewrite the address bar in place.
   const canonical = sel ? buildPath(sel, table) : null;
@@ -201,25 +160,13 @@ export function NotesPage({ subpath }: ModuleViewProps) {
   if (!store.loaded) return <PageFrame crumbs={["Notes"]} />;
 
   const page = sel?.kind === "page" ? store.pages[sel.id] : undefined;
-  const database = sel?.kind === "database" ? store.getDatabase(sel.id) : undefined;
 
   if (page) return <PageView page={page} />;
-  if (database) {
-    return (
-      <PageFrame crumbs={["Notes", "Lists", database.name || "Untitled"]}>
-        <div className="notes-root notes-db-page">
-          <ErrorBoundary>
-            <DatabaseBlock db={database} store={store} />
-          </ErrorBoundary>
-        </div>
-      </PageFrame>
-    );
-  }
   return (
     <PageFrame
       crumbs={["Notes"]}
       title={subpath === "/" ? "Notes" : "Not found"}
-      subtitle={subpath === "/" ? "Pick a page or list in the sidebar, or start a new one." : "This page or list doesn't exist. It may have been renamed or deleted."}
+      subtitle={subpath === "/" ? "Pick a page in the sidebar, or start a new one." : "This page doesn't exist. It may have been renamed or deleted."}
     >
       <div className="notes-empty-actions">
         {subpath === "/" ? (

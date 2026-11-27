@@ -2,8 +2,8 @@ import { lazy, type ComponentType } from "react";
 import type { WidgetDef, WidgetProps } from "@cortex/core";
 
 /*
- * Widgets Notes contributes to Home. Components are lazy: they pull in the
- * database views and Notes styles, which a dashboard without Notes widgets
+ * Widgets Lists contributes to Home. Components are lazy: they pull in the
+ * advanced-list views and styles, which a dashboard without these widgets
  * never needs. Type ids match Cortex v0 so imported dashboards resolve.
  */
 type Loaded = typeof import("./load");
@@ -11,7 +11,7 @@ const chunk = () => import("./load");
 const L = (name: keyof Loaded) =>
   lazy(() => chunk().then((m) => ({ default: m[name] as ComponentType<WidgetProps> })));
 
-export const NOTES_WIDGETS: WidgetDef[] = [
+export const LISTS_WIDGETS: WidgetDef[] = [
   {
     type: "db-view",
     label: "List view",

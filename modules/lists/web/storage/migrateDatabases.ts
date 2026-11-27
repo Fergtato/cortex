@@ -7,7 +7,7 @@ import type {
   SelectColor,
   SelectOption,
 } from "../types";
-import { isFolder, SELECT_COLORS } from "../types";
+import { isDatabase, SELECT_COLORS } from "../types";
 
 function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -157,8 +157,8 @@ export function migrateDatabases(map: DatabaseMap): DatabaseMap {
   let changed = false;
   const next: DatabaseMap = {};
   for (const [id, item] of Object.entries(map)) {
-    // Folders share the collection but have no schema to migrate.
-    if (isFolder(item)) {
+    // Folders and simple lists share the collection but have no schema to migrate.
+    if (!isDatabase(item)) {
       next[id] = item;
       continue;
     }

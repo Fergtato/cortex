@@ -14,6 +14,7 @@ COPY packages/icons/package.json packages/icons/
 COPY modules/canvas/package.json modules/canvas/
 COPY modules/finance/package.json modules/finance/
 COPY modules/home/package.json modules/home/
+COPY modules/lists/package.json modules/lists/
 COPY modules/notes/package.json modules/notes/
 COPY modules/recipes/package.json modules/recipes/
 COPY modules/watchlist/package.json modules/watchlist/

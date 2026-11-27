@@ -1,0 +1,158 @@
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { Icon } from "@cortex/ui";
+import type { Label, ListItem } from "../../shared/types";
+import { ItemCheck, ItemMeta } from "./parts";
+
+export type DropZone = "before" | "after";
+
+export interface RowDnd {
+  dragging: boolean;
+  zone: DropZone | null;
+  onDragStart: (e: DragEvent) => void;
+  onDragEnd: () => void;
+  onDragOver: (e: DragEvent) => void;
+  onDragLeave: () => void;
+  onDrop: (e: DragEvent) => void;
+}
+
+/**
+ * One item. The title edits in place (Enter adds the next item, Tab and
+ * Shift+Tab nest and un-nest, Backspace on an empty title deletes it); the
+ * arrow opens the details panel.
+ */
+export function ItemRow({
+  item,
+  subtasks,
+  plain,
+  today,
+  labels,
+  listName,
+  depth = 0,
+  focused,
+  selected,
+  dnd,
+  onToggle,
+  onOpen,
+  onTitle,
+  onEnter,
+  onTab,
+  onBackspaceEmpty,
+  onEmptyBlur,
+  onFocusDone,
+}: {
+  item: ListItem;
+  subtasks?: ListItem[];
+  plain?: boolean;
+  today: string;
+  labels: Map<string, Label>;
+  listName?: string;
+  depth?: 0 | 1;
+  focused?: boolean;
+  selected?: boolean;
+  dnd?: RowDnd;
+  onToggle: () => void;
+  onOpen: () => void;
+  onTitle?: (title: string) => void;
+  onEnter?: () => void;
+  onTab?: (outdent: boolean) => void;
+  onBackspaceEmpty?: () => void;
+  /** Leaving a row with an empty title (a blank new row) removes it. */
+  onEmptyBlur?: () => void;
+  onFocusDone?: () => void;
+}) {
+  const [title, setTitle] = useState(item.title);
+  const ref = useRef<HTMLInputElement>(null);
+  // Follow server changes unless the person is typing in this row.
+  useEffect(() => {
+    if (document.activeElement !== ref.current) setTitle(item.title);
+  }, [item.title]);
+  useEffect(() => {
+    if (focused && ref.current) {
+      ref.current.focus();
+      const n = ref.current.value.length;
+      ref.current.setSelectionRange(n, n);
+      onFocusDone?.();
+    }
+  }, [focused, onFocusDone]);
+
+  const commit = () => {
+    if (onTitle && title !== item.title) onTitle(title);
+  };
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commit();
+      onEnter?.();
+    } else if (e.key === "Tab" && onTab) {
+      e.preventDefault();
+      commit();
+      onTab(e.shiftKey);
+    } else if (e.key === "Backspace" && title === "" && onBackspaceEmpty) {
+      e.preventDefault();
+      onBackspaceEmpty();
+    } else if (e.key === "Escape") {
+      setTitle(item.title);
+      ref.current?.blur();
+    }
+  }
+
+  const sub = subtasks?.length ? { done: subtasks.filter((s) => s.done).length, total: subtasks.length } : undefined;
+
+  return (
+    <li
+      className={
+        `ls-item${depth ? " ls-item--sub" : ""}${item.done ? " is-done" : ""}${selected ? " is-selected" : ""}` +
+        `${dnd?.dragging ? " is-dragging" : ""}${dnd?.zone ? ` drop-${dnd.zone}` : ""}`
+      }
+      draggable={!!dnd}
+      onDragStart={dnd?.onDragStart}
+      onDragEnd={dnd?.onDragEnd}
+      onDragOver={dnd?.onDragOver}
+      onDragLeave={dnd?.onDragLeave}
+      onDrop={dnd?.onDrop}
+    >
+      {dnd && (
+        <span className="ls-item__grip" aria-hidden>
+          <Icon name="grip" size={14} />
+        </span>
+      )}
+      <ItemCheck item={item} plain={plain} onToggle={onToggle} />
+      <div className="ls-item__body">
+        {onTitle ? (
+          <input
+            ref={ref}
+            className="ls-item__title"
+            value={title}
+            aria-label="Item"
+            placeholder="Item"
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => {
+              if (!title.trim() && !item.description && !subtasks?.length && onEmptyBlur) onEmptyBlur();
+              else commit();
+            }}
+            onKeyDown={onKeyDown}
+            // Text inputs inside a draggable row: keep selection drags as text.
+            draggable={false}
+            onDragStart={(e) => e.preventDefault()}
+          />
+        ) : (
+          <button type="button" className="ls-item__title ls-item__title--static" onClick={onOpen}>
+            {item.title || "Untitled"}
+          </button>
+        )}
+        <ItemMeta item={item} today={today} labels={labels} listName={listName} subtasks={sub} />
+      </div>
+      <button type="button" className="ls-item__open" aria-label={`Details for ${item.title || "item"}`} title="Details" onClick={onOpen}>
+        <Icon name="chevron-right" size={14} />
+      </button>
+    </li>
+  );
+}
+
+/** Before/after from where the pointer is over a row. */
+export function zoneOf(e: DragEvent): DropZone {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  return e.clientY - r.top < r.height / 2 ? "before" : "after";
+}
