@@ -64,6 +64,7 @@ export function WatchlistSettings() {
             />
             <p className="settings-muted">Search still finds everything, and Anime is always Japanese.</p>
             <Toggle checked={prefs.hideWatched} disabled={!loaded} onChange={(v) => setPrefs({ hideWatched: v })} label="Hide titles you've watched from feeds and rows" />
+            <Toggle checked={!!prefs.hideWatchlist} disabled={!loaded} onChange={(v) => setPrefs({ hideWatchlist: v })} label="Hide titles on your watchlist from feeds and rows" />
           </div>
         </Panel>
         <Panel span={5} label="TMDB key" meta={c ? (c.configured ? "Connected" : "Not set") : undefined}>

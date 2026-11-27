@@ -27,7 +27,11 @@ export function PersonPage({ id }: { id: number }) {
   if (q.isError) return <Frame crumbs={["Watchlist", "People"]} title="Couldn't load this person" subtitle={String(q.error)}>{null}</Frame>;
   if (!p) return <Frame crumbs={["Watchlist", "People"]}>{<div className="wl-detail-skeleton" />}</Frame>;
 
-  const seen = p.credits.filter((c) => entries.has(`${c.mediaType}:${c.id}`));
+  // Seen = watched or watching; titles only on the watchlist count as "known for".
+  const statusOf = (c: { mediaType: string; id: number }) => entries.get(`${c.mediaType}:${c.id}`)?.status;
+  const seen = p.credits.filter((c) => { const s = statusOf(c); return !!s && s !== "watchlist"; });
+  const queued = p.credits.filter((c) => statusOf(c) === "watchlist");
+  const knownFor = [...queued, ...p.knownFor.filter((k) => !queued.some((q) => q.mediaType === k.mediaType && q.id === k.id))];
   const movies = p.credits.filter((c) => c.mediaType === "movie").length;
   const shows = p.credits.filter((c) => c.mediaType === "tv").length;
   const years = [...p.credits, ...p.crew].map((c) => Number(year(c.releaseDate))).filter((y) => y > 1800);
@@ -144,7 +148,7 @@ export function PersonPage({ id }: { id: number }) {
       )}
 
       {seen.length > 0 && <MediaRow title={`You've seen them in · ${seen.length}`} items={seen} keepWatched />}
-      {p.knownFor.length > 0 && <MediaRow title="Known for" items={p.knownFor} />}
+      {knownFor.length > 0 && <MediaRow title="Known for" items={knownFor} keepWatched />}
       {p.credits.length > 0 && <Filmography credits={p.credits} />}
       {p.crew.length > 0 && <CrewList crew={p.crew} />}
     </Frame>

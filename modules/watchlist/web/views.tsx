@@ -162,12 +162,12 @@ export function SearchBox() {
   );
 }
 
-/** The feed filter menu: hide watched titles, hide titles in other languages. */
+/** The feed filter menu: hide watched or watchlist titles, hide titles in other languages. */
 export function FeedFilters() {
   const { navigate } = useRouter();
   const { prefs, setPrefs, loaded } = usePrefs();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const active = (prefs.hideWatched ? 1 : 0) + (prefs.hideForeign ? 1 : 0);
+  const active = (prefs.hideWatched ? 1 : 0) + (prefs.hideWatchlist ? 1 : 0) + (prefs.hideForeign ? 1 : 0);
   const langs = prefs.languages.map((c) => LANGUAGES.find((l) => l.code === c)?.name ?? c).join(", ") || "none chosen";
   const row = (on: boolean, label: string, hint: string, flip: () => void) => (
     <button type="button" role="menuitemcheckbox" aria-checked={on} className="wl-pop__item wl-pop__item--tall" onClick={flip}>
@@ -188,6 +188,7 @@ export function FeedFilters() {
       {anchor && (
         <Popover anchor={anchor} onClose={() => setAnchor(null)}>
           {row(prefs.hideWatched, "Hide watched", "Titles you've watched stay out of feeds", () => setPrefs({ hideWatched: !prefs.hideWatched }))}
+          {row(!!prefs.hideWatchlist, "Hide watchlist", "Titles already on your watchlist stay out of feeds", () => setPrefs({ hideWatchlist: !prefs.hideWatchlist }))}
           {row(prefs.hideForeign, "Only my languages", langs, () => setPrefs({ hideForeign: !prefs.hideForeign }))}
           <div className="wl-pop__sep" />
           <button type="button" className="wl-pop__item wl-pop__item--muted" onClick={() => navigate("/settings/watchlist/tmdb")}>

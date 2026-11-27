@@ -165,9 +165,11 @@ export interface WatchlistPrefs extends Record<string, unknown> {
   hideForeign: boolean;
   /** Leave titles you've watched out of feeds and rows. */
   hideWatched: boolean;
+  /** Leave titles already on your watchlist out of feeds and rows. */
+  hideWatchlist?: boolean;
 }
 
-export const DEFAULT_PREFS: WatchlistPrefs = { region: "", languages: ["en"], hideForeign: false, hideWatched: false };
+export const DEFAULT_PREFS: WatchlistPrefs = { region: "", languages: ["en"], hideForeign: false, hideWatched: false, hideWatchlist: false };
 
 export const LANGUAGES: { code: string; name: string }[] = [
   { code: "en", name: "English" },

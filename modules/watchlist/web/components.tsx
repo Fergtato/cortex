@@ -206,9 +206,7 @@ export function MediaCard({ media, subtitle }: { media: MediaSummary; subtitle?:
           </span>
         )}
         {progress !== null && progress > 0 && (
-          <span className="wl-card__progress" aria-label={`${entry!.watchedCount} of ${entry!.airedEpisodes} episodes`}>
-            <span style={{ width: `${progress * 100}%` }} />
-          </span>
+          <EpisodeProgress watched={entry!.watchedCount} aired={entry!.airedEpisodes!} />
         )}
       </button>
       <button type="button" className="wl-card__btn wl-card__peek" title="Peek" aria-label={`Peek at ${media.title}`} onClick={() => setPeek(true)}>
@@ -520,5 +518,26 @@ export function TrailerModal({ videoKey, title, onClose }: { videoKey: string; t
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Most segments drawn before the bar turns into one continuous fill. */
+const MAX_SEGMENTS = 50;
+
+/** Watched vs aired episodes: one segment per episode up to 50, then a plain bar. */
+export function EpisodeProgress({ watched, aired }: { watched: number; aired: number }) {
+  const label = `${watched} of ${aired} episodes`;
+  if (aired > MAX_SEGMENTS)
+    return (
+      <span className="wl-card__progress" role="img" aria-label={label}>
+        <span style={{ width: `${Math.min(1, watched / aired) * 100}%` }} />
+      </span>
+    );
+  return (
+    <span className="wl-card__progress wl-card__progress--segments" role="img" aria-label={label}>
+      {Array.from({ length: aired }, (_, i) => (
+        <i key={i} className={i < watched ? "is-on" : undefined} />
+      ))}
+    </span>
   );
 }

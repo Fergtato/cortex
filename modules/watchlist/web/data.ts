@@ -70,7 +70,8 @@ const withQuery = (path: string, extra: string) => (extra ? `${path}${path.inclu
 export function useWatchedFilter(): (items: MediaSummary[]) => MediaSummary[] {
   const { prefs } = usePrefs();
   const entries = useEntryMap();
-  return (items) => (prefs.hideWatched ? items.filter((m) => entries.get(`${m.mediaType}:${m.id}`)?.status !== "completed") : items);
+  const hide = new Set([...(prefs.hideWatched ? ["completed"] : []), ...(prefs.hideWatchlist ? ["watchlist"] : [])]);
+  return (items) => (hide.size ? items.filter((m) => !hide.has(entries.get(`${m.mediaType}:${m.id}`)?.status ?? "")) : items);
 }
 
 /** Infinite pages from any Paged TMDB endpoint. */
