@@ -20,7 +20,6 @@ const NAV = [
   { id: "/tv", label: "TV shows", icon: "grid" as const },
   { id: "/anime", label: "Anime", icon: "bolt" as const },
   { id: "/discover", label: "Discover", icon: "pulse" as const },
-  { id: "/library", label: "Library", icon: "list" as const },
   { id: "/stats", label: "Stats", icon: "clock" as const },
 ];
 
@@ -34,7 +33,7 @@ export function WatchlistSidebar({ subpath }: ModuleViewProps) {
     ? subpath
     : subpath === "/library" && status
       ? `/library?status=${status}`
-      : (NAV.find((n) => n.id !== "/" && subpath === n.id)?.id ?? (/^\/(movie|tv|person)\/\d+/.test(subpath) ? "" : "/"));
+      : (NAV.find((n) => n.id !== "/" && subpath === n.id)?.id ?? (/^\/(library|(movie|tv|person)\/\d+)/.test(subpath) ? "" : "/"));
   return (
     <Sidebar
       title="Watchlist"
