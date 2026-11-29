@@ -1,6 +1,5 @@
 import { Fragment, useState } from "react";
 import {
-  PROPERTY_TYPES,
   type AggOp,
   type Database,
   type DatabaseRow,
@@ -13,6 +12,7 @@ import { Icon } from "@cortex/ui";
 import { Cell } from "./Cell";
 import { computedCellValue } from "../../lib/formula";
 import { AGG_OPS, aggregate } from "./aggregate";
+import { ColumnMenu, TYPE_ICON } from "./ColumnMenu";
 
 interface Props {
   db: Database;
@@ -40,11 +40,18 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
   // Row just added via "New row": its name cell grabs focus on mount.
   const [focusRowId, setFocusRowId] = useState<string | null>(null);
 
-  const canWrap = (type: string) => type === "text" || type === "url";
+  const [menuFor, setMenuFor] = useState<{ id: string; el: HTMLElement } | null>(null);
+  const hidden = new Set(view.hiddenPropIds ?? []);
+  // The title column always shows.
+  const cols = db.properties.filter((p, i) => i === 0 || !hidden.has(p.id));
+  const hiddenProps = db.properties.filter((p, i) => i > 0 && hidden.has(p.id));
+  const [showHidden, setShowHidden] = useState(false);
+  const realIdx = (p: PropertyDef) => db.properties.indexOf(p);
+  const menuProp = menuFor ? db.properties.find((p) => p.id === menuFor.id) : undefined;
 
   const aggs = view.aggregations ?? {};
-  const hasAggs = db.properties.some((p) => aggs[p.id]);
-  const colSpan = db.properties.length + (minimal ? 0 : 1);
+  const hasAggs = cols.some((p) => aggs[p.id]);
+  const colSpan = cols.length + (minimal ? 0 : 1);
 
   const groupProp = db.properties.find(
     (p) => p.id === view.groupByPropId && p.type === "select"
@@ -90,7 +97,7 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
 
   const renderRow = (row: DatabaseRow) => (
     <tr key={row.id}>
-      {db.properties.map((prop) => (
+      {cols.map((prop) => (
         <td key={prop.id} className={prop.wrap ? "td-wrap" : undefined}>
           <Cell
             dbId={db.id}
@@ -98,7 +105,7 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
             value={row.cells[prop.id] ?? null}
             row={row}
             store={store}
-            autoFocus={row.id === focusRowId && prop.id === db.properties[0]?.id}
+            autoFocus={row.id === focusRowId && prop.id === cols[0]?.id}
             onChange={(v) => store.updateCell(db.id, row.id, prop.id, v)}
           />
         </td>
@@ -120,7 +127,7 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
 
   const renderAggRow = (over: DatabaseRow[], className: string) => (
     <tr className={className}>
-      {db.properties.map((prop) => (
+      {cols.map((prop) => (
         <td key={prop.id} className="agg-cell">
           {aggs[prop.id] && (
             <span className="agg-val">
@@ -139,7 +146,9 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
       <table className="db-table" style={db.properties.some((p) => p.width) || live ? { width: "max-content", minWidth: "100%" } : undefined}>
         <thead>
           <tr>
-            {db.properties.map((prop, i) => (
+            {cols.map((prop) => {
+              const i = realIdx(prop);
+              return (
               <th
                 key={prop.id}
                 style={widthOf(prop) ? { width: widthOf(prop), minWidth: widthOf(prop), maxWidth: widthOf(prop) } : undefined}
@@ -166,97 +175,28 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
                   </div>
                 ) : (
                   <div className="th-inner">
-                    <div className="th-name-row">
-                      {i > 0 && (
-                        <span
-                          className="th-drag"
-                          title="Drag to reorder column"
-                          draggable
-                          onDragStart={(e) => {
-                            e.dataTransfer.effectAllowed = "move";
-                            setDragIdx(i);
-                          }}
-                          onDragEnd={() => {
-                            setDragIdx(null);
-                            setOverIdx(null);
-                          }}
-                        >
-                          ⠿
-                        </span>
-                      )}
-                      <input
-                        className="th-name"
-                        value={prop.name}
-                        onChange={(e) =>
-                          store.updateProperty(db.id, prop.id, { name: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="th-controls">
-                      <select
-                        className="th-type"
-                        value={prop.type}
-                        title="Property type"
-                        onChange={(e) =>
-                          store.updateProperty(db.id, prop.id, {
-                            type: e.target.value as (typeof PROPERTY_TYPES)[number],
-                          })
-                        }
-                      >
-                        {PROPERTY_TYPES.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                      </select>
-                      {prop.type === "formula" && (
-                        <button
-                          className="th-btn th-formula"
-                          aria-label="Edit formula"
-                          title={prop.formula ? `ƒ ${prop.formula}` : "Edit formula"}
-                          onClick={async () => {
-                            const raw = await dialog.prompt(
-                              "Formula (reference fields by name, e.g. {Price} * {Qty}):",
-                              prop.formula ?? ""
-                            );
-                            if (raw !== null) {
-                              store.updateProperty(db.id, prop.id, { formula: raw });
-                            }
-                          }}
-                        >
-                          ƒ
-                        </button>
-                      )}
-                      {canWrap(prop.type) && (
-                        <button
-                          className={`th-btn${prop.wrap ? " active" : ""}`}
-                          aria-label="Wrap text"
-                          aria-pressed={!!prop.wrap}
-                          title={prop.wrap ? "Unwrap text (clip)" : "Wrap text (show all)"}
-                          onClick={() =>
-                            store.updateProperty(db.id, prop.id, { wrap: !prop.wrap })
-                          }
-                        >
-                          <Icon name="wrap" size={14} />
-                        </button>
-                      )}
-                      {i > 0 && (
-                        <button
-                          className="th-btn th-del"
-                          aria-label={`Delete property ${prop.name}`}
-                          title="Delete property"
-                          onClick={async () => {
-                            const ok = await dialog.confirm(
-                              `Delete property "${prop.name}"?`,
-                              { confirmLabel: "Delete", danger: true }
-                            );
-                            if (ok) store.deleteProperty(db.id, prop.id);
-                          }}
-                        >
-                          <Icon name="x" size={14} />
-                        </button>
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      className={`th-head${menuFor?.id === prop.id ? " is-open" : ""}`}
+                      draggable={i > 0}
+                      title={i > 0 ? "Column settings (drag to reorder)" : "Column settings"}
+                      aria-haspopup="menu"
+                      aria-expanded={menuFor?.id === prop.id}
+                      onClick={(e) => setMenuFor({ id: prop.id, el: e.currentTarget.closest("th") as HTMLElement })}
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = "move";
+                        setDragIdx(i);
+                      }}
+                      onDragEnd={() => {
+                        setDragIdx(null);
+                        setOverIdx(null);
+                      }}
+                    >
+                      <Icon name={TYPE_ICON[prop.type] ?? "type"} size={13} className="th-head__icon" />
+                      <span className="th-head__name">{prop.name || "Untitled"}</span>
+                      {view.sort?.propId === prop.id && <Icon name={view.sort.dir === "asc" ? "arrow-up" : "arrow-down"} size={12} className="th-head__sort" />}
+                      {prop.wrap && <Icon name="wrap" size={12} className="th-head__sort" />}
+                    </button>
                   </div>
                 )}
                 {!lockSchema && (
@@ -291,9 +231,41 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
                   />
                 )}
               </th>
-            ))}
+              );
+            })}
             {!lockSchema && (
               <th className="th-add">
+                {hiddenProps.length > 0 && (
+                  <span className="ls-menu-wrap">
+                    <button className="add-prop-btn th-hidden-btn" title="Hidden columns" aria-label={`${hiddenProps.length} hidden columns`} aria-expanded={showHidden} onClick={() => setShowHidden(!showHidden)}>
+                      <Icon name="eye-off" size={14} />
+                      <span>{hiddenProps.length}</span>
+                    </button>
+                    {showHidden && (
+                      <>
+                        <div className="ls-menu-backdrop" onClick={() => setShowHidden(false)} />
+                        <div className="ls-menu" role="menu">
+                          {hiddenProps.map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              role="menuitem"
+                              className="ls-menu__item ls-colmenu__item"
+                              onClick={() => {
+                                const next = (view.hiddenPropIds ?? []).filter((x) => x !== p.id);
+                                store.updateView(db.id, view.id, { hiddenPropIds: next });
+                                if (hiddenProps.length === 1) setShowHidden(false);
+                              }}
+                            >
+                              <Icon name="eye" size={14} />
+                              <span>Show {p.name || "Untitled"}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </span>
+                )}
                 <button
                   className="add-prop-btn"
                   title="Add property"
@@ -339,7 +311,7 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
         {!minimal && (
           <tfoot>
             <tr className="agg-row">
-              {db.properties.map((prop) => (
+              {cols.map((prop) => (
                 <td key={prop.id} className="agg-cell">
                   <span className="agg-pick">
                     <select
@@ -373,6 +345,7 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
           New row
         </button>
       )}
+      {menuFor && menuProp && <ColumnMenu db={db} view={view} store={store} prop={menuProp} anchor={menuFor.el} onClose={() => setMenuFor(null)} />}
     </div>
   );
 }

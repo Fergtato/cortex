@@ -124,6 +124,8 @@ export interface DatabaseView {
   coverFit?: "fit" | "fill";
   /** Date property a calendar view is laid out on. */
   datePropId?: string | null;
+  /** Columns this table view hides (the title column can't be hidden). */
+  hiddenPropIds?: string[];
   /** propertyId -> aggregation shown in the table footer. */
   aggregations?: Record<string, AggOp>;
   /** Chart settings (chart views only). */

@@ -1431,8 +1431,6 @@
 .db-table { font-size: 13px; }
 .db-table th, .db-table td { border-color: var(--line-100); }
 .db-table th { background: var(--bg-300); font-weight: 500; color: var(--ink-200); }
-.db-table tr > :first-child { border-left: 0; }
-.db-table tr > :last-child { border-right: 0; }
 .db-table tbody tr:hover td { background: var(--bg-400); }
 .th-type { opacity: 0.8; }
 
@@ -1563,3 +1561,16 @@
 .db-table th { position: relative; }
 .th-resize { position: absolute; top: 0; right: -3px; bottom: 0; width: 6px; cursor: col-resize; z-index: 2; touch-action: none; }
 .th-resize:hover, .th-resize:active { background: var(--accent); opacity: 0.6; }
+
+/* column header: one button that opens the column's settings */
+.th-head {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 3px 4px; border: 0; border-radius: var(--radius-xs);
+  background: none; color: var(--ink-100); font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.th-head:hover, .th-head.is-open { background: var(--bg-400); }
+.th-head[draggable="true"]:active { cursor: grabbing; }
+.th-head__icon { flex: none; color: var(--ink-300); }
+.th-head__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-head__sort { flex: none; color: var(--ink-300); }
+.th-hidden-btn { display: inline-flex; align-items: center; gap: 3px; width: auto; padding: 0 4px; font-size: 11px; }
+.db-table th.th-add:has(.th-hidden-btn) { width: auto; min-width: 72px; white-space: nowrap; }

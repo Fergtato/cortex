@@ -126,7 +126,10 @@ export interface Store {
   addView: (dbId: string, type: ViewType) => void;
   deleteView: (dbId: string, viewId: string) => void;
   renameView: (dbId: string, viewId: string, name: string) => void;
-  addProperty: (dbId: string, name: string, type: PropertyType) => void;
+  /** Adds a property (at `at`, else last; never before the title) and returns its id. */
+  addProperty: (dbId: string, name: string, type: PropertyType, at?: number) => string;
+  /** Copies a property, its options and every row's value, right after it. */
+  duplicateProperty: (dbId: string, propId: string) => string;
   updateProperty: (dbId: string, propId: string, patch: Partial<PropertyDef>) => void;
   deleteProperty: (dbId: string, propId: string) => void;
   reorderProperties: (dbId: string, from: number, to: number) => void;
@@ -481,16 +484,43 @@ export function useStore(): Store {
   );
 
   const addProperty = useCallback(
-    (dbId: string, name: string, type: PropertyType) =>
+    (dbId: string, name: string, type: PropertyType, at?: number) => {
+      const id = uid();
       patchDb(dbId, (db) => {
         const prop: PropertyDef = {
-          id: uid(),
+          id,
           name,
           type,
           ...(type === "select" ? { options: [] } : {}),
         };
-        return { ...db, properties: [...db.properties, prop] };
-      }),
+        const properties = [...db.properties];
+        const i = at === undefined ? properties.length : Math.max(1, Math.min(at, properties.length));
+        properties.splice(i, 0, prop);
+        return { ...db, properties };
+      });
+      return id;
+    },
+    [patchDb]
+  );
+
+  const duplicateProperty = useCallback(
+    (dbId: string, propId: string) => {
+      const id = uid();
+      patchDb(dbId, (db) => {
+        const i = db.properties.findIndex((p) => p.id === propId);
+        if (i < 0) return db;
+        const src = db.properties[i];
+        const copy: PropertyDef = { ...src, id, name: `${src.name} copy`, ...(src.options ? { options: src.options.map((o) => ({ ...o })) } : {}) };
+        const properties = [...db.properties];
+        properties.splice(i + 1, 0, copy);
+        return {
+          ...db,
+          properties,
+          rows: db.rows.map((r) => (propId in r.cells ? { ...r, cells: { ...r.cells, [id]: r.cells[propId] } } : r)),
+        };
+      });
+      return id;
+    },
     [patchDb]
   );
 
@@ -728,6 +758,7 @@ export function useStore(): Store {
     deleteView,
     renameView,
     addProperty,
+    duplicateProperty,
     updateProperty,
     deleteProperty,
     reorderProperties,

@@ -234,3 +234,15 @@
 .ls-item.drop-nest-out::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
 .ls-section__head .cx-btn { opacity: 0.6; }
 .ls-section__head:hover .cx-btn, .ls-section__head .cx-btn:focus-visible { opacity: 1; }
+
+/* ---------- advanced table: column settings ---------- */
+.ls-colmenu { width: 240px; max-height: calc(100vh - 16px); overflow: auto; z-index: 41; }
+.ls-colmenu__name { margin: 2px 2px var(--space-1); height: 30px; color: var(--ink-100); }
+.ls-colmenu__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 4px var(--space-2); font-size: 13px; color: var(--ink-200); }
+.ls-colmenu__row .cx-input { height: 26px; width: 136px; font-size: 12px; }
+.ls-colmenu__item { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-100); }
+.ls-colmenu__item .cx-icon { color: var(--ink-300); flex: none; }
+.ls-colmenu__item.is-danger .cx-icon { color: inherit; }
+.ls-colmenu__item > span { flex: 1; }
+.ls-colmenu__item .ls-colmenu__tick { color: var(--ink-100); }
+.ls-colmenu__sep { height: 1px; margin: 4px 2px; background: var(--line-100); }
