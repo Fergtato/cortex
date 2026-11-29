@@ -57,12 +57,22 @@ export function Shell() {
   const toggleRef = useRef(toggleSidebar);
   toggleRef.current = toggleSidebar;
   const [searching, setSearching] = useState(false);
-  // Letters typed between Ctrl+K and the search box taking focus go into the
+  const searchingRef = useRef(false);
+  searchingRef.current = searching;
+  // Letters typed between opening search and its box taking focus go into the
   // box, not to the page (where they'd fire shortcuts like Calendar's M).
+  // Buffering starts when search is opened and stops when the box takes the
+  // text (`takeTyped`), so it never outlives the box mounting.
   const typedEarly = useRef<string | null>(null);
-  useEffect(() => {
-    if (!searching) return void (typedEarly.current = null);
+  const openSearch = () => {
     typedEarly.current = "";
+    setSearching(true);
+  };
+  const closeSearch = () => {
+    typedEarly.current = null;
+    setSearching(false);
+  };
+  useEffect(() => {
     const grab = (e: KeyboardEvent) => {
       if (typedEarly.current === null || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key.length === 1) typedEarly.current += e.key;
@@ -73,7 +83,7 @@ export function Shell() {
     };
     window.addEventListener("keydown", grab, true);
     return () => window.removeEventListener("keydown", grab, true);
-  }, [searching]);
+  }, []);
   const takeTyped = () => {
     const t = typedEarly.current ?? "";
     typedEarly.current = null;
@@ -93,7 +103,8 @@ export function Shell() {
         toggleRef.current();
       } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSearching((s) => !s);
+        if (searchingRef.current) closeSearch();
+        else openSearch();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -124,7 +135,7 @@ export function Shell() {
     }
   }, [activeId, path, search, replaced]);
   const openApp = (id: string) => {
-    if (id === SEARCH_ID) return setSearching(true);
+    if (id === SEARCH_ID) return openSearch();
     const root = id === HOME_ID ? "/" : `/${id}`;
     // Clicking the app you're in goes to its start; another app resumes where you left it.
     navigate(id === activeId ? root : (last.current[id] ?? root));
@@ -165,7 +176,7 @@ export function Shell() {
       </main>
       {searching && (
         <Suspense fallback={null}>
-          <SearchPalette modules={enabled} takeTyped={takeTyped} onClose={() => setSearching(false)} />
+          <SearchPalette modules={enabled} takeTyped={takeTyped} onClose={closeSearch} />
         </Suspense>
       )}
     </div>
