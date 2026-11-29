@@ -1,7 +1,7 @@
 # cortex — context for AI assistants / new contributors
 
 Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Lists, Calendar, Finance,
-Watchlist, Recipes, Canvas, Health, Outfits…) built as **one modular monolith**: one
+Watchlist, Books, Recipes, Canvas, Health, Outfits…) built as **one modular monolith**: one
 repo, one Docker image, one database. Home dashboards pull widgets from every
 module. Full brief: **[docs/v2-architecture.md](docs/v2-architecture.md)**.
 Self-hosting: [docs/self-hosting.md](docs/self-hosting.md).
@@ -115,6 +115,11 @@ its last commit if you need to look something up.
   base currency (switching it offers to convert them). IOUs
   (`finance_ious`) count in net worth while open. Their linked transactions
   carry `iou_id` and are excluded from income and spending, like transfers.
+- **Finance recurring payments** (`shared/recurring.ts`, pure): money out to
+  the same normalised payee at a steady weekly–yearly rhythm. Detection runs
+  on request, cached per person by a transactions/choices signature; only
+  confirm/dismiss is stored (`finance_recurring`). Feeds `/finance/recurring`,
+  the Calendar agenda and the Upcoming payments widget.
 - **Finance CSV import** logic lives in `web/csv.ts` (parsing, presets,
   column roles, `applyMapping`), separate from the UI. Rows dedupe on
   `(account, external_id)`, and the hash scheme must stay stable or
@@ -141,10 +146,20 @@ its last commit if you need to look something up.
   lists and search. Discover's skips persist in `watchlist_dismissed`. The
   Plex import (`server/plex.ts`) signs in with Plex's PIN flow, or takes an
   address and token, never stores tokens, and skips events already logged.
-  People have their own page (`/watchlist/person/<id>`). Statuses: watchlist, watching,
+  People have their own page (`/watchlist/person/<id>`). "Up next" is `queue_pos` on entries (`/queue` routes, `web/queue.tsx`);
+  completing or stopping a title, or catching up on a show, clears it.
+  Discover's "Watched…" on a show marks seasons with `mark-all { upTo }`.
+  Statuses: watchlist, watching,
   completed, dropped (shown as "Stopped", never revived by `recomputeTv`).
   `isContinuing` / `isCaughtUp` decide Continue watching. Search fallbacks
   live in `server/fuzzy.ts`; test them against real TMDB.
+- **Books** (`modules/books`): only the server talks to Open Library
+  (public, keyless, via `ctx.outbound`, cached in memory); covers load in the
+  browser from covers.openlibrary.org. Keep the "Book data and covers from
+  Open Library" credit. One `books_library` row per work (`OL…W` key) with
+  status want/reading/read/dropped, 1–5 stars, pages read and dates; filing
+  a book snapshots its title, authors, cover and pages. My library draws read
+  books as spines (size from pages, colour hashed from the title).
 - **Recipes** (`modules/recipes`): queryable fields (title, favourite,
   cook_count, last_cooked) are columns, and the card is one JSON `data`
   column validated by zod in `server/index.ts`. The whole cookbook loads at
@@ -173,7 +188,9 @@ its last commit if you need to look something up.
   registry: one view per kind, and the place other apps' cards will plug
   in). A colour is a theme token (follows the theme) or a validated
   `#rrggbb` (the standard palette and custom picks, fixed in every theme);
-  always render through `css()` / `tint()`. "Set as default" stores a
+  always render through `css()` / `tint()`. Notes, highlights and shape
+  fills show the colour exactly as picked (no tinting) with `onColor()`
+  text (black or white by contrast); frames stay a faint tint. "Set as default" stores a
   per-kind style in Canvas prefs (`editor/defaults.ts`); every field is
   checked there, because a bad value copied into a board makes the server
   reject its saves. Curved and elbow lines keep an optional `bend`
@@ -201,6 +218,9 @@ its last commit if you need to look something up.
   the browser scale a bitmap and blur text when zoomed in. Sticky notes
   are the one place shadows are allowed (a paper peel under the bottom
   corners); `.cv-item` isolates its stacking so they sit under the note.
+  Export (PNG/SVG of the board or the selection) is `editor/export.ts`, a
+  lazy chunk using html-to-image on the live DOM at 100% zoom; selection
+  UI is filtered out. Its SVG is HTML in a foreignObject.
   "Turn into shapes" handles flowcharts only:
   nodes, links and subgraphs come from Mermaid's parse, positions from a
   hidden render (`flowchartToShapes`).
@@ -236,7 +256,9 @@ its last commit if you need to look something up.
   (`components/database/ColumnMenu.tsx`), portalled to `<body>` so the
   table can't clip it; hidden columns are per view (`hiddenPropIds`).
   Quick-add words also apply when editing a title (`useQuickEdit`);
-  dragging an item right of the tick box nests it. Lists offers the
+  dragging an item right of the tick box nests it. Multi-select (`simple/selection.tsx`): Ctrl/⌘ and Shift clicks, a long
+  press, or the top bar's Select button; the bar sends one `POST
+  /lists/items/bulk` (`service.bulkItems`, one transaction). Lists offers the
   `lists.addItems` action (`web/actions.ts`): it asks which simple list,
   makes a new one if wanted, and skips titles already open there.
 - **Calendar** (`modules/calendar`): `calendar_calendars` (local, or
@@ -257,7 +279,9 @@ its last commit if you need to look something up.
   page calls on open, every 5 min and on tab focus
   (`useLiveSubscriptions`); they record `last_error` instead of
   throwing. Quick add (`web/QuickAdd.tsx`) maps #Name to a calendar by
-  name (no match stays in the title).
+  name (no match stays in the title). Events are solid in the calendar's
+  colour with contrast-picked text. Finance's expected payments are an
+  agenda source ("Payments").
   Subscription events are read-only. All writes go through
   `server/service.ts`. The column is `end_at` (`end` is reserved).
 - **Agenda hook**: `CortexServerModule.agenda(ctx, userId, range)` returns
@@ -275,6 +299,8 @@ its last commit if you need to look something up.
   redirects to the name-based path. The palette (`apps/web/src/search/`)
   is a lazy chunk preloaded 4 s after start; keys typed before it focuses
   are buffered into it, and Enter waits for the current words' results.
+  With an empty box it shows Recent: pages opened on this device
+  (`recent.ts`; PageFrame records any page whose last crumb is a title).
 - **Embeds**: `CortexModule.embeds` + `useEmbed(type)` let one app show
   another's content without importing it (`EmbedProps`: attrs, update,
   remove). **Actions** work the same way for doing things:
@@ -284,6 +310,21 @@ its last commit if you need to look something up.
   shopping list (`web/shopping.ts`, `shoppingLines()` sums the same
   ingredient in the same unit) uses `lists.addItems`. `ModuleBackup.fromLegacy` reads a module's data from older v2
   backups where another module held it.
+- **Trash.** Deleting copies the removed rows into one `trash` row per
+  request: module code calls `trash({ module, kind, title, rows })` with
+  rows read by `rowsWhere` *before* deleting (include children: subtasks,
+  label links, overrides, linked transactions). It's request-scoped
+  (AsyncLocalStorage) and written only if the request succeeds; the
+  response's `x-cortex-trash` header makes `api()` fire `cortex:trashed`
+  and the shell shows Undo. Restore re-inserts rows (a row with an `id`
+  replaces the current one) into tables prefixed with the module id, then
+  fires `cortex:restored`; stores holding data in memory merge restored
+  entities with `useOnRestored` + `missingFrom`. `entityRoutes` takes an
+  `EntityTrash` to name deleted entities. Settings → Trash keeps 30 days.
+  New delete paths must call `trash()`.
+- **Time format**: `UserSettings.timeFormat` (auto/12/24, Appearance).
+  Format clock times with `formatClock()` / `formatHour()` from core; the
+  shell sets the format on render.
 - **Sidebar**: the topbar toggle (Ctrl+\) hides it on wide screens,
   remembered per device (`cortex.sidebarHidden`); narrow screens open it
   as an overlay. Pages must keep `.cx-top` as the toggle's next sibling.
@@ -308,13 +349,20 @@ its last commit if you need to look something up.
 
 ### Notes (`modules/notes`)
 
-- **Folders and smart views.** `notes_folders` (entity table) holds
+- **Folders and smart views.** Folder rows look and behave like Lists'
+  (shared `InlineRename` from `@cortex/ui`). `notes_folders` (entity table) holds
   one-level folders for top-level pages (`Page.folderId`, ignored when
   `parentId` is set); pages still nest. The sidebar wraps every tree in one
   `PageDndProvider` so pages drag between folders. Recents / Favourites /
   Templates live at `/notes/recents|favourites|templates`; `favourite`,
   `template` and `fullWidth` toggles don't bump `updatedAt`. Page options
   are icon buttons in the top bar (`PageFrame actions`).
+- **Page links.** `[[` or `@` opens a picker (`editor/PageMention.tsx`,
+  two `@tiptap/suggestion` plugins): pages, New page, and other apps' hits
+  from `/api/search`. A page link stores only `pageId` (live title and
+  icon; deleted pages show struck through); app links store href and
+  name. `LinkedFrom.tsx` finds backlinks by `data-page-id` in pages
+  already in memory (no index).
 - **Lists moved out.** Notes holds pages only. A page's list block is the
   Tiptap `databaseEmbed` node (name and `dbId`/`viewId` attributes kept so
   old pages work), which renders the Lists app's `lists.list` embed via
@@ -401,4 +449,7 @@ docker compose up -d --build   # the one-container image on :8080
 - `apps/web/src/settings/BackupSettings.tsx`, `ConnectionsSettings.tsx`
 - `modules/notes/web/index.tsx` (Provider + lazy views), `views.tsx`, `store.ts`; `modules/notes/server` (tables + `/api/notes`)
 - `modules/calendar`: `server/` (index.ts routes, migration, refresh job; service.ts all logic), `shared/` (time.ts zones, rrule.ts, ics.ts, schema, types), `web/` (`views.tsx` page + sidebar, `grids.tsx` month/week/day/agenda, `EventPanel.tsx`)
+- `modules/books`: `server/index.ts` (Open Library client through
+  `ctx.outbound`, cached; `books_library`; `OPEN_LIBRARY_BASE` for a fake),
+  `shared/types.ts`, `web/` (`views.tsx` pages, `shelves.tsx` My library)
 - `modules/lists`: `server/` (index.ts routes + migrations, service.ts all logic), `shared/` (types + dates/repeat, schema, quickadd, templates), `web/` (`store.ts` collection, `views.tsx` sidebar + router, `simple/` simple lists, `components/database/` advanced lists, `embed.tsx`, `widgets/`)
