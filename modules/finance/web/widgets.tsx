@@ -6,6 +6,7 @@ import { currentMonth, formatMoney, monthLabel, shiftMonth } from "../shared/mon
 import { Amount, BarChart } from "./components";
 import { useFinancePrefs, useFinanceState, useRates, useSummary, useTransactions } from "./data";
 import { pctDelta, useMonthFigures } from "./views";
+export { UpcomingPaymentsWidget } from "./recurring";
 
 /*
  * Finance widgets for Home dashboards. They read through the same query hooks

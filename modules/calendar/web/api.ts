@@ -10,7 +10,7 @@ export interface CalendarPrefs extends Record<string, unknown> {
   /** Show other apps' items with the app's icon instead of a dot. */
   appIcons?: boolean;
 }
-export const DEFAULT_PREFS: CalendarPrefs = { sources: { lists: true, recipes: true, watchlist: true }, appIcons: false };
+export const DEFAULT_PREFS: CalendarPrefs = { sources: { lists: true, recipes: true, watchlist: true, finance: true }, appIcons: false };
 
 export function usePrefs() {
   return useModulePrefs<CalendarPrefs>("calendar", DEFAULT_PREFS);

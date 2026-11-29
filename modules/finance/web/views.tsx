@@ -11,6 +11,7 @@ import { CURRENCIES, TransactionForm } from "./forms";
 import { AccountsPage, BudgetsPage, CategoriesPage, TransactionsPage } from "./pages";
 import { ImportPage } from "./import";
 import { IousPage } from "./ious";
+import { RecurringPage } from "./recurring";
 
 export const BASE = "/finance";
 
@@ -19,6 +20,7 @@ const SECTIONS = [
   { id: "/transactions", label: "Transactions", icon: "list" as const },
   { id: "/accounts", label: "Accounts", icon: "wallet" as const },
   { id: "/budgets", label: "Budgets", icon: "calendar" as const },
+  { id: "/recurring", label: "Recurring", icon: "repeat" as const },
   { id: "/ious", label: "IOUs", icon: "user" as const },
   { id: "/categories", label: "Categories & rules", icon: "sliders" as const },
   { id: "/import", label: "Import CSV", icon: "arrow-down" as const },
@@ -110,6 +112,7 @@ export function FinancePage({ subpath }: ModuleViewProps) {
   if (subpath.startsWith("/categories")) return <CategoriesPage state={s} />;
   if (subpath.startsWith("/import")) return <ImportPage state={s} />;
   if (subpath.startsWith("/ious")) return <IousPage state={s} />;
+  if (subpath.startsWith("/recurring")) return <RecurringPage state={s} />;
   return <Overview state={s} />;
 }
 

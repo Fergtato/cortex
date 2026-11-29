@@ -5,7 +5,9 @@ import { AiError, forUser, newId, textMatch, type AppEnv, type CortexServerModul
 import { ACCOUNT_TYPES, type Account, type Budget, type Category, type FinanceState, type Rule, type Summary, type Iou, type Transaction, type TransferSuggestion } from "../shared/types";
 import { findTransferPairs, pairKey, type MatchTx } from "./transfers";
 import { suggestCategories } from "./ai";
-import type { SearchHit } from "@cortex/core/server";
+import type { AgendaItem, AgendaRange, SearchHit } from "@cortex/core/server";
+import { chargesBetween, detectRecurring, type RecurringPayment, type RecurringStatus } from "../shared/recurring";
+import { formatMoney } from "../shared/money";
 
 /*
  * Finance: typed tables so summaries are SQL aggregates. Portable SQL only
@@ -22,6 +24,7 @@ const T = {
   rules: "finance_rules",
   ignores: "finance_transfer_ignores",
   ious: "finance_ious",
+  recurring: "finance_recurring",
 } as const;
 
 const num = (v: unknown) => Number(v ?? 0);
@@ -134,6 +137,20 @@ const migrations = {
       await db.schema.alterTable(T.tx).addColumn("iou_id", "text").execute();
     },
   },
+  // Recurring payments the person confirmed or dismissed (detection itself is on the fly).
+  "0004_recurring": {
+    async up(db: Kysely<any>) {
+      await db.schema
+        .createTable(T.recurring)
+        .addColumn("user_id", "text", (c) => c.notNull())
+        .addColumn("key", "text", (c) => c.notNull())
+        .addColumn("status", "text", (c) => c.notNull())
+        .addColumn("updated_at", "text", (c) => c.notNull())
+        .addPrimaryKeyConstraint(`${T.recurring}_pk`, ["user_id", "key"])
+        .execute();
+    },
+  },
+
 };
 
 // ---------------------------------------------------------------- mapping
@@ -198,6 +215,56 @@ const rateCache = new Map<string, { at: number; value: { base: string; date: str
 const shiftDate = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 // ----------------------------------------------------------------- routes
+
+/* ------------------------------------------------------------ recurring */
+
+/**
+ * Recurring payments for a person, worked out from the last two years of
+ * money out (transfers and IOUs left out). Detection reruns only when the
+ * transactions or the confirm/dismiss choices change, so Calendar asking on
+ * every view stays cheap.
+ */
+const recurringCache = new Map<string, { sig: string; today: string; value: RecurringPayment[] }>();
+
+async function loadRecurring(ctx: ServerContext, uid: string, today: string): Promise<RecurringPayment[]> {
+  const u = forUser(ctx.db, uid);
+  const sigRow: any = await u.selectFrom(T.tx).select([(eb) => eb.fn.countAll().as("n"), (eb) => eb.fn.max("updated_at").as("m")]).executeTakeFirst();
+  const stRow: any = await u.selectFrom(T.recurring).select([(eb) => eb.fn.countAll().as("n"), (eb) => eb.fn.max("updated_at").as("m")]).executeTakeFirst();
+  const sig = `${num(sigRow?.n)}|${sigRow?.m ?? ""}|${num(stRow?.n)}|${stRow?.m ?? ""}`;
+  const hit = recurringCache.get(uid);
+  if (hit && hit.sig === sig && hit.today === today) return hit.value;
+  const since = new Date(Date.parse(`${today}T00:00:00Z`) - 750 * 86_400_000).toISOString().slice(0, 10);
+  const rows = (await ctx.db
+    .selectFrom(`${T.tx} as t`)
+    .innerJoin(`${T.accounts} as a`, (j) => j.onRef("a.id", "=", "t.account_id").onRef("a.user_id", "=", "t.user_id"))
+    .where("t.user_id", "=", uid)
+    .where("t.transfer_id", "is", null)
+    .where("t.iou_id", "is", null)
+    .where("t.amount", "<", 0)
+    .where("t.date", ">=", since)
+    .select(["t.date as date", "t.amount as amount", "t.payee as payee", "a.currency as currency", "t.account_id as account_id", "t.category_id as category_id"])
+    .execute()) as any[];
+  const statuses = new Map(((await u.selectFrom(T.recurring).select(["key", "status"]).execute()) as any[]).map((r) => [r.key as string, r.status as RecurringStatus]));
+  const value = detectRecurring(
+    rows.map((r) => ({ date: r.date, amount: num(r.amount), payee: r.payee, currency: r.currency, accountId: r.account_id, categoryId: r.category_id ?? null })),
+    today,
+    statuses,
+  );
+  recurringCache.set(uid, { sig, today, value });
+  return value;
+}
+
+/** Calendar: expected charges of active recurring payments that weren't dismissed. */
+async function agenda(ctx: ServerContext, userId: string, range: AgendaRange): Promise<AgendaItem[]> {
+  const list = await loadRecurring(ctx, userId, range.today);
+  const out: AgendaItem[] = [];
+  for (const r of list) {
+    if (!r.active || r.status === "dismissed") continue;
+    for (const date of chargesBetween(r, range.from, range.to))
+      out.push({ source: "finance", id: `${r.key}@${date}`, title: r.name, date, meta: formatMoney(-r.amount, r.currency), href: "/finance/recurring" });
+  }
+  return out;
+}
 
 function routes(ctx: ServerContext) {
   const app = new Hono<AppEnv>();
@@ -893,11 +960,25 @@ function routes(ctx: ServerContext) {
     return c.json({ inserted, updated, skipped: b.rows.length - inserted - updated, categorised, balanceChanges, transfers });
   });
 
+  // ---- recurring payments
+  app.get("/recurring", async (c) => {
+    const today = DATE.safeParse(c.req.query("today")).success ? c.req.query("today")! : new Date().toISOString().slice(0, 10);
+    return c.json({ recurring: await loadRecurring(ctx, c.get("userId"), today) });
+  });
+  app.put("/recurring", async (c) => {
+    const b = z.object({ key: z.string().min(1).max(400), status: z.enum(["confirmed", "dismissed"]).nullable() }).safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return bad("Expected { key, status }");
+    const u = q(c);
+    await u.deleteFrom(T.recurring).where("key", "=", b.data.key).execute();
+    if (b.data.status) await u.insertInto(T.recurring, { key: b.data.key, status: b.data.status, updated_at: now() }).execute();
+    return c.json({ ok: true });
+  });
+
   // ---- backup (Settings → Backup)
   app.get("/backup", async (c) => {
     const u = q(c);
     const all = async (table: string) => (await u.selectFrom(table).selectAll().execute()).map(({ user_id: _u, ...rest }: any) => rest);
-    return c.json({ accounts: await all(T.accounts), categories: await all(T.categories), transactions: await all(T.tx), budgets: await all(T.budgets), rules: await all(T.rules), transferIgnores: await all(T.ignores), ious: await all(T.ious) });
+    return c.json({ accounts: await all(T.accounts), categories: await all(T.categories), transactions: await all(T.tx), budgets: await all(T.budgets), rules: await all(T.rules), transferIgnores: await all(T.ignores), ious: await all(T.ious), recurring: await all(T.recurring) });
   });
 
   app.post("/backup", async (c) => {
@@ -912,6 +993,7 @@ function routes(ctx: ServerContext) {
       ["rules", T.rules, ["id"]],
       ["transferIgnores", T.ignores, ["pair"]],
       ["ious", T.ious, ["id"]],
+      ["recurring", T.recurring, ["key"]],
     ];
     const counts: Record<string, number> = {};
     await ctx.db.transaction().execute(async (trx) => {
@@ -953,4 +1035,4 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   ].slice(0, limit);
 }
 
-export const financeServer: CortexServerModule = { id: "finance", migrations, routes, search };
+export const financeServer: CortexServerModule = { id: "finance", migrations, routes, search, agenda };

@@ -30,6 +30,7 @@ const widgets: WidgetDef[] = [
   { type: "finance.spending", label: "Spending this month", icon: "arrow-down", defaultSize: { w: 3, h: 2 }, defaultConfig: {}, Component: L("SpendingWidget") },
   { type: "finance.budgets", label: "Budgets", icon: "calendar", defaultSize: { w: 4, h: 3 }, defaultConfig: { limit: 5 }, Component: L("BudgetsWidget") },
   { type: "finance.recent", label: "Recent transactions", icon: "list", defaultSize: { w: 4, h: 3 }, defaultConfig: { limit: 6, accountId: "" }, Component: L("RecentWidget") },
+  { type: "finance.upcoming", label: "Upcoming payments", icon: "repeat", defaultSize: { w: 4, h: 3 }, defaultConfig: {}, Component: L("UpcomingPaymentsWidget") },
   { type: "finance.trend", label: "Spending chart", icon: "arrow-up-right", defaultSize: { w: 6, h: 3 }, defaultConfig: {}, Component: L("TrendWidget") },
 ];
 
