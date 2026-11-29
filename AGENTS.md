@@ -196,7 +196,12 @@ its last commit if you need to look something up.
   `@cortex/icons/lazy`, and the chooser is its own chunk
   (`editor/icons.tsx`). Filled images may carry `focus` {x, y} for
   `object-position`; the style panel's FocusPicker saves it once on
-  release. "Turn into shapes" handles flowcharts only:
+  release. `.cv-world` gets `will-change: transform` only while the view
+  moves (Stage clears it ~180 ms after), because a permanent hint makes
+  the browser scale a bitmap and blur text when zoomed in. Sticky notes
+  are the one place shadows are allowed (a paper peel under the bottom
+  corners); `.cv-item` isolates its stacking so they sit under the note.
+  "Turn into shapes" handles flowcharts only:
   nodes, links and subgraphs come from Mermaid's parse, positions from a
   hidden render (`flowchartToShapes`).
 - **Lists** (`modules/lists`): two list types in one collection
@@ -212,9 +217,11 @@ its last commit if you need to look something up.
   service, never the tables. Dates are floating local `YYYY-MM-DD` (+
   optional `HH:MM`); the client sends its own `today` because the server
   doesn't know the time zone. Ticking a repeating item moves it to
-  `nextDue()` and leaves it open. Quick add (`shared/quickadd.ts`) is pure
-  and tested; short weekday names only count after "on" so "sun cream"
-  stays text. The web store diff-saves the collection to `/lists/sync`
+  `nextDue()` and leaves it open. Quick add lives in core
+  (`@cortex/core/quickadd`, re-exported by `shared/quickadd.ts`) so
+  Calendar shares it; it is pure and tested; short weekday names only
+  count after "on" so "sun cream" stays text, and `{ events: true }` adds
+  ranges ("1-2pm") and durations ("for 90 min") for Calendar only. The web store diff-saves the collection to `/lists/sync`
   (same identity rules as Notes); creating rows in a list that was just
   made needs `store.flush()` first, because the server checks the list
   exists. Migration `lists_0002_from_notes` copies Notes lists with the
@@ -224,8 +231,14 @@ its last commit if you need to look something up.
   `lists.css` (`ls-*`). Both list types share the Notes-style title row and
   top-bar icon actions (`components/ListChrome.tsx`); advanced lists hide
   `DatabaseBlock`'s own head (`noHead`). Column widths are
-  `PropertyDef.width`. Quick-add words also apply when editing a title
-  (`useQuickEdit`); dragging an item right of the tick box nests it.
+  `PropertyDef.width`. A column's settings (name, type, wrap, formula,
+  sort, hide, insert, duplicate, delete) are one popover
+  (`components/database/ColumnMenu.tsx`), portalled to `<body>` so the
+  table can't clip it; hidden columns are per view (`hiddenPropIds`).
+  Quick-add words also apply when editing a title (`useQuickEdit`);
+  dragging an item right of the tick box nests it. Lists offers the
+  `lists.addItems` action (`web/actions.ts`): it asks which simple list,
+  makes a new one if wanted, and skips titles already open there.
 - **Calendar** (`modules/calendar`): `calendar_calendars` (local, or
   `subscription` with a URL) and `calendar_events`. Times are wall
   strings (`YYYY-MM-DD` all-day, else `YYYY-MM-DDTHH:MM`) plus `tz`:
@@ -239,7 +252,12 @@ its last commit if you need to look something up.
   side for zones, so callers filter to their days. `.ics` in/out is
   `shared/ics.ts` (no packages; Windows zone names mapped; 5 MB cap).
   Subscriptions fetch through `ctx.outbound`, refresh from the
-  `calendar.refresh` job, and record `last_error` instead of throwing.
+  `calendar.refresh` job (each at its own `refresh_minutes`, 15 min to
+  daily) and from `POST /calendars/refresh-due`, which an open Calendar
+  page calls on open, every 5 min and on tab focus
+  (`useLiveSubscriptions`); they record `last_error` instead of
+  throwing. Quick add (`web/QuickAdd.tsx`) maps #Name to a calendar by
+  name (no match stays in the title).
   Subscription events are read-only. All writes go through
   `server/service.ts`. The column is `end_at` (`end` is reserved).
 - **Agenda hook**: `CortexServerModule.agenda(ctx, userId, range)` returns
@@ -247,9 +265,24 @@ its last commit if you need to look something up.
   and drops a failing one. Calendar shows them by source (Lists items with
   `complete` / `move` paths, Recipes meals, Watchlist releases cached 6 h
   per person). Keep agendas quick: Calendar asks on every view.
+- **Global search** (Ctrl/⌘+K, or the rail's search button):
+  `CortexServerModule.search(ctx, userId, q, limit)` returns `SearchHit`s;
+  `GET /api/search` asks every module at once (8 each, 2.5 s timeout, a
+  failing one is dropped). Match with `textMatch(column, q)` from
+  `@cortex/core/server` (lower() + escaped LIKE, so it's case-insensitive
+  and literal on both databases); `snippetOf` cuts the text around a
+  match. Hits link to app paths; Notes accepts `/notes/id/<id>` and
+  redirects to the name-based path. The palette (`apps/web/src/search/`)
+  is a lazy chunk preloaded 4 s after start; keys typed before it focuses
+  are buffered into it, and Enter waits for the current words' results.
 - **Embeds**: `CortexModule.embeds` + `useEmbed(type)` let one app show
   another's content without importing it (`EmbedProps`: attrs, update,
-  remove). `ModuleBackup.fromLegacy` reads a module's data from older v2
+  remove). **Actions** work the same way for doing things:
+  `CortexModule.actions` (`ActionDef` with a `useRun` hook) +
+  `useAction(id)`, undefined when the owner is off (hide the button).
+  Input/output types live in core `shared.ts` (`AddItemsInput`). Recipes'
+  shopping list (`web/shopping.ts`, `shoppingLines()` sums the same
+  ingredient in the same unit) uses `lists.addItems`. `ModuleBackup.fromLegacy` reads a module's data from older v2
   backups where another module held it.
 - **Sidebar**: the topbar toggle (Ctrl+\) hides it on wide screens,
   remembered per device (`cortex.sidebarHidden`); narrow screens open it
