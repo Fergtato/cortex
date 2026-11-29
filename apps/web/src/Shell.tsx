@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { splitPath, useRouter, useSettings } from "@cortex/core";
 import { AppRail, Button, type RailApp } from "@cortex/ui";
 import { HOME_ID, orderModules } from "./modules";
 import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
 
 const SETTINGS_ID = "settings";
+const SEARCH_ID = "search";
+const loadSearch = () => import("./search/SearchPalette");
+const SearchPalette = lazy(loadSearch);
 const LAST_KEY = "cortex.lastPaths";
 const HIDDEN_KEY = "cortex.sidebarHidden";
 const WIDE = "(min-width: 1024px)";
@@ -53,12 +56,44 @@ export function Shell() {
   };
   const toggleRef = useRef(toggleSidebar);
   toggleRef.current = toggleSidebar;
-  // Ctrl/⌘ + \ toggles the sidebar from anywhere.
+  const [searching, setSearching] = useState(false);
+  // Letters typed between Ctrl+K and the search box taking focus go into the
+  // box, not to the page (where they'd fire shortcuts like Calendar's M).
+  const typedEarly = useRef<string | null>(null);
+  useEffect(() => {
+    if (!searching) return void (typedEarly.current = null);
+    typedEarly.current = "";
+    const grab = (e: KeyboardEvent) => {
+      if (typedEarly.current === null || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length === 1) typedEarly.current += e.key;
+      else if (e.key === "Backspace") typedEarly.current = typedEarly.current.slice(0, -1);
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", grab, true);
+    return () => window.removeEventListener("keydown", grab, true);
+  }, [searching]);
+  const takeTyped = () => {
+    const t = typedEarly.current ?? "";
+    typedEarly.current = null;
+    return t;
+  };
+  // Fetch the (small) search chunk once the app has settled, so Ctrl+K opens
+  // at once and the first letters typed land in the search box, not the page.
+  useEffect(() => {
+    const t = setTimeout(() => void loadSearch().catch(() => undefined), 4000);
+    return () => clearTimeout(t);
+  }, []);
+  // Ctrl/⌘ + \ toggles the sidebar and Ctrl/⌘ + K opens search, from anywhere.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === "\\") {
         e.preventDefault();
         toggleRef.current();
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching((s) => !s);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -89,6 +124,7 @@ export function Shell() {
     }
   }, [activeId, path, search, replaced]);
   const openApp = (id: string) => {
+    if (id === SEARCH_ID) return setSearching(true);
     const root = id === HOME_ID ? "/" : `/${id}`;
     // Clicking the app you're in goes to its start; another app resumes where you left it.
     navigate(id === activeId ? root : (last.current[id] ?? root));
@@ -96,6 +132,7 @@ export function Shell() {
 
   const apps: RailApp[] = [
     ...enabled.map((m) => ({ id: m.id, label: m.name, icon: m.icon })),
+    { id: SEARCH_ID, label: "Search (Ctrl+K)", icon: "search", bottom: true },
     { id: SETTINGS_ID, label: "Settings", icon: "sliders", bottom: true },
   ];
 
@@ -126,6 +163,11 @@ export function Shell() {
           <NotFound onHome={() => navigate("/")} />
         )}
       </main>
+      {searching && (
+        <Suspense fallback={null}>
+          <SearchPalette modules={enabled} takeTyped={takeTyped} onClose={() => setSearching(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

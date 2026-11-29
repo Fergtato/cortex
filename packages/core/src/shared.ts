@@ -138,3 +138,39 @@ export interface AgendaRange {
   /** The viewer's local today. */
   today: string;
 }
+
+/**
+ * The `lists.addItems` action (offered by Lists, used by Recipes for shopping
+ * lists). The owner asks which list to use, so callers only pass the items and
+ * a name for a new list.
+ */
+export interface AddItemsInput {
+  items: string[];
+  /** Offered as "New list: <name>" and preferred if a list with that name exists. */
+  suggestedName: string;
+  /** Icon for a new list, from the shared catalogue. */
+  icon?: string;
+}
+export interface AddItemsResult {
+  listName: string;
+  added: number;
+  /** Already on the list and not done, so not added again. */
+  skipped: number;
+  open: () => void;
+}
+
+/** One result from global search (Ctrl+K), from a module's `search` hook. */
+export interface SearchHit {
+  /** Module id, e.g. "notes". */
+  source: string;
+  id: string;
+  title: string;
+  /** A short piece of text around the match, or context ("Shopping list"). */
+  snippet?: string;
+  /** App path to open it. */
+  href: string;
+  /** A UI icon name; defaults to the module's icon. */
+  icon?: string;
+  /** Higher sorts first; title matches should beat body matches. */
+  score?: number;
+}

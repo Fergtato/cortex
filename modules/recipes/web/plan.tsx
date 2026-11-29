@@ -3,6 +3,7 @@ import { useRouter } from "@cortex/core";
 import { Button, Icon } from "@cortex/ui";
 import type { PlanEntry } from "../shared/types";
 import { Hero } from "./hero";
+import { useSendToList } from "./shopping";
 import { RecipePicker, recipePath } from "./components";
 import { addDays, isoDate, today, usePlan, usePlanMutations, useRecipeMap, weekStart } from "./data";
 
@@ -37,6 +38,12 @@ export function WeekPlan({ compact = false }: { compact?: boolean }) {
   const byDay = new Map<string, PlanEntry[]>(days.map((d) => [d, []]));
   for (const e of plan.data ?? []) byDay.get(e.date)?.push(e);
   const planned = (plan.data ?? []).length;
+  const sendToList = useSendToList();
+  // Each planned recipe once per day it's planned, at its own servings.
+  const cooking = (plan.data ?? []).flatMap((e) => {
+    const r = e.recipeId ? recipes.get(e.recipeId) : undefined;
+    return r?.ingredients.length ? [{ ingredients: r.ingredients, factor: 1 }] : [];
+  });
 
   return (
     <section className={`rc-week${compact ? " rc-week--compact" : ""}`} aria-label="Week plan">
@@ -44,6 +51,11 @@ export function WeekPlan({ compact = false }: { compact?: boolean }) {
         <h2 className="cx-label">{weekLabel(start)}</h2>
         <span className="rc-muted rc-small">{planned ? `${planned} planned` : "Nothing planned"}</span>
         <span className="rc-week__nav">
+          {sendToList && cooking.length > 0 && (
+            <Button size="sm" variant="ghost" icon="basket" title="Add this week's ingredients to a shopping list" aria-label="Add this week's ingredients to a shopping list" onClick={() => void sendToList(cooking)}>
+              {compact ? undefined : "Shopping list"}
+            </Button>
+          )}
           <Button size="sm" variant="ghost" icon="chevron-left" aria-label="Previous week" onClick={() => setStart(addDays(start, -7))} />
           {start !== weekStart(now) && (
             <Button size="sm" variant="ghost" onClick={() => setStart(weekStart(now))}>

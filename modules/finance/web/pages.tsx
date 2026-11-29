@@ -23,7 +23,8 @@ export function TransactionsPage({ state, accountId }: { state: FinanceState; ac
   const [account, setAccount] = useState(accountId ?? "");
   const [category, setCategory] = useState("");
   const [month, setMonth] = useState<string>("");
-  const [q, setQ] = useState("");
+  // Global search links here with ?q=payee.
+  const [q, setQ] = useState(() => new URLSearchParams(search).get("q") ?? "");
   const [limit, setLimit] = useState(100);
   const [editing, setEditing] = useState<Transaction | "new" | null>(null);
   const tx = useTransactions({ account: accountId ?? account, category, q, limit, ...(month ? monthRange(month) : {}) });

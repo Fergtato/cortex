@@ -1,0 +1,57 @@
+import { useCallback, useContext } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { api, useDialog, type ActionDef, type AddItemsInput, type AddItemsResult } from "@cortex/core";
+import type { ListItem } from "../shared/types";
+import { NavContext, StoreContext } from "./context";
+import { isSimple } from "./types";
+
+/*
+ * `lists.addItems`: other apps hand over plain item titles (Recipes' shopping
+ * list) and Lists asks where they go. Titles already open on that list are
+ * skipped, so adding the same week twice doesn't double up.
+ */
+function useAddItems() {
+  const store = useContext(StoreContext);
+  const nav = useContext(NavContext);
+  const dialog = useDialog();
+  const qc = useQueryClient();
+  return useCallback(
+    async (input: AddItemsInput): Promise<AddItemsResult | null> => {
+      if (!store?.loaded) throw new Error("Lists hasn't loaded yet. Try again in a moment.");
+      const items = [...new Set(input.items.map((t) => t.trim()).filter(Boolean))].slice(0, 300);
+      if (!items.length) return null;
+      const simple = store.lists.filter(isSimple);
+      const NEW = "__new__";
+      const want = input.suggestedName.toLowerCase();
+      // A list already named like the suggestion goes first.
+      const ordered = [...simple].sort((a, b) => Number(b.name.toLowerCase() === want) - Number(a.name.toLowerCase() === want));
+      const pick = await dialog.choose(`Add ${items.length} item${items.length === 1 ? "" : "s"} to`, [
+        ...ordered.map((l) => ({ label: l.name || "Untitled list", value: l.id })),
+        { label: `New list: ${input.suggestedName}`, value: NEW },
+      ]);
+      if (!pick) return null;
+      let listId = pick;
+      let listName = simple.find((l) => l.id === pick)?.name ?? input.suggestedName;
+      if (pick === NEW) {
+        listId = store.createSimple({ name: input.suggestedName, icon: input.icon ?? "list-todo" });
+        listName = input.suggestedName;
+        // The server checks the list exists before taking items.
+        await store.flush();
+      }
+      const existing = pick === NEW ? [] : (await api<{ items: ListItem[] }>(`/lists/items?list=${listId}`)).items;
+      const open = new Set(existing.filter((i) => !i.done).map((i) => i.title.trim().toLowerCase()));
+      let added = 0;
+      for (const title of items) {
+        if (open.has(title.toLowerCase())) continue;
+        await api("/lists/items", { method: "POST", json: { listId, title } });
+        open.add(title.toLowerCase());
+        added++;
+      }
+      void qc.invalidateQueries({ queryKey: ["lists"] });
+      return { listName, added, skipped: items.length - added, open: () => nav?.openDatabase(listId) };
+    },
+    [store, nav, dialog, qc],
+  );
+}
+
+export const LISTS_ACTIONS: ActionDef[] = [{ id: "lists.addItems", useRun: useAddItems }];

@@ -308,6 +308,14 @@ export function NotesPage({ subpath }: ModuleViewProps) {
     if (legacyList) navigate(`/lists/l${legacyList}`, { replace: true });
   }, [legacyList, navigate]);
 
+  // Search results link by id (the server doesn't know name-based paths).
+  const byId = subpath.startsWith("/id/") ? subpath.slice(4).replace(/\/$/, "") : null;
+  useEffect(() => {
+    if (!byId || !store.loaded) return;
+    const ok = store.pages[byId];
+    navigate(ok ? BASE + buildPath({ kind: "page", id: byId }, table) : BASE, { replace: true });
+  }, [byId, store.loaded, store.pages, table, navigate]);
+
   // Renames and moves change an item's path: rewrite the address bar in place.
   const canonical = sel ? buildPath(sel, table) : null;
   useEffect(() => {

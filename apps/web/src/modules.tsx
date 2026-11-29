@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { EmbedRegistryProvider, WidgetRegistryProvider, type CortexModule } from "@cortex/core";
+import { ActionRegistryProvider, EmbedRegistryProvider, WidgetRegistryProvider, type CortexModule } from "@cortex/core";
 import { calendarModule } from "@cortex/module-calendar/web";
 import { canvasModule } from "@cortex/module-canvas/web";
 import { financeModule } from "@cortex/module-finance/web";
@@ -27,13 +27,16 @@ export function orderModules(order: string[] | undefined): CortexModule[] {
 
 const WIDGETS = MODULES.flatMap((m) => m.widgets ?? []);
 const EMBEDS = MODULES.flatMap((m) => m.embeds ?? []);
+const ACTIONS = MODULES.flatMap((m) => m.actions ?? []);
 
 /** Nests every module's Provider around the app (registry order) inside the widget and embed registries. */
 export function ModuleProviders({ children }: { children: ReactNode }) {
   return (
     <WidgetRegistryProvider defs={WIDGETS}>
       <EmbedRegistryProvider defs={EMBEDS}>
-        {MODULES.reduceRight<ReactNode>((inner, m) => (m.Provider ? <m.Provider>{inner}</m.Provider> : inner), children)}
+        <ActionRegistryProvider defs={ACTIONS}>
+          {MODULES.reduceRight<ReactNode>((inner, m) => (m.Provider ? <m.Provider>{inner}</m.Provider> : inner), children)}
+        </ActionRegistryProvider>
       </EmbedRegistryProvider>
     </WidgetRegistryProvider>
   );

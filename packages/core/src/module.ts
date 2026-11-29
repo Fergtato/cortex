@@ -117,6 +117,19 @@ export interface EmbedDef {
 }
 
 /**
+ * Something one module lets others do (Lists → "add these items to a list").
+ * Like embeds, the caller looks it up with `useAction(id)` and never imports
+ * the module. `useRun` is a hook (it may read the owning module's Provider
+ * state); call it unconditionally through `useAction`, which keeps the hook
+ * order stable because the registry never changes while the app runs.
+ */
+export interface ActionDef<I = any, O = any> {
+  /** Namespaced, e.g. "lists.addItems". */
+  id: string;
+  useRun: () => (input: I) => Promise<O>;
+}
+
+/**
  * The web half of a Cortex module. The shell reads the registry of these to
  * build the app rail, route `/<id>/…` to `Page`, and fill the widget picker.
  * Adding an app = a folder under `modules/` + one line in the registry.
@@ -136,6 +149,8 @@ export interface CortexModule {
   backup?: ModuleBackup;
   /** Content other modules can embed (see `EmbedDef`). */
   embeds?: EmbedDef[];
+  /** Things other modules can ask this one to do (see `ActionDef`). */
+  actions?: ActionDef[];
   /**
    * Wraps the whole signed-in app (not just this module's page), so module
    * state such as a loaded store survives switching apps and other modules'

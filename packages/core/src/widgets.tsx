@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import type { EmbedDef, WidgetDef } from "./module";
+import type { ActionDef, EmbedDef, WidgetDef } from "./module";
 
 /*
  * Every module's widgets, keyed by type. The shell fills this from the module
@@ -28,4 +28,24 @@ export function EmbedRegistryProvider({ defs, children }: { defs: EmbedDef[]; ch
 /** The embed registered under `type`, or undefined when its module isn't installed. */
 export function useEmbed(type: string): EmbedDef | undefined {
   return useContext(EmbedRegistry)[type];
+}
+
+/* Actions too: a module offers them, others run them without importing it. */
+const ActionRegistry = createContext<Record<string, ActionDef>>({});
+
+export function ActionRegistryProvider({ defs, children }: { defs: ActionDef[]; children: ReactNode }) {
+  const map = useMemo(() => Object.fromEntries(defs.map((d) => [d.id, d])), [defs]);
+  return <ActionRegistry.Provider value={map}>{children}</ActionRegistry.Provider>;
+}
+
+const noRun = () => undefined;
+
+/**
+ * Runs the action registered under `id`, or undefined when its module isn't
+ * installed (hide the entry point then). Safe as a hook: the registry is fixed
+ * for the app's lifetime, so the same hooks run on every render.
+ */
+export function useAction<I, O>(id: string): ((input: I) => Promise<O>) | undefined {
+  const def = useContext(ActionRegistry)[id] as ActionDef<I, O> | undefined;
+  return (def?.useRun ?? noRun)();
 }

@@ -1,9 +1,10 @@
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { AiError, forUser, newId, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
+import { AiError, forUser, newId, snippetOf, textMatch, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import { emptyBoard, isAttached, LIMITS, type Board, type BoardData, type BoardSummary, type Item, type LinkPreview } from "../shared/types";
 import { boardData } from "./schema";
+import type { SearchHit } from "@cortex/core/server";
 import { readPreview } from "./preview";
 import { cleanMermaid, mermaidPrompt } from "./ai";
 
@@ -245,4 +246,27 @@ function routes(ctx: ServerContext) {
   return app;
 }
 
-export const canvasServer: CortexServerModule = { id: "canvas", migrations, routes };
+/** Global search: board titles, then text on the board (notes, text, labels). */
+async function search(ctx: ServerContext, userId: string, q: string, limit: number): Promise<SearchHit[]> {
+  const rows = (await forUser(ctx.db, userId).selectFrom(T.boards).select(["id", "title", "data"]).where((eb) => eb.or([textMatch("title", q), textMatch("data", q)])).orderBy("updated_at", "desc").limit(60).execute()) as { id: string; title: string; data: string }[];
+  const ql = q.toLowerCase();
+  const hits: SearchHit[] = [];
+  for (const r of rows) {
+    const title = r.title || "Untitled board";
+    if (title.toLowerCase().includes(ql)) {
+      hits.push({ source: "canvas", id: r.id, title, href: `/canvas/b/${r.id}`, icon: "canvas", score: 2 });
+      continue;
+    }
+    let items: Record<string, unknown>[] = [];
+    try {
+      items = (JSON.parse(r.data) as BoardData).items as unknown as Record<string, unknown>[];
+    } catch {
+      continue;
+    }
+    const text = items.flatMap((it) => [it.text, it.label, it.title]).find((t): t is string => typeof t === "string" && t.toLowerCase().includes(ql));
+    if (text) hits.push({ source: "canvas", id: r.id, title, snippet: snippetOf(text, q), href: `/canvas/b/${r.id}`, icon: "canvas", score: 1 });
+  }
+  return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
+}
+
+export const canvasServer: CortexServerModule = { id: "canvas", migrations, routes, search };

@@ -1,0 +1,203 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useQuery } from "@tanstack/react-query";
+import { api, useRouter, type CortexModule, type SearchHit } from "@cortex/core";
+import { Icon, type IconName } from "@cortex/ui";
+import "./search.css";
+
+/*
+ * Global search (Ctrl/⌘+K). Apps and settings match locally as you type;
+ * everything else comes from `/api/search`, which asks every module's search
+ * hook. Results group by app in rail order; arrows move, Enter opens.
+ */
+
+interface Row {
+  key: string;
+  title: string;
+  snippet?: string;
+  icon: IconName;
+  href: string;
+}
+interface Group {
+  id: string;
+  label: string;
+  rows: Row[];
+}
+
+const SETTINGS: { label: string; href: string }[] = [
+  { label: "Appearance", href: "/settings" },
+  { label: "Apps", href: "/settings/modules" },
+  { label: "Account", href: "/settings/account" },
+  { label: "AI", href: "/settings/ai" },
+  { label: "Connections", href: "/settings/connections" },
+  { label: "Backup", href: "/settings/backup" },
+];
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+/** The query's first match in `text`, marked. */
+function Marked({ text, q }: { text: string; q: string }): ReactNode {
+  const i = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+  if (i < 0) return text;
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark>{text.slice(i, i + q.length)}</mark>
+      {text.slice(i + q.length)}
+    </>
+  );
+}
+
+export default function SearchPalette({ modules, takeTyped, onClose }: { modules: CortexModule[]; takeTyped?: () => string; onClose: () => void }) {
+  const { navigate } = useRouter();
+  // Starts with anything typed while this was opening.
+  const [q, setQ] = useState(() => takeTyped?.() ?? "");
+  const [active, setActive] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const term = useDebounced(q.trim(), 140);
+  const remote = useQuery({
+    queryKey: ["search", term],
+    queryFn: () => api<{ hits: SearchHit[] }>(`/search?q=${encodeURIComponent(term)}`).then((r) => r.hits),
+    enabled: term.length >= 2,
+    staleTime: 15_000,
+    placeholderData: (prev) => prev,
+  });
+
+  const groups = useMemo<Group[]>(() => {
+    const ql = q.trim().toLowerCase();
+    const out: Group[] = [];
+    // Jump to an app or a settings page.
+    const go: Row[] = ql
+      ? [
+          ...modules.filter((m) => m.name.toLowerCase().includes(ql)).map((m) => ({ key: `app:${m.id}`, title: m.name, snippet: "App", icon: m.icon, href: m.id === "home" ? "/" : `/${m.id}` })),
+          ...SETTINGS.filter((s) => s.label.toLowerCase().includes(ql) || "settings".startsWith(ql)).map((s) => ({ key: `set:${s.href}`, title: s.label, snippet: "Settings", icon: "sliders" as IconName, href: s.href })),
+        ]
+      : modules.map((m) => ({ key: `app:${m.id}`, title: m.name, snippet: "App", icon: m.icon, href: m.id === "home" ? "/" : `/${m.id}` }));
+    if (go.length) out.push({ id: "go", label: ql ? "Go to" : "Apps", rows: go.slice(0, ql ? 6 : 12) });
+    if (term.length >= 2 && remote.data) {
+      for (const m of modules) {
+        const hits = remote.data.filter((h) => h.source === m.id).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+        if (hits.length)
+          out.push({
+            id: m.id,
+            label: m.name,
+            rows: hits.map((h) => ({ key: `${h.source}:${h.id}`, title: h.title, snippet: h.snippet, icon: (h.icon as IconName) ?? m.icon, href: h.href })),
+          });
+      }
+    }
+    return out;
+  }, [q, term, remote.data, modules]);
+
+  const flat = groups.flatMap((g) => g.rows);
+  useEffect(() => setActive(0), [q, remote.data]);
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+
+  const open = (r: Row | undefined) => {
+    if (!r) return;
+    onClose();
+    navigate(r.href);
+  };
+
+  const searching = term.length >= 2 && (remote.isFetching || term !== q.trim());
+  // Enter while results for the new words are still coming opens the first of
+  // those, not a leftover from the previous words.
+  const [pendingEnter, setPendingEnter] = useState(false);
+  useEffect(() => {
+    if (pendingEnter && !searching) {
+      setPendingEnter(false);
+      open(flat[0]);
+    }
+  });
+  const nothing = term.length >= 2 && !searching && remote.isSuccess && flat.length === 0;
+  let i = -1;
+
+  return createPortal(
+    <div className="cx-dialog-scrim gs-scrim" onMouseDown={onClose}>
+      <div className="gs" role="dialog" aria-modal="true" aria-label="Search" onMouseDown={(e) => e.stopPropagation()}>
+        <label className="gs__field">
+          <Icon name="search" size={16} />
+          <input
+            className="gs__input"
+            autoFocus
+            value={q}
+            placeholder="Search everything"
+            aria-label="Search everything"
+            role="combobox"
+            aria-expanded
+            aria-controls="gs-results"
+            aria-activedescendant={flat[active] ? `gs-${active}` : undefined}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") (e.preventDefault(), setActive((a) => Math.min(flat.length - 1, a + 1)));
+              else if (e.key === "ArrowUp") (e.preventDefault(), setActive((a) => Math.max(0, a - 1)));
+              else if (e.key === "Enter") {
+                e.preventDefault();
+                if (searching) setPendingEnter(true);
+                else open(flat[active]);
+              }
+              else if (e.key === "Escape") (e.preventDefault(), onClose());
+            }}
+          />
+          {searching && <span className="gs__spin" aria-label="Searching" />}
+          <kbd className="cx-kbd">Esc</kbd>
+        </label>
+        <div className={`gs__results${searching ? " is-stale" : ""}`} id="gs-results" role="listbox" ref={listRef}>
+          {groups.map((g) => (
+            <section key={g.id} className="gs__group" aria-label={g.label}>
+              <p className="cx-label gs__label">{g.label}</p>
+              {g.rows.map((r) => {
+                i++;
+                const n = i;
+                return (
+                  <button
+                    key={r.key}
+                    id={`gs-${n}`}
+                    data-i={n}
+                    type="button"
+                    role="option"
+                    aria-selected={n === active}
+                    className={`gs__row${n === active ? " is-active" : ""}`}
+                    onMouseMove={() => n !== active && setActive(n)}
+                    onClick={() => open(r)}
+                  >
+                    <Icon name={r.icon} size={14} />
+                    <span className="gs__title">
+                      <Marked text={r.title} q={q.trim()} />
+                    </span>
+                    {r.snippet && (
+                      <span className="gs__snippet">
+                        <Marked text={r.snippet} q={q.trim()} />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </section>
+          ))}
+          {nothing && <p className="gs__empty">Nothing matches "{term}".</p>}
+          {remote.isError && <p className="gs__empty">Search failed. Check the connection and try again.</p>}
+          {q.trim().length === 1 && <p className="gs__empty">Keep typing to search inside apps.</p>}
+        </div>
+        <footer className="gs__foot">
+          <span>
+            <kbd className="cx-kbd">↑</kbd>
+            <kbd className="cx-kbd">↓</kbd> move
+          </span>
+          <span>
+            <kbd className="cx-kbd">Enter</kbd> open
+          </span>
+        </footer>
+      </div>
+    </div>,
+    document.body,
+  );
+}

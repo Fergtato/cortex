@@ -6,6 +6,7 @@ import { hasPhoto, Hero } from "./hero";
 import { FavButton } from "./components";
 import { BASE, readTicks, usePatchRecipe, usePlanMutations, writeTicks } from "./data";
 import { planDayOptions } from "./plan";
+import { useSendToList } from "./shopping";
 
 /*
  * One recipe, laid out like a recipe card: the summary, hero and
@@ -33,6 +34,7 @@ export function RecipePage({ recipe }: { recipe: Recipe }) {
   }, [flash]);
 
   const factor = servings / recipe.servings;
+  const sendToList = useSendToList();
   const total = totalMinutes(recipe);
   const toggle = (id: string, on: boolean) => {
     const next = on ? [...ticks, id] : ticks.filter((x) => x !== id);
@@ -120,6 +122,16 @@ export function RecipePage({ recipe }: { recipe: Recipe }) {
                   </span>
                   <Button size="sm" variant="ghost" icon="plus" aria-label="More servings" onClick={() => setServings(servings + 1)} />
                 </span>
+                {sendToList && recipe.ingredients.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon="basket"
+                    aria-label={ticks.length ? "Add unticked ingredients to a shopping list" : "Add ingredients to a shopping list"}
+                    title={ticks.length ? "Add unticked to shopping list" : "Add to shopping list"}
+                    onClick={() => void sendToList([{ ingredients: recipe.ingredients.filter((i) => !ticks.includes(i.id)), factor }])}
+                  />
+                )}
               </header>
               {recipe.ingredients.length ? (
                 <ul className="rc-ingr__list">

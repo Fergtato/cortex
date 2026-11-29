@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import { sql, type Kysely } from "kysely";
 import { z } from "zod";
-import { AiError, forUser, newId, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
+import { AiError, forUser, newId, textMatch, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import { ACCOUNT_TYPES, type Account, type Budget, type Category, type FinanceState, type Rule, type Summary, type Iou, type Transaction, type TransferSuggestion } from "../shared/types";
 import { findTransferPairs, pairKey, type MatchTx } from "./transfers";
 import { suggestCategories } from "./ai";
+import type { SearchHit } from "@cortex/core/server";
 
 /*
  * Finance: typed tables so summaries are SQL aggregates. Portable SQL only
@@ -935,4 +936,21 @@ function routes(ctx: ServerContext) {
   return app;
 }
 
-export const financeServer: CortexServerModule = { id: "finance", migrations, routes };
+/** Global search: accounts by name, then transactions by payee or notes (newest first). */
+async function search(ctx: ServerContext, userId: string, q: string, limit: number): Promise<SearchHit[]> {
+  const u = forUser(ctx.db, userId);
+  const accounts = (await u.selectFrom(T.accounts).select(["id", "name"]).where(textMatch("name", q)).limit(4).execute()) as { id: string; name: string }[];
+  const tx = (await u.selectFrom(T.tx).select(["id", "date", "payee", "notes"]).where((eb) => eb.or([textMatch("payee", q), textMatch("notes", q)])).orderBy("date", "desc").limit(limit).execute()) as { id: string; date: string; payee: string; notes: string }[];
+  // One row per payee: the person wants that payee's transactions, not each one.
+  const seen = new Set<string>();
+  const payees = tx.filter((t) => {
+    const k = (t.payee || t.notes).toLowerCase();
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+  return [
+    ...accounts.map((a) => ({ source: "finance", id: a.id, title: a.name, snippet: "Account", href: `/finance/accounts/${a.id}`, icon: "wallet", score: 2 })),
+    ...payees.map((t) => ({ source: "finance", id: t.id, title: t.payee || t.notes || "Transaction", snippet: `Latest ${t.date}${t.payee && t.notes ? ` · ${t.notes}` : ""}`, href: `/finance/transactions?q=${encodeURIComponent(t.payee || t.notes)}`, icon: "wallet", score: 1 })),
+  ].slice(0, limit);
+}
+
+export const financeServer: CortexServerModule = { id: "finance", migrations, routes, search };

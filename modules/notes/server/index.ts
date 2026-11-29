@@ -1,4 +1,5 @@
-import { entityRoutes, entityTable, type CortexServerModule } from "@cortex/core/server";
+import { entityRoutes, entityTable, forUser, snippetOf, textMatch, type CortexServerModule } from "@cortex/core/server";
+import type { SearchHit } from "@cortex/core/server";
 import { addAiRoutes } from "./ai";
 
 /**
@@ -16,5 +17,26 @@ export const notesServer: CortexServerModule = {
     const app = entityRoutes(ctx, { pages: "notes_pages", folders: "notes_folders" });
     addAiRoutes(app, ctx);
     return app;
+  },
+  // Titles first, then page text. The JSON row is matched in SQL, then the
+  // title and text are checked so a hit in an icon name or cover URL doesn't count.
+  search: async (ctx, userId, q, limit) => {
+    const rows = (await forUser(ctx.db, userId).selectFrom("notes_pages").select(["id", "data"]).where(textMatch("data", q)).limit(200).execute()) as { id: string; data: string }[];
+    const ql = q.toLowerCase();
+    const hits: SearchHit[] = [];
+    for (const r of rows) {
+      let p: { title?: string; content?: string; icon?: string };
+      try {
+        p = JSON.parse(r.data);
+      } catch {
+        continue;
+      }
+      const title = (p.title ?? "").trim() || "Untitled";
+      const inTitle = title.toLowerCase().includes(ql);
+      const snippet = snippetOf(p.content ?? "", q);
+      if (!inTitle && !snippet.toLowerCase().includes(ql)) continue;
+      hits.push({ source: "notes", id: r.id, title, snippet: inTitle ? undefined : snippet, href: `/notes/id/${r.id}`, icon: "note", score: inTitle ? (title.toLowerCase().startsWith(ql) ? 3 : 2) : 1 });
+    }
+    return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
   },
 };

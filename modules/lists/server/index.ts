@@ -242,4 +242,5 @@ export const listsServer: CortexServerModule = {
   migrations,
   routes,
   agenda: (ctx, userId, range) => listsService(ctx.db, userId).agenda(range),
+  search: (ctx, userId, q, limit) => listsService(ctx.db, userId).search(q, limit),
 };

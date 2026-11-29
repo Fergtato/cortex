@@ -1,8 +1,9 @@
 import { Hono } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { AiError, forUser, newId, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
+import { AiError, forUser, newId, snippetOf, textMatch, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import type { PlanEntry, Recipe, RecipeData } from "../shared/types";
+import type { SearchHit } from "@cortex/core/server";
 import { findRecipe, mapRecipe, pagePhoto } from "./import";
 import { aiRecipe, recipePrompt, toDraft } from "./ai";
 
@@ -355,4 +356,30 @@ async function agenda(ctx: ServerContext, userId: string, range: AgendaRange): P
   }));
 }
 
-export const recipesServer: CortexServerModule = { id: "recipes", migrations, routes, agenda };
+/** Global search: titles, then tags and ingredients. */
+async function search(ctx: ServerContext, userId: string, q: string, limit: number): Promise<SearchHit[]> {
+  const rows = (await forUser(ctx.db, userId).selectFrom(T.recipes).select(["id", "title", "data"]).where((eb) => eb.or([textMatch("title", q), textMatch("data", q)])).limit(100).execute()) as { id: string; title: string; data: string }[];
+  const ql = q.toLowerCase();
+  const hits: SearchHit[] = [];
+  for (const r of rows) {
+    const title = r.title || "Untitled recipe";
+    if (title.toLowerCase().includes(ql)) {
+      hits.push({ source: "recipes", id: r.id, title, href: `/recipes/r/${r.id}`, icon: "pot", score: title.toLowerCase().startsWith(ql) ? 3 : 2 });
+      continue;
+    }
+    let d: Partial<RecipeData>;
+    try {
+      d = JSON.parse(r.data);
+    } catch {
+      continue;
+    }
+    const tag = d.tags?.find((t) => t.toLowerCase().includes(ql));
+    const ing = d.ingredients?.find((i) => i.name.toLowerCase().includes(ql));
+    const text = !tag && !ing ? [d.subtitle, d.intro, d.notes, ...(d.steps ?? []).map((s) => s.text)].find((t) => t?.toLowerCase().includes(ql)) : undefined;
+    const snippet = tag ? `Tag: ${tag}` : ing ? `Uses ${ing.name}` : text ? snippetOf(text, q) : null;
+    if (snippet) hits.push({ source: "recipes", id: r.id, title, snippet, href: `/recipes/r/${r.id}`, icon: "pot", score: 1 });
+  }
+  return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
+}
+
+export const recipesServer: CortexServerModule = { id: "recipes", migrations, routes, agenda, search };

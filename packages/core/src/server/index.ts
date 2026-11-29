@@ -1,9 +1,9 @@
 import type { Hono } from "hono";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import type { Migration } from "kysely/migration";
 
 export * from "../shared";
-import type { AgendaItem, AgendaRange } from "../shared";
+import type { AgendaItem, AgendaRange, SearchHit } from "../shared";
 
 /** Hono env for module routers: auth middleware has already set `userId`. */
 export type AppEnv = {
@@ -110,6 +110,29 @@ export interface CortexServerModule {
   jobs?: JobDef[];
   /** Dated things this module shows in Calendar. Must be quick: Calendar asks on every view. */
   agenda?: (ctx: ServerContext, userId: string, range: AgendaRange) => Promise<AgendaItem[]>;
+  /**
+   * Global search (Ctrl+K). `q` is trimmed and at least 2 characters. Return at
+   * most `limit` hits; match with `textMatch()` so it works on both databases.
+   */
+  search?: (ctx: ServerContext, userId: string, q: string, limit: number) => Promise<SearchHit[]>;
+}
+
+/**
+ * Case-insensitive "column contains q", on SQLite and Postgres alike
+ * (Postgres LIKE is case-sensitive, and both need the escape spelled out).
+ */
+export function textMatch(column: string, q: string) {
+  const pattern = `%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return sql<boolean>`lower(${sql.ref(column)}) like ${pattern} escape '\\'`;
+}
+
+/** Plain text around the first match of `q` in `text` (tags stripped), for a result's snippet. */
+export function snippetOf(text: string, q: string, width = 80): string {
+  const plain = text.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+  const i = plain.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return plain.slice(0, width);
+  const from = Math.max(0, i - Math.floor((width - q.length) / 2));
+  return `${from > 0 ? "…" : ""}${plain.slice(from, from + width).trim()}${from + width < plain.length ? "…" : ""}`;
 }
 
 /**

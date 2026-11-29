@@ -93,6 +93,29 @@ app.route("/api/files", filesRouter(ctx));
 app.route("/api/connections", connectionsRouter(ctx));
 app.route("/api/proxy", proxyRouter(ctx));
 app.route("/api/ai", aiRouter(ctx, aiTransport));
+
+// Global search (Ctrl+K): every module's `search` hook at once. A module that
+// fails or is slow is left out rather than holding up the rest.
+app.get("/api/search", async (c) => {
+  const q = (c.req.query("q") ?? "").trim().slice(0, 100);
+  if (q.length < 2) return c.json({ hits: [] });
+  const uid = c.get("userId");
+  const per = 8;
+  const timeout = <T>(p: Promise<T>, ms: number, fallback: T) => Promise.race([p, new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
+  const lists = await Promise.all(
+    SERVER_MODULES.filter((m) => m.search).map((m) =>
+      timeout(
+        m.search!(ctx, uid, q, per).catch((err) => {
+          console.error(`[search] ${m.id}:`, err);
+          return [];
+        }),
+        2500,
+        [],
+      ).then((hits) => hits.slice(0, per)),
+    ),
+  );
+  return c.json({ hits: lists.flat() });
+});
 for (const mod of SERVER_MODULES) {
   if (mod.routes) app.route(`/api/${mod.id}`, mod.routes(ctx));
 }

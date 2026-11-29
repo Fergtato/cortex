@@ -1,6 +1,7 @@
 import type { Kysely } from "kysely";
 import type { z } from "zod";
-import { forUser, newId, type AgendaItem, type AgendaRange } from "@cortex/core/server";
+import { forUser, newId, textMatch, type AgendaItem, type AgendaRange } from "@cortex/core/server";
+import type { SearchHit } from "@cortex/core/server";
 import {
   describeRepeat,
   nextDue,
@@ -630,6 +631,18 @@ export function listsService(db: Kysely<any>, userId: string) {
     }));
   }
 
+  /** Global search: list names, then open items (done ones after). */
+  async function search(text: string, limit: number): Promise<SearchHit[]> {
+    const ql = text.toLowerCase();
+    const lists = await q.selectFrom(T.lists).select(["id", "kind", "name"]).where("kind", "!=", "folder").where(textMatch("name", text)).limit(limit).execute();
+    const items = await q.selectFrom(T.items).select(["id", "list_id", "title", "done"]).where(textMatch("title", text)).orderBy("done").limit(limit).execute();
+    const names = new Map((await q.selectFrom(T.lists).select(["id", "name"]).execute()).map((r) => [r.id, (r.name as string) || "Untitled list"]));
+    return [
+      ...lists.map((l) => ({ source: "lists", id: l.id, title: l.name || "Untitled list", snippet: l.kind === "simple" ? "List" : "Table", href: `/lists/l/${l.id}`, icon: "list", score: String(l.name).toLowerCase().startsWith(ql) ? 3 : 2 })),
+      ...items.map((i) => ({ source: "lists", id: i.id, title: i.title || "Untitled", snippet: `${num(i.done) ? "Done · " : ""}${names.get(i.list_id) ?? "List"}`, href: `/lists/l/${i.list_id}`, icon: "checklist", score: num(i.done) ? 0.5 : 1 })),
+    ].slice(0, limit);
+  }
+
   /* ------------------------------ backup ----------------------------- */
 
   async function exportAll() {
@@ -727,6 +740,7 @@ export function listsService(db: Kysely<any>, userId: string) {
     deleteLabel,
     convertToAdvanced,
     agenda,
+    search,
     exportAll,
     importAll,
   };

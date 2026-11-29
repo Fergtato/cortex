@@ -1,9 +1,10 @@
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { forUser, newId, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
+import { forUser, newId, textMatch, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import type { CustomList, LibraryEntry, LibraryState, MediaDetails, MediaSummary, MediaType, Paged, Stats, TrackStatus, TypeStats, UpcomingItem, WatchEvent, WatchlistConfig } from "../shared/types";
 import { isAnime, MOVIE_TO_TV, TV_TO_MOVIE } from "../shared/types";
+import type { SearchHit } from "@cortex/core/server";
 import { similarity, variants } from "./fuzzy";
 import { plexBase, PlexError, plexPin, plexPinToken, plexReach, plexSections, plexServers, plexWatched, type PlexIds, type PlexSection } from "./plex";
 import { airedEpisodeCount, TMDB_IMAGE_BASE, TmdbError, tmdbGet, toDetails, toEpisode, toPaged, toPerson, toProviders, TTL } from "./tmdb";
@@ -1042,4 +1043,20 @@ async function agenda(ctx: ServerContext, userId: string, range: AgendaRange): P
   return hit.items.filter((it) => it.date >= range.from && it.date <= range.to);
 }
 
-export const watchlistServer: CortexServerModule = { id: "watchlist", migrations, routes, agenda };
+/** Global search: titles in the person's library (TMDB search stays inside Watchlist). */
+const STATUS_LABEL: Record<string, string> = { watchlist: "Watchlist", watching: "Watching", completed: "Watched", dropped: "Stopped" };
+async function search(ctx: ServerContext, userId: string, q: string, limit: number): Promise<SearchHit[]> {
+  const rows = (await forUser(ctx.db, userId).selectFrom(T.entries).select(["media_type", "tmdb_id", "title", "status", "release_date"]).where(textMatch("title", q)).limit(limit).execute()) as any[];
+  const ql = q.toLowerCase();
+  return rows.map((r) => ({
+    source: "watchlist",
+    id: `${r.media_type}:${num(r.tmdb_id)}`,
+    title: r.title,
+    snippet: [r.media_type === "tv" ? "Show" : "Film", String(r.release_date ?? "").slice(0, 4), STATUS_LABEL[r.status]].filter(Boolean).join(" · "),
+    href: `/watchlist/${r.media_type}/${num(r.tmdb_id)}`,
+    icon: r.media_type === "tv" ? "tv" : "film",
+    score: String(r.title).toLowerCase().startsWith(ql) ? 3 : 2,
+  }));
+}
+
+export const watchlistServer: CortexServerModule = { id: "watchlist", migrations, routes, agenda, search };

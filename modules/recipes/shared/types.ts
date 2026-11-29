@@ -275,3 +275,30 @@ export function formatIngredientAmount(i: Ingredient, factor = 1): string {
 export function searchText(r: RecipeData): string {
   return [r.title, r.subtitle, ...r.tags, ...r.ingredients.map((i) => i.name)].join(" ").toLowerCase();
 }
+
+// ----------------------------------------------------------- shopping list
+
+/**
+ * Shopping-list lines for some recipes, each scaled by its factor. The same
+ * ingredient in the same unit is added up ("200 g rice" twice → "400 g
+ * rice"); different units stay separate lines. Lines read "400 g rice" or
+ * "2 onions"; amounts like "to taste" give just the name.
+ */
+export function shoppingLines(parts: { ingredients: Ingredient[]; factor: number }[]): string[] {
+  const merged = new Map<string, Ingredient>();
+  for (const { ingredients, factor } of parts) {
+    for (const i of ingredients) {
+      const name = i.name.trim();
+      if (!name) continue;
+      const key = `${name.toLowerCase()}|${i.qty === null ? "-" : i.unit}`;
+      const prev = merged.get(key);
+      const qty = i.qty === null ? null : i.qty * factor;
+      if (!prev) merged.set(key, { ...i, name, qty, note: "" });
+      else if (prev.qty !== null && qty !== null) prev.qty += qty;
+    }
+  }
+  return [...merged.values()].map((i) => {
+    const amt = i.qty === null ? "" : formatIngredientAmount(i);
+    return amt ? `${amt} ${i.name}` : i.name;
+  });
+}
