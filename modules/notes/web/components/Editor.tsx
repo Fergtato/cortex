@@ -15,7 +15,7 @@ import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
 import type { Page } from "../types";
 import { useStoreContext } from "../context";
-import { useDialog } from "@cortex/core";
+import { api, type SearchHit } from "@cortex/core";
 import { Toolbar } from "./Toolbar";
 import { SubpageLink } from "./SubpageLink";
 import { DatabaseEmbed } from "./DatabaseEmbed";
@@ -25,6 +25,7 @@ import { Columns, Column } from "./editor/Columns";
 import { Tabs, Tab } from "./editor/Tabs";
 import { TableControls } from "./editor/TableControls";
 import { SlashCommands, type SlashActions } from "./editor/SlashCommands";
+import { PageMentionNode, PageMentions, type MentionHost, type MentionTarget } from "./editor/PageMention";
 import { AiBubble, AiPanel, type AiRequestState } from "./editor/AiAssist";
 import { pickImage } from "../lib/image";
 
@@ -48,7 +49,6 @@ export function Editor({
   onOpenPage,
 }: Props) {
   const store = useStoreContext();
-  const dialog = useDialog();
   const contentRef = useRef<HTMLDivElement>(null);
 
   // Keep the latest callbacks in refs so the editor's handlers (captured once at
@@ -65,6 +65,33 @@ export function Editor({
     insertImage: () => {},
     aiWrite: () => {},
   });
+  // [[ / @ links: the extension reads pages and search through this ref.
+  const mentionRef = useRef<MentionHost>({ pages: () => [], createPage: () => "", search: async () => [] });
+  mentionRef.current = {
+    pages: (q) => {
+      const ql = q.toLowerCase();
+      const all = Object.values(store.pages).filter((p) => p.id !== page.id && !p.template);
+      const scored = all
+        .map((p) => {
+          const t = (p.title || "Untitled").toLowerCase();
+          const score = !ql ? p.updatedAt : t.startsWith(ql) ? 3e15 + p.updatedAt : t.includes(ql) ? 2e15 + p.updatedAt : -1;
+          return { p, score };
+        })
+        .filter((x) => x.score >= 0)
+        .sort((a, b) => b.score - a.score);
+      return scored.map(({ p }): MentionTarget => {
+        const parent = p.parentId ? store.pages[p.parentId] : undefined;
+        return { kind: "page", key: p.id, pageId: p.id, title: p.title || "Untitled", hint: parent ? `in ${parent.title || "Untitled"}` : "Page" };
+      });
+    },
+    createPage: (title) => store.createPage(null, title),
+    search: async (q) => {
+      const r = await api<{ hits: SearchHit[] }>(`/search?q=${encodeURIComponent(q)}`);
+      return r.hits
+        .filter((h) => h.source !== "notes")
+        .map((h): MentionTarget => ({ kind: "app", key: `${h.source}:${h.id}`, title: h.title, hint: h.source[0].toUpperCase() + h.source.slice(1), href: h.href, source: h.source, icon: h.icon }));
+    },
+  };
   const [aiReq, setAiReq] = useState<AiRequestState | null>(null);
   // An open AI panel belongs to the page it was opened on.
   useEffect(() => setAiReq(null), [page.id]);
@@ -100,7 +127,9 @@ export function Editor({
       Tabs,
       Tab,
       SlashCommands.configure({ actions: () => slashActionsRef.current }),
-      Placeholder.configure({ placeholder: "Write something, or type / for blocks" }),
+      PageMentionNode,
+      PageMentions.configure({ host: () => mentionRef.current }),
+      Placeholder.configure({ placeholder: "Write something, type / for blocks or [[ to link a page" }),
     ],
     content: page.content,
     onUpdate: ({ editor }) => onChangeRef.current(editor.getHTML()),
@@ -171,31 +200,12 @@ export function Editor({
     onOpenPage(id);
   }
 
-  async function insertPageLink() {
+  /** Opens the [[ picker at the cursor. */
+  function insertPageLink() {
     if (!editor) return;
-    const pages = Object.values(store.pages).filter((p) => p.id !== page.id);
-    if (pages.length === 0) return;
-    const choice = await dialog.choose(
-      "Link to page:",
-      pages.map((p) => ({
-        label: `▸ ${p.title || "Untitled"}`,
-        value: p.id,
-      }))
-    );
-    if (!choice) return;
-    const target = store.pages[choice];
-    if (!target) return;
-    editor
-      .chain()
-      .focus()
-      .insertContent([
-        {
-          type: "subpageLink",
-          attrs: { pageId: choice, title: target.title || "Untitled" },
-        },
-        { type: "text", text: " " },
-      ])
-      .run();
+    const { from } = editor.state.selection;
+    const before = from > 1 ? editor.state.doc.textBetween(from - 1, from, "\n", "\n") : "";
+    editor.chain().focus().insertContent(before && !/\s/.test(before) ? " [[" : "[[").run();
   }
 
   function insertDatabase() {

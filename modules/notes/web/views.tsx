@@ -10,6 +10,7 @@ import { PageDndProvider, PageTree, usePageDnd } from "./components/PageTree";
 import { Editor } from "./components/Editor";
 import { Icon, isIconName } from "./components/Icon";
 import { IconPicker } from "./components/IconPicker";
+import { LinkedFrom } from "./components/LinkedFrom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { BASE, LastSelection } from "./selection";
 
@@ -531,6 +532,7 @@ function PageView({ page }: { page: Page }) {
             onOpenPage={openPage}
           />
         </ErrorBoundary>
+        <LinkedFrom page={page} onOpen={openPage} />
       </div>
     </PageFrame>
   );

@@ -1037,3 +1037,36 @@
 .notes-smart__title { font-size: 14px; font-weight: 500; }
 .notes-smart__trail { color: var(--ink-300); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notes-smart__when { margin-left: auto; color: var(--ink-300); font: var(--text-data); flex: none; }
+
+/* ---------- page links ([[ / @) and "Linked from" ---------- */
+.page-mention {
+  display: inline-flex; align-items: center; gap: 4px; vertical-align: baseline;
+  padding: 0 5px; margin: 0 1px; border: 1px solid var(--line-200); border-radius: var(--radius-xs);
+  background: var(--bg-300); color: var(--ink-100); white-space: nowrap; cursor: pointer;
+  line-height: 1.4;
+}
+.page-mention:hover { border-color: var(--line-300); background: var(--bg-400); }
+.page-mention.ProseMirror-selectednode { outline: 2px solid var(--ink-100); outline-offset: 1px; }
+.page-mention__icon { color: var(--ink-300); flex: none; }
+.page-mention__title { text-decoration: underline; text-decoration-color: var(--line-300); text-underline-offset: 2px; }
+.page-mention.is-missing { color: var(--ink-300); border-style: dashed; cursor: default; }
+.page-mention.is-missing .page-mention__title { text-decoration: line-through; }
+.mention-menu { width: 320px; max-height: 340px; overflow-y: auto; }
+.mention-menu .slash-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.linked-from { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line-200); }
+.linked-from__head {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; border: 0; background: none; cursor: pointer;
+  color: var(--ink-300); font: var(--text-label, 500 11px/1.2 var(--font-mono)); text-transform: uppercase; letter-spacing: 0.06em;
+}
+.linked-from__head:hover { color: var(--ink-100); }
+.linked-from__count { color: var(--ink-300); }
+.linked-from__list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.linked-from__item {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--radius-xs);
+  background: none; color: var(--ink-100); font: inherit; text-align: left; cursor: pointer;
+}
+.linked-from__item:hover { background: var(--bg-300); }
+.linked-from__title { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
+.linked-from__title .cx-icon { color: var(--ink-300); }
+.linked-from__snippet { color: var(--ink-300); font-size: 13px; line-height: 1.4; }
