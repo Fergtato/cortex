@@ -5,13 +5,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import "./watchlist.css";
 import { isContinuing, LANGUAGES, STATUS_LABELS, type MediaSummary } from "../shared/types";
 import { BASE, entryToMedia, MediaRow, Popover, QuickAddMenu, titlePath, useImg, year } from "./components";
-import { useConfig, useDebounced, useEntryMap, useFirstPage, useLibrary, usePrefs, useQuickSearch, useRecommended, useUpcoming, useWatchedFilter } from "./data";
+import { useConfig, useDebounced, useEntryMap, useFirstPage, useLibrary, usePrefs, useQueue, useQuickSearch, useRecommended, useUpcoming, useWatchedFilter } from "./data";
 import { AnimePage, BrowsePage, SearchPage } from "./browse";
 import { DetailPage } from "./detail";
 import { DiscoverPage } from "./discover";
 import { ImportPage } from "./import";
 import { LibraryPage, ListPage, StatsPage } from "./library";
 import { PersonPage } from "./person";
+import { QueuePage } from "./queue";
 
 const NAV = [
   { id: "/", label: "Home", icon: "home" as const },
@@ -33,7 +34,9 @@ export function WatchlistSidebar({ subpath }: ModuleViewProps) {
     ? subpath
     : subpath === "/library" && status
       ? `/library?status=${status}`
-      : (NAV.find((n) => n.id !== "/" && subpath === n.id)?.id ?? (/^\/(library|(movie|tv|person)\/\d+)/.test(subpath) ? "" : "/"));
+      : subpath === "/queue"
+        ? "/queue"
+        : (NAV.find((n) => n.id !== "/" && subpath === n.id)?.id ?? (/^\/(library|(movie|tv|person)\/\d+)/.test(subpath) ? "" : "/"));
   return (
     <Sidebar
       title="Watchlist"
@@ -42,6 +45,7 @@ export function WatchlistSidebar({ subpath }: ModuleViewProps) {
         {
           label: "Library",
           items: [
+            { id: "/queue", label: "Up next", count: entries.filter((e) => e.queuePos !== null).length },
             { id: "/library?status=watching", label: "Watching", count: count("watching") },
             { id: "/library?status=watchlist", label: "Watchlist", count: count("watchlist") },
             { id: "/library?status=completed", label: "Watched", count: count("completed") },
@@ -235,6 +239,7 @@ export function WatchlistPage({ subpath }: ModuleViewProps) {
   if (subpath.startsWith("/search")) return <SearchPage />;
   if (subpath.startsWith("/lists/")) return <ListPage id={subpath.split("/")[2]} />;
   if (subpath.startsWith("/library")) return <LibraryPage />;
+  if (subpath.startsWith("/queue")) return <QueuePage />;
   if (subpath.startsWith("/stats")) return <StatsPage />;
   if (subpath.startsWith("/discover")) return <DiscoverPage />;
   if (subpath.startsWith("/import")) return <ImportPage />;
@@ -352,10 +357,12 @@ function Home() {
   const recommended = useRecommended(hasLibrary);
   const upcoming = useUpcoming(hasLibrary);
   const watching = lib.data?.entries.filter(isContinuing).map(entryToMedia);
+  const queue = useQueue().map(entryToMedia);
   const visible = useWatchedFilter()(trending.data?.results ?? []);
   const hero = visible.find((m) => m.backdropPath) ?? visible[0];
   return (
     <Frame crumbs={["Watchlist"]} feed>
+      {queue.length > 0 && <MediaRow title="Up next" items={queue} to={`${BASE}/queue`} keepWatched />}
       {hero && <Hero media={hero} />}
       {watching && watching.length > 0 && <MediaRow title="Continue watching" items={watching} to={`${BASE}/library?status=watching`} />}
       {upcoming.data && upcoming.data.length > 0 && (

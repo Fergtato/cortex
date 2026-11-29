@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { api, useRouter } from "@cortex/core";
-import { Button, Kbd, Segmented } from "@cortex/ui";
+import { Button, Icon, Kbd, Segmented } from "@cortex/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { STATUS_LABELS, type MediaSummary, type TrackStatus } from "../shared/types";
-import { Poster, QuickAddMenu, titlePath, useImg, year } from "./components";
-import { discoverPath, libApi, markWatched, useEntryMap, useGenreNames, useInfinite, useLibMutation } from "./data";
+import { Popover, Poster, QuickAddMenu, titlePath, useImg, year } from "./components";
+import { discoverPath, libApi, markWatched, useDetails, useEntryMap, useGenreNames, useInfinite, useLibMutation } from "./data";
 import { Frame } from "./views";
 import { useQueryParam } from "./browse";
 
@@ -44,6 +44,8 @@ export function DiscoverPage() {
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const [leaving, setLeaving] = useState<"left" | "right" | "up" | null>(null);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const [picker, setPicker] = useState<HTMLElement | null>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
 
   const skipSet = useMemo(() => new Set(dismissed.data ?? []), [dismissed.data]);
@@ -77,9 +79,15 @@ export function DiscoverPage() {
 
   const setStatus = useLibMutation((a: { m: MediaSummary; s: TrackStatus }) => (a.s === "completed" ? markWatched(a.m) : libApi.setStatus(a.m.mediaType, a.m.id, a.s)));
 
-  const act = async (kindOf: Action["kind"]) => {
+  const act = async (kindOf: Action["kind"], run?: (m: MediaSummary) => Promise<unknown>) => {
     if (!current || leaving) return;
     const m = current;
+    // TV "Watched" asks how much first.
+    if (kindOf === "completed" && !run && m.mediaType === "tv") {
+      setDrag(null);
+      setPicker(actionsRef.current);
+      return;
+    }
     setLeaving(kindOf === "skip" ? "left" : kindOf === "completed" ? "up" : "right");
     setTimeout(() => {
       setGone((g) => new Set(g).add(`${m.mediaType}:${m.id}`));
@@ -90,6 +98,9 @@ export function DiscoverPage() {
     if (kindOf === "skip") {
       await api("/watchlist/dismissed", { method: "POST", json: { mediaType: m.mediaType, tmdbId: m.id } });
       void qc.invalidateQueries({ queryKey: ["watchlist", "lib", "dismissed"] });
+    } else if (run) {
+      await run(m);
+      void qc.invalidateQueries({ queryKey: ["watchlist", "lib"] });
     } else {
       setStatus.mutate({ m, s: kindOf });
     }
@@ -112,7 +123,7 @@ export function DiscoverPage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (menu || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+      if (menu || picker || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
       if (e.key === "ArrowLeft") act("skip");
       else if (e.key === "ArrowRight") act("watchlist");
       else if (e.key === "ArrowUp") act("completed");
@@ -242,7 +253,7 @@ export function DiscoverPage() {
               <p className="wl-discover__overview">{current.overview || "No overview."}</p>
             </>
           )}
-          <div className="wl-discover__actions">
+          <div className="wl-discover__actions" ref={actionsRef}>
             <Button variant="secondary" icon="x" onClick={() => act("skip")} disabled={!current}>
               Skip
             </Button>
@@ -252,8 +263,8 @@ export function DiscoverPage() {
             <Button variant="secondary" icon="clock" onClick={() => act("watching")} disabled={!current}>
               {STATUS_LABELS.watching}
             </Button>
-            <Button variant="secondary" icon="check" onClick={() => act("completed")} disabled={!current}>
-              {STATUS_LABELS.completed}
+            <Button variant="secondary" icon="check" onClick={() => act("completed")} disabled={!current} aria-haspopup={current?.mediaType === "tv" ? "menu" : undefined}>
+              {current?.mediaType === "tv" ? `${STATUS_LABELS.completed}…` : STATUS_LABELS.completed}
             </Button>
             <Button variant="ghost" icon="more" aria-label="Lists and more" disabled={!current} onClick={(e) => setMenu(e.currentTarget)} />
           </div>
@@ -262,6 +273,18 @@ export function DiscoverPage() {
           </p>
         </div>
       </div>
+      {picker && current && current.mediaType === "tv" && (
+        <WatchedPicker
+          id={current.id}
+          title={current.title}
+          anchor={picker}
+          onClose={() => setPicker(null)}
+          onPick={(kind, run) => {
+            setPicker(null);
+            void act(kind, run);
+          }}
+        />
+      )}
       {menu && current && (
         <QuickAddMenu
           media={current}
@@ -271,5 +294,48 @@ export function DiscoverPage() {
         />
       )}
     </Frame>
+  );
+}
+
+/**
+ * "How much have you watched?" for a show: not started, up to a season, all
+ * of it; "I stopped watching" files it as stopped after marking.
+ */
+function WatchedPicker({ id, title, anchor, onClose, onPick }: { id: number; title: string; anchor: HTMLElement; onClose: () => void; onPick: (kind: TrackStatus, run: (m: MediaSummary) => Promise<unknown>) => void }) {
+  const details = useDetails("tv", id);
+  const [stopped, setStopped] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+  // Seasons that have started airing (specials left out).
+  const seasons = (details.data?.seasons ?? []).filter((s) => s.seasonNumber > 0 && (!s.airDate || s.airDate <= today)).map((s) => s.seasonNumber);
+  const last = seasons.length ? Math.max(...seasons) : 0;
+  const finish = async (mark: () => Promise<unknown>) => {
+    await mark();
+    if (stopped) await libApi.setStatus("tv", id, "dropped");
+  };
+  const pick = (label: string, kind: TrackStatus, mark: () => Promise<unknown>) => (
+    <button key={label} type="button" role="menuitem" className="wl-pop__item" onClick={() => onPick(stopped ? "dropped" : kind, () => finish(mark))}>
+      <span>{label}</span>
+    </button>
+  );
+  return (
+    <Popover anchor={anchor} onClose={onClose} align="start">
+      <div className="wl-pop__title">
+        <strong>{title}</strong>
+        <span>How much have you watched?</span>
+      </div>
+      {!stopped && pick("Not started", "watchlist", () => libApi.setStatus("tv", id, "watchlist"))}
+      {details.isPending && <p className="wl-pop__item wl-pop__item--muted">Loading seasons…</p>}
+      {seasons
+        .filter((n) => n < last)
+        .map((n) => pick(n === 1 ? "Season 1" : `Up to season ${n}`, "watching", () => libApi.markUpTo(id, n)))}
+      {!details.isPending && pick(last > 1 ? `All of it (${last} seasons)` : "All of it", "completed", () => markWatched({ mediaType: "tv", id }))}
+      <div className="wl-pop__sep" />
+      <button type="button" role="menuitemcheckbox" aria-checked={stopped} className="wl-pop__item" onClick={() => setStopped((s) => !s)}>
+        <span className={`wl-check${stopped ? " is-on" : ""}`} aria-hidden>
+          {stopped && <Icon name="check" size={10} strokeWidth={2.5} />}
+        </span>
+        <span>I stopped watching</span>
+      </button>
+    </Popover>
   );
 }

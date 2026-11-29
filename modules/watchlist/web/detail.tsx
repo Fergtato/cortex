@@ -3,10 +3,18 @@ import { useDialog, useRouter } from "@cortex/core";
 import { Badge, Button, Icon, Meter, Segmented } from "@cortex/ui";
 import { REGIONS, STATUS_LABELS, type Episode, type MediaDetails, type MediaType, type Provider, type SeasonSummary, type TrackStatus } from "../shared/types";
 import { genrePath, MediaRow, personPath, Poster, ProviderLogos, QuickAddMenu, TrailerModal, useGridColumns, useImg, year } from "./components";
-import { libApi, markWatched, useConfig, useDetails, useEntryMap, useEvents, useLibMutation, usePrefs, useProviders, useSeason } from "./data";
+import { libApi, markWatched, useConfig, useDetails, useEntryMap, useEvents, useLibMutation, usePrefs, useProviders, useQueueToggle, useSeason } from "./data";
 import { Frame } from "./views";
 
 const fmtRuntime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
+/** "Released 3 Mar 2024", "Out 14 Jun 2027", "First aired 2 Oct 2019", or "Release date TBA". */
+function releaseLabel(d: MediaDetails): string {
+  if (!d.releaseDate) return "Release date TBA";
+  const future = d.releaseDate > new Date().toISOString().slice(0, 10);
+  if (d.mediaType === "tv") return `${future ? "Premieres" : "First aired"} ${fmtDate(d.releaseDate)}`;
+  return `${future ? "Out" : "Released"} ${fmtDate(d.releaseDate)}`;
+}
+
 const fmtDate = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "TBA");
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -31,6 +39,7 @@ function Detail({ d }: { d: MediaDetails }) {
     return s === "completed" ? markWatched(d) : libApi.setStatus(d.mediaType, d.id, s);
   });
   const rate = useLibMutation((r: number | null) => libApi.rate(d.mediaType, d.id, r));
+  const queue = useQueueToggle(d, entry);
   const backdrop = img(d.backdropPath, "w1280");
 
   return (
@@ -46,9 +55,10 @@ function Detail({ d }: { d: MediaDetails }) {
             </h1>
             <div className="wl-facts">
               <span>{d.mediaType === "movie" ? "Movie" : "TV"}</span>
+              <span title="Release date">{releaseLabel(d)}</span>
               {d.runtime > 0 && <span>{d.mediaType === "tv" ? `${fmtRuntime(d.runtime)} / episode` : fmtRuntime(d.runtime)}</span>}
               {d.mediaType === "tv" && d.numberOfEpisodes !== null && <span>{d.seasons.filter((s) => s.seasonNumber > 0).length} seasons · {d.numberOfEpisodes} episodes</span>}
-              {d.status && <span>{d.status}</span>}
+              {d.status && !(d.mediaType === "movie" && d.status === "Released") && <span>{d.status}</span>}
               {d.rating > 0 && <span className="wl-rating">★ {d.rating.toFixed(1)} TMDB</span>}
             </div>
             {d.genres.length > 0 && (
@@ -83,6 +93,9 @@ function Detail({ d }: { d: MediaDetails }) {
               />
               <Button variant="secondary" icon="list" onClick={(e) => setListAnchor(e.currentTarget)}>
                 Lists
+              </Button>
+              <Button variant={queue.queued ? "primary" : "secondary"} icon={queue.queued ? "check" : "plus"} aria-pressed={queue.queued} disabled={queue.busy} onClick={queue.toggle} title={queue.queued ? "Remove from Up next" : "Add to Up next"}>
+                Up next
               </Button>
               {entry && (
                 <label className="wl-rate">
@@ -252,7 +265,7 @@ function TvProgress({ d }: { d: MediaDetails }) {
         </Button>
       </header>
       {aired > 0 && (
-        <Meter value={watchedMain} max={aired} segments={40} tone={watchedMain >= aired ? "positive" : "accent"} label="Progress" valueLabel={`${watchedMain} / ${aired} aired`} height={10} />
+        <Meter value={watchedMain} max={aired} segments={Math.min(aired, 50)} tone={watchedMain >= aired ? "positive" : "accent"} label="Progress" valueLabel={`${watchedMain} / ${aired} aired`} height={10} />
       )}
       {d.nextEpisode && (
         <p className="wl-muted wl-small">

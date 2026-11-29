@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useDialog, useRouter } from "@cortex/core";
 import { Badge, Button, Icon } from "@cortex/ui";
 import { isCaughtUp, STATUS_LABELS, type LibraryEntry, type MediaSummary, type MediaType, type TrackStatus } from "../shared/types";
-import { libApi, markWatched, useConfig, useDetails, useEntryMap, useGenreNames, useLibMutation, useLibrary, usePrefs, useProviders, useWatchedFilter } from "./data";
+import { libApi, markWatched, useConfig, useDetails, useEntryMap, useGenreNames, useLibMutation, useLibrary, usePrefs, useProviders, useQueueToggle, useWatchedFilter } from "./data";
 
 export const BASE = "/watchlist";
 export const titlePath = (m: { mediaType: MediaType; id: number }) => `${BASE}/${m.mediaType}/${m.id}`;
@@ -96,6 +96,7 @@ export function QuickAddMenu({ media, entry, anchor, onClose }: { media: MediaSu
     await libApi.addToList(id, { mediaType: media.mediaType, tmdbId: media.id, title: media.title, posterPath: media.posterPath, releaseDate: media.releaseDate });
   });
   const busy = setStatus.isPending || remove.isPending;
+  const queue = useQueueToggle(media, entry);
 
   const item = (s: TrackStatus, icon: "bell" | "clock" | "check" | "x") => (
     <button type="button" role="menuitemradio" aria-checked={entry?.status === s} className={`wl-pop__item${entry?.status === s ? " is-on" : ""}`} disabled={busy} onClick={() => setStatus.mutate(s, { onSuccess: onClose })}>
@@ -118,6 +119,11 @@ export function QuickAddMenu({ media, entry, anchor, onClose }: { media: MediaSu
       {item("watching", "clock")}
       {item("completed", "check")}
       {(entry || media.mediaType === "tv") && item("dropped", "x")}
+      <div className="wl-pop__sep" />
+      <button type="button" role="menuitemcheckbox" aria-checked={queue.queued} className="wl-pop__item" disabled={queue.busy} onClick={() => (queue.toggle(), onClose())}>
+        <Icon name={queue.queued ? "x" : "list"} size={14} />
+        <span>{queue.queued ? "Remove from Up next" : "Add to Up next"}</span>
+      </button>
       <div className="wl-pop__sep" />
       <div className="cx-label wl-pop__label">Lists</div>
       {lists.map((l) => {
@@ -521,23 +527,11 @@ export function TrailerModal({ videoKey, title, onClose }: { videoKey: string; t
   );
 }
 
-/** Most segments drawn before the bar turns into one continuous fill. */
-const MAX_SEGMENTS = 50;
-
-/** Watched vs aired episodes: one segment per episode up to 50, then a plain bar. */
+/** Watched vs aired episodes on a poster: one solid bar (the title page shows each episode). */
 export function EpisodeProgress({ watched, aired }: { watched: number; aired: number }) {
-  const label = `${watched} of ${aired} episodes`;
-  if (aired > MAX_SEGMENTS)
-    return (
-      <span className="wl-card__progress" role="img" aria-label={label}>
-        <span style={{ width: `${Math.min(1, watched / aired) * 100}%` }} />
-      </span>
-    );
   return (
-    <span className="wl-card__progress wl-card__progress--segments" role="img" aria-label={label}>
-      {Array.from({ length: aired }, (_, i) => (
-        <i key={i} className={i < watched ? "is-on" : undefined} />
-      ))}
+    <span className="wl-card__progress" role="img" aria-label={`${watched} of ${aired} episodes`}>
+      <span style={{ width: `${Math.min(1, watched / aired) * 100}%` }} />
     </span>
   );
 }

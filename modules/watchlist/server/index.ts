@@ -106,6 +106,12 @@ const migrations = {
         .execute();
     },
   },
+  // "Up next": a title's place in the queue (null = not queued).
+  "0003_queue": {
+    async up(db: Kysely<any>) {
+      await db.schema.alterTable(T.entries).addColumn("queue_pos", "real").execute();
+    },
+  },
 };
 
 // ------------------------------------------------------------ TMDB access
@@ -215,6 +221,7 @@ const toEntry = (r: any, counts?: Map<string, { n: number; last: string }>): Lib
     updatedAt: r.updated_at,
     watchedCount: counts?.get(k)?.n ?? 0,
     lastWatchedAt: counts?.get(k)?.last ?? null,
+    queuePos: r.queue_pos === null || r.queue_pos === undefined ? null : num(r.queue_pos),
   };
 };
 
@@ -285,6 +292,8 @@ async function recomputeTv(ctx: ServerContext, uid: string, id: number) {
   const watched = new Set(eps.map((e) => `${e.season}x${e.episode}`)).size;
   const aired = entry.aired_episodes === null ? null : num(entry.aired_episodes);
   let status: TrackStatus = entry.status;
+  // Caught up leaves the queue.
+  if (aired && watched >= aired && entry.queue_pos !== null) await u.updateTable(T.entries).set({ queue_pos: null }).where("media_type", "=", "tv").where("tmdb_id", "=", id).execute();
   // Stopped shows stay stopped; logging an old episode doesn't revive them.
   if (status === "dropped") return;
   if (aired && watched >= aired) status = ["Ended", "Canceled"].includes(entry.show_status) ? "completed" : "watching";
@@ -529,9 +538,51 @@ function routes(ctx: ServerContext) {
         const has = await u.selectFrom(T.events).select("id").where("media_type", "=", "movie").where("tmdb_id", "=", id).limit(1).execute();
         if (!has.length) await u.insertInto(T.events, { id: newId(), media_type: "movie", tmdb_id: id, season: null, episode: null, watched_at: now(), runtime: entry.runtime }).execute();
       }
+      // Watched or stopped leaves the queue.
+      if ((b.data.status === "completed" || b.data.status === "dropped") && entry.queuePos !== null) {
+        await forUser(ctx.db, uid).updateTable(T.entries).set({ queue_pos: null }).where("media_type", "=", type).where("tmdb_id", "=", id).execute();
+        return c.json({ ...entry, queuePos: null });
+      }
       return c.json(entry);
     }),
   );
+
+  // ---- up next (the queue): entries with a queue_pos, smallest first
+  /** Adds a title to the end of the queue (filing it on the watchlist if it's new). */
+  app.post("/queue/:type/:id", (c) =>
+    guard(c, async () => {
+      const type = MEDIA.parse(c.req.param("type"));
+      const id = Number(c.req.param("id"));
+      const uid = c.get("userId");
+      const u = forUser(ctx.db, uid);
+      const has: any = await u.selectFrom(T.entries).select("status").where("media_type", "=", type).where("tmdb_id", "=", id).executeTakeFirst();
+      if (!has) await upsertEntry(ctx, uid, type, id, "watchlist");
+      const last: any = await u.selectFrom(T.entries).select((eb: any) => eb.fn.max("queue_pos").as("m")).executeTakeFirst();
+      await u.updateTable(T.entries).set({ queue_pos: num(last?.m) + 1 }).where("media_type", "=", type).where("tmdb_id", "=", id).execute();
+      return c.json({ ok: true });
+    }),
+  );
+
+  app.delete("/queue/:type/:id", async (c) => {
+    const type = MEDIA.parse(c.req.param("type"));
+    await forUser(ctx.db, c.get("userId")).updateTable(T.entries).set({ queue_pos: null }).where("media_type", "=", type).where("tmdb_id", "=", Number(c.req.param("id"))).execute();
+    return c.body(null, 204);
+  });
+
+  /** The whole queue in order, as "type:id" keys. Titles left out leave the queue. */
+  app.put("/queue", async (c) => {
+    const b = z.object({ order: z.array(z.string().regex(/^(movie|tv):\d+$/)).max(500) }).safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return bad(c, "Expected { order }");
+    await ctx.db.transaction().execute(async (trx) => {
+      const u = forUser(trx, c.get("userId"));
+      await u.updateTable(T.entries).set({ queue_pos: null }).where("queue_pos", "is not", null).execute();
+      for (const [i, k] of b.data.order.entries()) {
+        const [type, id] = k.split(":");
+        await u.updateTable(T.entries).set({ queue_pos: i + 1 }).where("media_type", "=", type).where("tmdb_id", "=", Number(id)).execute();
+      }
+    });
+    return c.json({ ok: true });
+  });
 
   app.patch("/library/:type/:id", async (c) => {
     const type = MEDIA.parse(c.req.param("type"));
@@ -576,7 +627,7 @@ function routes(ctx: ServerContext) {
       const at = typeof body.watchedAt === "string" && !Number.isNaN(Date.parse(body.watchedAt)) ? new Date(body.watchedAt).toISOString() : now();
       if (type === "movie") {
         await u.insertInto(T.events, { id: newId(), media_type: "movie", tmdb_id: id, season: null, episode: null, watched_at: at, runtime }).execute();
-        await u.updateTable(T.entries).set({ status: "completed", updated_at: now() }).where("media_type", "=", "movie").where("tmdb_id", "=", id).execute();
+        await u.updateTable(T.entries).set({ status: "completed", queue_pos: null, updated_at: now() }).where("media_type", "=", "movie").where("tmdb_id", "=", id).execute();
         return c.json({ ok: true });
       }
       const b = episodesBody.safeParse(body);
@@ -621,6 +672,8 @@ function routes(ctx: ServerContext) {
       const uid = c.get("userId");
       const body = await c.req.json().catch(() => ({}));
       const onlySeason = Number.isInteger(body.season) ? (body.season as number) : null;
+      // `upTo`: every season from 1 to this one (Discover's "Watched up to season N").
+      const upTo = Number.isInteger(body.upTo) ? (body.upTo as number) : null;
       const entry = await upsertEntry(ctx, uid, "tv", id);
       const d = await details(ctx, "tv", id);
       const u = forUser(ctx.db, uid);
@@ -629,7 +682,7 @@ function routes(ctx: ServerContext) {
       let added = 0;
       const t = now();
       for (const s of d.seasons) {
-        if (s.seasonNumber <= 0 || (onlySeason !== null && s.seasonNumber !== onlySeason)) continue;
+        if (s.seasonNumber <= 0 || (onlySeason !== null && s.seasonNumber !== onlySeason) || (upTo !== null && s.seasonNumber > upTo)) continue;
         const raw = await tmdb<any>(ctx, `/tv/${id}/season/${s.seasonNumber}`, {}, TTL.details);
         for (const e of (raw.episodes ?? []) as any[]) {
           if (!e.air_date || e.air_date > day || watched.has(`${s.seasonNumber}x${e.episode_number}`)) continue;

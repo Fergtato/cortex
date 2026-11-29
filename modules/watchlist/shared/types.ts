@@ -275,6 +275,8 @@ export interface LibraryEntry {
   /** TV: distinct episodes watched; movies: number of watches. */
   watchedCount: number;
   lastWatchedAt: string | null;
+  /** Place in "Up next" (smaller first); null when not queued. */
+  queuePos: number | null;
 }
 
 export interface WatchEvent {

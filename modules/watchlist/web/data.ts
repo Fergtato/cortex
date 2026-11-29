@@ -179,6 +179,11 @@ export const libApi = {
   watchMovie: (id: number) => api(`${W}/library/movie/${id}/watch`, { method: "POST", json: {} }),
   watchEpisodes: (id: number, episodes: { season: number; episode: number }[]) => api(`${W}/library/tv/${id}/watch`, { method: "POST", json: { episodes } }),
   unwatchEpisodes: (id: number, episodes: { season: number; episode: number }[]) => api(`${W}/library/tv/${id}/unwatch`, { method: "POST", json: { episodes } }),
+  /** Marks seasons 1…upTo watched (Discover's quick progress). */
+  markUpTo: (id: number, upTo: number) => api<{ added: number }>(`${W}/library/tv/${id}/mark-all`, { method: "POST", json: { upTo } }),
+  queueAdd: (type: MediaType, id: number) => api(`${W}/queue/${type}/${id}`, { method: "POST" }),
+  queueRemove: (type: MediaType, id: number) => api(`${W}/queue/${type}/${id}`, { method: "DELETE" }),
+  queueOrder: (order: string[]) => api(`${W}/queue`, { method: "PUT", json: { order } }),
   markAll: (id: number, season?: number) => api<{ added: number }>(`${W}/library/tv/${id}/mark-all`, { method: "POST", json: season === undefined ? {} : { season } }),
   deleteEvent: (id: string) => api(`${W}/events/${id}`, { method: "DELETE" }),
   createList: (name: string) => api<{ id: string }>(`${W}/lists`, { method: "POST", json: { name } }),
@@ -188,6 +193,19 @@ export const libApi = {
     api(`${W}/lists/${listId}/items`, { method: "PUT", json: m }),
   removeFromList: (listId: string, type: MediaType, tmdbId: number) => api(`${W}/lists/${listId}/items/${type}/${tmdbId}`, { method: "DELETE" }),
 };
+
+/** "Up next": queued library entries in order. */
+export function useQueue(): LibraryEntry[] {
+  const lib = useLibrary();
+  return useMemo(() => (lib.data?.entries ?? []).filter((e) => e.queuePos !== null).sort((a, b) => a.queuePos! - b.queuePos!), [lib.data]);
+}
+
+/** Add to / remove from "Up next", for menus and the title page. */
+export function useQueueToggle(m: { mediaType: MediaType; id: number }, entry?: LibraryEntry) {
+  const queued = entry?.queuePos !== null && entry?.queuePos !== undefined;
+  const toggle = useLibMutation(() => (queued ? libApi.queueRemove(m.mediaType, m.id) : libApi.queueAdd(m.mediaType, m.id)));
+  return { queued, toggle: () => toggle.mutate(undefined), busy: toggle.isPending };
+}
 
 /** "Watched" for a whole title: movies log a viewing; TV marks every aired episode (smart status follows). */
 export async function markWatched(m: { mediaType: MediaType; id: number }) {
