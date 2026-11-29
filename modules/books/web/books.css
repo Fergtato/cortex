@@ -1,0 +1,111 @@
+/* Books (bk-*). Cards follow Watchlist's poster cards; the shelves are Books' own. */
+
+.bk-page { display: flex; flex-direction: column; gap: var(--space-6); }
+.bk-muted { margin: 0; color: var(--ink-300); font-size: 13px; }
+.bk-credit { margin: var(--space-3) 0 0; color: var(--ink-300); font: var(--text-data); font-size: 11px; }
+.bk-row { display: flex; flex-direction: column; gap: var(--space-3); }
+.bk-searchbox { width: min(260px, 50vw); }
+
+/* ---------- covers and cards ---------- */
+.bk-cover {
+  position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden;
+  background: var(--bg-400); border: 1px solid var(--line-100); border-radius: var(--radius-sm);
+}
+.bk-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bk-cover__blank {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: var(--space-3);
+  color: var(--ink-200); text-align: center; font-size: 12px;
+}
+.bk-cover__blank strong { font-family: var(--font-serif, serif); font-size: 14px; font-weight: 600; color: var(--ink-100); line-height: 1.25; }
+.bk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--space-5) var(--space-3); }
+.bk-card { position: relative; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.bk-card__hit { position: relative; display: block; width: 100%; padding: 0; background: none; border: 0; cursor: pointer; color: inherit; border-radius: var(--radius-sm); }
+.bk-card__hit:hover .bk-cover { border-color: var(--line-300); }
+.bk-card__status { position: absolute; left: 6px; bottom: 12px; }
+.bk-card__status .cx-badge { background: color-mix(in srgb, var(--bg-000) 78%, transparent); backdrop-filter: blur(4px); }
+.bk-card__status .cx-badge--accent { color: var(--accent); }
+.bk-card__status .cx-badge--positive { color: var(--positive); }
+.bk-card__actions { position: absolute; right: 6px; top: 6px; display: flex; flex-direction: column; gap: 2px; opacity: 0; transition: opacity .12s ease; }
+.bk-card:hover .bk-card__actions, .bk-card__actions:focus-within { opacity: 1; }
+@media (hover: none) { .bk-card__actions { opacity: 1; } }
+.bk-card__btn {
+  width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
+  background: color-mix(in srgb, var(--bg-000) 82%, transparent); backdrop-filter: blur(4px);
+  border: 1px solid var(--line-200); border-radius: var(--radius-xs); color: var(--ink-200); cursor: pointer;
+}
+.bk-card__btn:hover:not(:disabled) { background: var(--bg-300); color: var(--ink-100); border-color: var(--line-300); }
+.bk-card__btn.is-on { background: var(--ink-100); border-color: var(--ink-100); color: var(--bg-000); }
+.bk-card__meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bk-card__title { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-card__sub { font: var(--text-data); color: var(--ink-300); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-card--skeleton { aspect-ratio: 2 / 3; background: var(--bg-300); border-radius: var(--radius-sm); }
+.bk-progress { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 4px; background: color-mix(in srgb, var(--bg-000) 70%, transparent); border-radius: 2px; overflow: hidden; }
+.bk-progress > span { display: block; height: 100%; background: var(--accent); }
+.bk-progress--inline { position: static; width: min(240px, 100%); background: var(--bg-400); }
+
+/* ---------- currently reading ---------- */
+.bk-reading { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.bk-reading__row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--line-100); }
+.bk-reading__row:first-child { border-top: 0; }
+.bk-reading__open { display: flex; align-items: center; gap: var(--space-3); flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bk-reading__cover { width: 40px; flex: none; }
+.bk-reading__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bk-reading__text strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-reading__pages { display: flex; align-items: center; gap: 6px; flex: none; }
+.bk-reading__pages .cx-input { width: 64px; text-align: right; }
+.bk-reading--widget { height: 100%; overflow: auto; }
+
+/* ---------- book page ---------- */
+.bk-detail { display: grid; grid-template-columns: minmax(140px, 240px) 1fr; gap: var(--space-6); align-items: start; }
+.bk-detail__cover { width: 100%; }
+.bk-detail__info { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.bk-detail__title { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 600; }
+.bk-detail__authors { margin: 0; color: var(--ink-200); font-size: 15px; }
+.bk-detail__desc { margin: 0; max-width: 70ch; color: var(--ink-200); font-size: 14px; line-height: 1.6; white-space: pre-line; }
+.bk-facts { display: flex; flex-wrap: wrap; gap: var(--space-3); color: var(--ink-300); font: var(--text-data); }
+.bk-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.bk-tracking { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; padding: var(--space-3) 0; border-top: 1px solid var(--line-100); border-bottom: 1px solid var(--line-100); }
+.bk-field { display: flex; flex-direction: column; gap: 4px; }
+.bk-field .cx-input { width: 140px; }
+.bk-stars { display: flex; gap: 2px; }
+.bk-star { padding: 2px; border: 0; background: none; color: var(--ink-300); cursor: pointer; border-radius: var(--radius-xs); }
+.bk-star.is-on { color: var(--accent); }
+.bk-star.is-on svg { fill: currentColor; }
+.bk-subjects { display: flex; flex-wrap: wrap; gap: 6px; }
+.bk-subject { padding: 2px 8px; border: 1px solid var(--line-200); border-radius: var(--radius-xs); background: none; color: var(--ink-200); font-size: 12px; cursor: pointer; }
+.bk-subject:hover { border-color: var(--line-300); color: var(--ink-100); }
+.bk-ol-link { align-self: flex-start; }
+@media (max-width: 640px) {
+  .bk-detail { grid-template-columns: 1fr; }
+  .bk-detail__cover { width: min(200px, 60vw); }
+  .bk-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: var(--space-4) var(--space-2); }
+}
+
+/* ---------- shelves ---------- */
+.bk-shelfgroup { display: flex; flex-direction: column; gap: var(--space-3); }
+/* Fixed-height slots so every wrapped row ends on a shelf line. */
+.bk-shelf {
+  --slot: 232px;
+  display: flex; flex-wrap: wrap; align-items: flex-end; padding: 0 var(--space-2);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--slot) - 10px), var(--line-300) calc(var(--slot) - 10px) calc(var(--slot) - 2px), transparent calc(var(--slot) - 2px) var(--slot));
+}
+.bk-slot { height: var(--slot); display: flex; align-items: flex-end; padding: 0 1px 10px; }
+.bk-spine {
+  --spine: var(--bg-400);
+  --spine-ink: var(--ink-100);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 10px 0 8px; overflow: hidden; cursor: pointer;
+  background: var(--spine); color: var(--spine-ink);
+  border: 1px solid color-mix(in oklab, var(--spine) 75%, #000); border-radius: 2px 2px 1px 1px;
+  transition: transform .12s ease;
+}
+@supports (color: oklch(from red l c h)) {
+  .bk-spine { --spine-ink: oklch(from var(--spine) clamp(0, (0.68 - l) * 1000, 1) 0 0); }
+}
+.bk-spine:hover, .bk-spine:focus-visible { transform: translateY(-6px); }
+.bk-spine__title, .bk-spine__author { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bk-spine__title { flex: 1; min-height: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.01em; }
+.bk-spine__author { font: var(--text-data); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; max-height: 40%; }
+@media (prefers-reduced-motion: reduce) { .bk-spine { transition: none; } }
+/* Small thumbnails without a cover just show the blank. */
+.bk-reading__cover .bk-cover__blank { display: none; }

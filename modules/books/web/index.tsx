@@ -1,0 +1,57 @@
+import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { api, PageFrame, type CortexModule, type ModuleBackup, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
+import { useLibrary } from "./data";
+
+/*
+ * Books: like Watchlist, for reading. Search Open Library, file books as
+ * want to read / reading / read / stopped, track pages and dates, and see
+ * what you've read standing on shelves. Views and widgets are lazy.
+ */
+
+const views = () => import("./views");
+const LazySidebar = lazy(() => views().then((m) => ({ default: m.BooksSidebar })));
+const LazyPage = lazy(() => views().then((m) => ({ default: m.BooksPage })));
+
+function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode = null) {
+  return (props: P) => (
+    <Suspense fallback={fallback}>
+      <C {...props} />
+    </Suspense>
+  );
+}
+
+const ReadingWidget = lazy(() => import("./widgets").then((m) => ({ default: m.ReadingWidget as ComponentType<WidgetProps> })));
+
+const widgets: WidgetDef[] = [{ type: "books.reading", label: "Currently reading", icon: "book", defaultSize: { w: 4, h: 3 }, defaultConfig: {}, Component: ReadingWidget }];
+
+interface BooksBackup {
+  library?: unknown[];
+}
+
+const backup: ModuleBackup = {
+  useBackup: () => {
+    const q = useLibrary();
+    const qc = useQueryClient();
+    return {
+      ready: q.isSuccess,
+      summary: q.data ? `${q.data.length} books` : "",
+      exportData: () => api<BooksBackup>("/books/backup"),
+      importData: async (data, mode) => {
+        await api("/books/backup", { method: "POST", json: { mode, data } });
+        await qc.invalidateQueries({ queryKey: ["books"] });
+      },
+    };
+  },
+  describe: (data) => `${(data as BooksBackup)?.library?.length ?? 0} books`,
+};
+
+export const booksModule: CortexModule = {
+  id: "books",
+  name: "Books",
+  icon: "book",
+  Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),
+  Page: withSuspense<ModuleViewProps>(LazyPage, <PageFrame crumbs={["Books"]} />),
+  widgets,
+  backup,
+};

@@ -81,6 +81,7 @@ const PATHS = {
   "folder-plus": "M3 6h6l2 2h10v11H3z M12 11v5 M9.5 13.5h5",
   hash: "M9 4L7 20 M17 4l-2 16 M4 9h16 M3 15h16",
   "check-square": "M4 4h16v16H4z M8 12l3 3 5-6",
+  book: "M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z",
 } as const;
 
 export type IconName = keyof typeof PATHS;
