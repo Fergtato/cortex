@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { newId } from "@cortex/core";
 import { isAttached, type BoardData, type Color, type Edge, type End, type Item, type ShapeKind, type Side } from "../../shared/types";
-import { arrowHead, boundsOf, css, edgeGeom, intersects, itemAt, nearestSide, sidePoint, smoothPath, snap, textCss, tint, toWorld, zoomAt, type Box, type EdgeGeom, type Pt, type Viewport } from "./geometry";
+import { arrowHead, boundsOf, css, edgeGeom, intersects, itemAt, nearestSide, sidePoint, smoothPath, snap, onColor, textCss, toWorld, zoomAt, type Box, type EdgeGeom, type Pt, type Viewport } from "./geometry";
 import { defaultItem, KINDS } from "./items";
 import { withDefaults, type StyleDefaults } from "./defaults";
 import { addContent, frameContents, maxZ, minZ, updateEdges, updateItems, type EditorApi, type EditorState } from "./state";
@@ -760,8 +760,8 @@ function EdgeLabelEdit({ edge, api, onDone }: { edge: Edge; api: EditorApi; onDo
 /** A line label's look: whole-label text style and an optional highlight. */
 function labelCss(ed: Edge): React.CSSProperties {
   const c = textCss(ed, ed.size ?? 13);
-  const bg = ed.highlight && ed.highlight !== "none" ? tint(ed.highlight, 40) : undefined;
-  return { ...c, lineHeight: 1.4, background: bg };
+  const hl = ed.highlight && ed.highlight !== "none" ? ed.highlight : undefined;
+  return { ...c, color: c.color ?? (hl ? onColor(hl) : undefined), lineHeight: 1.4, background: hl ? css(hl) : undefined };
 }
 
 /** The stroke being drawn, in the style it will be saved with. */

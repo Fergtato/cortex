@@ -247,6 +247,15 @@ export function AppearanceSettings() {
             <Row label="Density">
               <Segmented size="sm" aria-label="Density" options={[{ value: DEFAULT, label: "Theme" }, ...DENSITIES.map((v) => ({ value: v, label: LABEL[v] }))]} {...choose("density")} />
             </Row>
+            <Row label="Time format" hint="Auto follows your browser's language.">
+              <Segmented
+                size="sm"
+                aria-label="Time format"
+                options={[{ value: "auto", label: "Auto" }, { value: "12", label: "12-hour" }, { value: "24", label: "24-hour" }]}
+                value={settings.timeFormat ?? "auto"}
+                onChange={(v) => update({ timeFormat: v === "auto" ? undefined : (v as "12" | "24") })}
+              />
+            </Row>
             <Row label="Retro effects" hint="CRT glow and scanlines, on themes that have them.">
               <Segmented size="sm" aria-label="Retro effects" options={[{ value: DEFAULT, label: "Theme" }, { value: "off", label: "Off" }]} {...choose("effects")} />
             </Row>

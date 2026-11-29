@@ -1,3 +1,4 @@
+import { formatClock } from "@cortex/core";
 import { addDaysW, isDate, localWall, wallMs } from "../shared/time";
 import type { Occurrence } from "../shared/types";
 
@@ -53,5 +54,5 @@ export function daysCovered(o: LocalOcc): string[] {
 }
 
 export const hhmm = (s: string) => s.slice(11, 16);
-/** "09:00" → "9:00", keeping 24-hour time. */
-export const shortTime = (t: string) => t.replace(/^0(\d)/, "$1");
+/** "09:00" → "9:00" or "9am", in the person's time format. */
+export const shortTime = (t: string) => formatClock(t);

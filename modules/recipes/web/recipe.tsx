@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { PageFrame, StoredImg, useDialog, useRouter } from "@cortex/core";
+import { formatClock, PageFrame, StoredImg, useDialog, useRouter } from "@cortex/core";
 import { Button, Checkbox, Icon, Segmented } from "@cortex/ui";
 import { formatIngredientAmount, formatMinutes, schedule, totalMinutes, type Recipe, type ScheduledStep } from "../shared/types";
 import { hasPhoto, Hero } from "./hero";
@@ -295,7 +295,7 @@ export function Highlight({ text, names }: { text: string; names: string[] }) {
 const clock = (base: Date | null, min: number) => {
   if (!base) return `+${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
   const d = new Date(base.getTime() + min * 60_000);
-  return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return formatClock(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
 };
 
 function tickStep(total: number) {

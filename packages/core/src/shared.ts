@@ -24,6 +24,8 @@ export interface UserSettings {
   customThemes: Record<string, unknown>;
   /** Module ids the person has switched off. */
   disabledModules: string[];
+  /** Clock times: follow the locale, or force 12- or 24-hour. */
+  timeFormat?: "auto" | "12" | "24";
   /** App rail order as module ids. Apps missing from it (newly added) follow in registry order. */
   appOrder?: string[];
   /** Per-module preferences, keyed by module id (e.g. `finance.baseCurrency`). */

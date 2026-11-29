@@ -264,6 +264,29 @@ export const css = (c: Color | "none") => (c === "none" ? "transparent" : c.star
 /** A soft fill of a colour over the board's surface. */
 export const tint = (c: Color | "none", pct = 18) => (c === "none" ? "transparent" : `color-mix(in srgb, ${css(c)} ${pct}%, var(--bg-300))`);
 
+/**
+ * Text that reads on a solid fill of `c`: black or white. Fixed colours are
+ * worked out here; theme colours use CSS relative colour (browsers without it
+ * keep the inherited ink).
+ */
+export function onColor(c: Color | "none"): string | undefined {
+  if (c === "none") return undefined;
+  if (c.startsWith("#") && HEX_RE.test(c)) {
+    const n = c.length === 4 ? c.slice(1).split("").map((x) => parseInt(x + x, 16)) : [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+    const lin = n.map((v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    const L = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+    // Pick whichever of black or white has the better contrast.
+    return (L + 0.05) / 0.05 > 1.05 / (L + 0.05) ? "#111111" : "#ffffff";
+  }
+  return `oklch(from ${css(c)} clamp(0, (0.68 - l) * 1000, 1) 0 0)`;
+}
+
+/** The edge of a solid fill: the same colour, a little darker. */
+export const edgeOf = (c: Color | "none") => (c === "none" ? "transparent" : `color-mix(in srgb, ${css(c)} 82%, #000)`);
+
 /** Smooth SVG path through flat [x, y, …] points (quadratic midpoints). */
 export function smoothPath(pts: number[]): string {
   if (pts.length < 4) return pts.length === 2 ? `M${pts[0]} ${pts[1]}l0.01 0` : "";

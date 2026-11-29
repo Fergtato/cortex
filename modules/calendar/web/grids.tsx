@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from "react";
-import { useDialog, useRouter, type AgendaItem } from "@cortex/core";
+import { formatHour, useDialog, useRouter, type AgendaItem } from "@cortex/core";
 import { Icon, type IconName } from "@cortex/ui";
 import { addDaysW, addMinutes, minutesBetween, wallMs } from "../shared/time";
 import { CALENDAR_SOURCES, type Calendar, type EditScope } from "../shared/types";
@@ -388,7 +388,7 @@ export function TimeGrid({ date, days: count, occs, agenda, calendars, onOpen, o
           <div className="cal-time__gutter cal-time__hours" aria-hidden>
             {Array.from({ length: 24 }, (_, h) => (
               <span key={h} style={{ top: h * HOUR }}>
-                {h ? `${h}:00` : ""}
+                {h ? formatHour(h) : ""}
               </span>
             ))}
           </div>

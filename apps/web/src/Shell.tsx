@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { splitPath, useRouter, useSettings } from "@cortex/core";
+import { setTimeFormat, splitPath, useRouter, useSettings } from "@cortex/core";
 import { AppRail, Button, type RailApp } from "@cortex/ui";
 import { HOME_ID, orderModules } from "./modules";
 import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
@@ -39,6 +39,7 @@ function readLast(): Record<string, string> {
 export function Shell() {
   const { path, search, navigate, replaced } = useRouter();
   const { settings } = useSettings();
+  setTimeFormat(settings.timeFormat);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Wide screens can hide the sidebar for good (remembered per device); narrow
   // screens always start hidden and open it as an overlay.

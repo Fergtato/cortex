@@ -6,8 +6,8 @@
 @import "./compat.css";
 
 /* v0's decorative accent is ink inside trees (one signal colour). */
-.tree, .db-list, .tree-menu { --accent: var(--ink-100); --accent-dim: var(--bg-400); }
-.tree button, .db-list button, .tree-menu button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+.tree, .db-list, .tree-menu, .notes-folder { --accent: var(--ink-100); --accent-dim: var(--bg-400); }
+.tree button, .db-list button, .tree-menu button, .notes-folder__row button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
 
 /* ---------- tree ---------- */
 .tree {

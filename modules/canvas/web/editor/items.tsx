@@ -3,7 +3,7 @@ import { storedSrc } from "@cortex/core";
 import { LazyIcon } from "@cortex/icons/lazy";
 import { Icon, type IconName } from "@cortex/ui";
 import type { Item, ItemKind, ShapeKind } from "../../shared/types";
-import { css, shapePath, smoothPath, textCss, tint, type Pt } from "./geometry";
+import { css, edgeOf, onColor, shapePath, smoothPath, textCss, tint, type Pt } from "./geometry";
 
 /*
  * Item kinds. Each kind registers how it looks, its default size and which
@@ -71,9 +71,12 @@ function TextEdit({ value, onText, onDone, className, style }: { value: string; 
 /* ------------------------------------------------------------------ views */
 
 const NoteView = memo(function NoteView({ item, editing, onText, onDoneEditing }: ItemViewProps<Extract<Item, { kind: "note" }>>) {
-  const style = textCss(item, item.size);
+  // The note is the colour picked (a plain "ink" note stays a soft paper).
+  const plain = item.color === "ink";
+  const t = textCss(item, item.size);
+  const style = { ...t, color: t.color ?? (plain ? undefined : onColor(item.color)) };
   return (
-    <div className="cv-note" style={{ background: tint(item.color, item.color === "ink" ? 6 : 30), borderColor: tint(item.color, 55) }}>
+    <div className="cv-note" style={plain ? { background: tint(item.color, 6), borderColor: tint(item.color, 55) } : { background: css(item.color), borderColor: edgeOf(item.color) }}>
       {editing ? <TextEdit value={item.text} onText={(t) => onText(item.id, t)} onDone={onDoneEditing} className="cv-note__text" style={style} /> : <div className="cv-note__text" style={style}>{item.text || <span className="cv-placeholder">Note</span>}</div>}
     </div>
   );
@@ -81,14 +84,16 @@ const NoteView = memo(function NoteView({ item, editing, onText, onDoneEditing }
 
 const TextView = memo(function TextView({ item, editing, onText, onDoneEditing, onMeasure }: ItemViewProps<Extract<Item, { kind: "text" }>>) {
   const ref = useRef<HTMLDivElement>(null);
-  const style = { ...textCss({ ...item, ink: undefined }, item.size), textAlign: item.align, color: css(item.color) };
   const hl = item.highlight && item.highlight !== "none";
+  // Default ink on a highlight switches to whatever reads on it.
+  const color = hl && item.color === "ink" ? onColor(item.highlight!) : css(item.color);
+  const style = { ...textCss({ ...item, ink: undefined }, item.size), textAlign: item.align, color };
   useLayoutEffect(() => {
     const el = ref.current;
     if (el && Math.abs(el.offsetHeight - item.h) > 1) onMeasure(item.id, el.offsetHeight);
   });
   return (
-    <div ref={ref} className={`cv-text${hl ? " has-bg" : ""}`} style={{ ...style, background: hl ? tint(item.highlight!, 40) : undefined }}>
+    <div ref={ref} className={`cv-text${hl ? " has-bg" : ""}`} style={{ ...style, background: hl ? css(item.highlight!) : undefined }}>
       {editing ? (
         <>
           {/* The hidden copy keeps the box sized while typing. */}
@@ -104,13 +109,15 @@ const TextView = memo(function TextView({ item, editing, onText, onDoneEditing, 
 
 const ShapeView = memo(function ShapeView({ item, editing, onText, onDoneEditing }: ItemViewProps<Extract<Item, { kind: "shape" }>>) {
   const sw = 2;
+  const t = textCss(item, item.size);
+  const label = { ...t, color: t.color ?? onColor(item.fill) };
   return (
     <div className="cv-shape">
       <svg className="cv-shape__svg" width={item.w} height={item.h} viewBox={`${-sw} ${-sw} ${item.w + sw * 2} ${item.h + sw * 2}`} preserveAspectRatio="none">
-        <path d={shapePath(item.shape, item.w, item.h)} style={{ fill: tint(item.fill, 22), stroke: css(item.stroke) }} strokeWidth={sw} strokeDasharray={item.dash ? "8 6" : undefined} vectorEffect="non-scaling-stroke" />
+        <path d={shapePath(item.shape, item.w, item.h)} style={{ fill: css(item.fill), stroke: css(item.stroke) }} strokeWidth={sw} strokeDasharray={item.dash ? "8 6" : undefined} vectorEffect="non-scaling-stroke" />
       </svg>
-      <div className="cv-shape__label" style={{ ...textCss(item, item.size), padding: labelPad(item.shape), justifyContent: JUSTIFY[item.align ?? "center"] }}>
-        {editing ? <TextEdit value={item.text} onText={(t) => onText(item.id, t)} onDone={onDoneEditing} className="cv-shape__input" style={textCss(item, item.size)} /> : item.text}
+      <div className="cv-shape__label" style={{ ...label, padding: labelPad(item.shape), justifyContent: JUSTIFY[item.align ?? "center"] }}>
+        {editing ? <TextEdit value={item.text} onText={(t) => onText(item.id, t)} onDone={onDoneEditing} className="cv-shape__input" style={label} /> : item.text}
       </div>
     </div>
   );

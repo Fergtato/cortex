@@ -1027,8 +1027,7 @@
 .notes-top-picker .icon-picker { top: calc(100% + 4px); left: auto; right: 0; max-width: calc(100vw - 32px); }
 .notes-badge { font: var(--text-label); text-transform: uppercase; letter-spacing: .08em; color: var(--accent); border: 1px solid var(--line-200); border-radius: var(--radius-xs); padding: 1px 6px; }
 .notes-side .cx-side__list { margin-bottom: var(--space-2); }
-.notes-folder__row { padding-left: 8px; font-weight: 500; }
-.notes-folder__empty { padding-left: 30px; }
+.notes-folder__row { padding-left: 8px; font-weight: 600; }
 .notes-smart { list-style: none; margin: 0; padding: 0; max-width: 760px; }
 .notes-smart__row {
   width: 100%; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2);

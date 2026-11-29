@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, Sidebar } from "@cortex/ui";
+import { Button, InlineRename, Sidebar } from "@cortex/ui";
 import "./notes.css";
 import { useStoreContext } from "./context";
 import type { Folder, Page } from "./types";
@@ -117,6 +117,7 @@ export function NotesSidebar({ subpath }: ModuleViewProps) {
   const setPending = useOpenWhenRouted();
   const newPage = useNewPage();
   const smart = smartOf(subpath);
+  const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
   const all = Object.values(store.pages);
   const tree = (folderId: string | null, root = false) => (
     <PageTree
@@ -154,14 +155,14 @@ export function NotesSidebar({ subpath }: ModuleViewProps) {
       </ul>
       <SectionHead label="Pages">
         <Button size="sm" variant="ghost" icon="plus" aria-label="New page" title="New page" onClick={() => void newPage()} />
-        <Button size="sm" variant="ghost" icon="folder-plus" aria-label="New folder" title="New folder" onClick={() => store.createFolder()} />
+        <Button size="sm" variant="ghost" icon="folder" aria-label="New folder" title="New folder" onClick={() => setRenamingFolder(store.createFolder())} />
       </SectionHead>
       {!store.loaded ? null : all.length === 0 && store.folders.length === 0 ? (
         <p className="notes-side-empty">No pages yet.</p>
       ) : (
         <PageDndProvider>
           {store.folders.map((f) => (
-            <FolderRow key={f.id} folder={f} onNewPage={() => void newPage(f.id)}>
+            <FolderRow key={f.id} folder={f} onNewPage={() => void newPage(f.id)} renaming={renamingFolder === f.id} onRenameEnd={() => setRenamingFolder(null)}>
               {tree(f.id)}
             </FolderRow>
           ))}
@@ -172,20 +173,23 @@ export function NotesSidebar({ subpath }: ModuleViewProps) {
   );
 }
 
-/** A sidebar folder: drop pages on it, rename, delete (its pages move out). */
-function FolderRow({ folder, onNewPage, children }: { folder: Folder; onNewPage: () => void; children: ReactNode }) {
+/** A sidebar folder: drop pages on it, rename, delete (its pages move out). Looks and behaves like a Lists folder. */
+function FolderRow({ folder, onNewPage, renaming, onRenameEnd, children }: { folder: Folder; onNewPage: () => void; renaming: boolean; onRenameEnd: () => void; children: ReactNode }) {
   const store = useStoreContext();
   const dialog = useDialog();
   const dnd = usePageDnd();
   const [open, setOpen] = useState(true);
   const [over, setOver] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [renamingHere, setRenamingHere] = useState(false);
+  const editing = renaming || renamingHere;
+  const endRename = () => (setRenamingHere(false), onRenameEnd());
   const count = store.rootsIn(folder.id).length;
   return (
     <div className="notes-folder">
       <div
         className={`tree-row notes-folder__row${over ? " drop-inside" : ""}`}
-        onClick={() => setOpen(!open)}
+        onClick={() => !editing && setOpen(!open)}
         onDragOver={(e) => {
           if (!dnd?.draggingId) return;
           e.preventDefault();
@@ -202,8 +206,22 @@ function FolderRow({ folder, onNewPage, children }: { folder: Folder; onNewPage:
       >
         <span className="tree-toggle">{open ? "▼" : "▶"}</span>
         <span className="tree-title">
-          <Icon name="folder" size={14} className="tree-icon" />
-          {folder.name || "Untitled folder"}
+          <Icon name={open ? "folder-open" : "folder"} size={14} className="tree-icon" />
+          {editing ? (
+            <InlineRename
+              value={folder.name}
+              className="db-rename-input"
+              onCommit={(name) => {
+                store.renameFolder(folder.id, name);
+                endRename();
+              }}
+              onCancel={endRename}
+            />
+          ) : (
+            <span title="Double-click to rename" onDoubleClick={(e) => (e.stopPropagation(), setRenamingHere(true))}>
+              {folder.name || "Untitled folder"}
+            </span>
+          )}
         </span>
         <span className="tree-actions">
           <button className="row-btn" title="New page in this folder" onClick={(e) => (e.stopPropagation(), onNewPage())}>
@@ -219,11 +237,10 @@ function FolderRow({ folder, onNewPage, children }: { folder: Folder; onNewPage:
                 <div className="tree-menu">
                   <button
                     className="tree-menu-item"
-                    onClick={async (e) => {
+                    onClick={(e) => {
                       e.stopPropagation();
                       setMenu(false);
-                      const name = await dialog.prompt("Rename folder:", folder.name);
-                      if (name?.trim()) store.renameFolder(folder.id, name.trim());
+                      setRenamingHere(true);
                     }}
                   >
                     Rename
@@ -245,7 +262,7 @@ function FolderRow({ folder, onNewPage, children }: { folder: Folder; onNewPage:
           </span>
         </span>
       </div>
-      {open && (count ? children : <p className="notes-side-empty notes-folder__empty">Empty. Drop a page here.</p>)}
+      {open && (count ? children : <p className="db-folder-empty">Empty. Drop a page here.</p>)}
     </div>
   );
 }
