@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from "react";
 import { useDialog, useRouter, type AgendaItem } from "@cortex/core";
-import { Icon } from "@cortex/ui";
+import { Icon, type IconName } from "@cortex/ui";
 import { addDaysW, addMinutes, minutesBetween, wallMs } from "../shared/time";
 import { CALENDAR_SOURCES, type Calendar, type EditScope } from "../shared/types";
-import { useCalendarActions } from "./api";
+import { useCalendarActions, usePrefs } from "./api";
 import { daysCovered, dayNum, hhmm, longDate, monthDays, shortMonth, shortTime, todayStr, WEEKDAYS, weekday, type LocalOcc } from "./dates";
 import type { Draft } from "./EventPanel";
 
@@ -12,6 +12,16 @@ import type { Draft } from "./EventPanel";
 const HOUR = 48;
 const SNAP = 15;
 const SOURCE_COLOR = Object.fromEntries(CALENDAR_SOURCES.map((s) => [s.id, s.color]));
+const SOURCE_ICON: Record<string, IconName> = Object.fromEntries(CALENDAR_SOURCES.map((s) => [s.id, s.icon]));
+
+/** A dot in the source colour, or the app's icon when the person chose icons. */
+export function SourceMark({ item }: { item: AgendaItem }) {
+  const { prefs } = usePrefs();
+  if (!prefs.appIcons) return <span className="cal-chip__dot" />;
+  // Watchlist episodes read "S2 E5"; films don't.
+  const icon = item.source === "watchlist" && /^S\d/.test(item.meta ?? "") ? "tv" : (SOURCE_ICON[item.source] ?? "calendar");
+  return <Icon name={icon} size={12} className="cal-chip__icon" />;
+}
 
 export interface ViewProps {
   date: string;
@@ -69,7 +79,7 @@ export function AgendaChip({ item, today, compact }: { item: AgendaItem; today: 
           {item.done && <Icon name="check" size={10} />}
         </button>
       ) : (
-        <span className="cal-chip__dot" />
+        <SourceMark item={item} />
       )}
       <button type="button" className="cal-chip__label" onClick={(e) => (e.stopPropagation(), item.href && navigate(item.href))}>
         {item.time && !compact && <span className="cal-chip__time">{shortTime(item.time)}</span>}

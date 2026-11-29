@@ -1,7 +1,9 @@
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import type { AppEnv, CortexServerModule, ServerContext } from "@cortex/core/server";
+import { forUser, textMatch, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
+import type { SearchHit } from "@cortex/core/server";
+import { describeRule } from "../shared/rrule";
 import { calendarCreate, calendarPatch, DAY, eventCreate, eventPatch, ID, scopeSchema } from "../shared/schema";
 import { CALENDAR_SOURCES } from "../shared/types";
 import { MAX_ICS_BYTES } from "../shared/ics";
@@ -105,6 +107,8 @@ function routes(ctx: ServerContext) {
     await svc(c).deleteCalendar(param(c));
     return c.json({ ok: true });
   });
+  // Opening Calendar (and an open page, every few minutes) catches up on due subscriptions.
+  app.post("/calendars/refresh-due", async (c) => c.json({ refreshed: await refreshDue(ctx, c.get("userId")) }));
   app.post("/calendars/:id/refresh", async (c) => c.json({ calendar: await svc(c).refresh(ctx, param(c)) }));
   app.post("/calendars/:id/import", async (c) => {
     const text = await c.req.text();
@@ -161,23 +165,62 @@ function routes(ctx: ServerContext) {
   return app;
 }
 
-/** Refreshes every subscription that's due. */
-async function refreshDue(ctx: ServerContext) {
-  const rows = (await ctx.db.selectFrom(T.calendars).select(["user_id", "id", "refresh_minutes", "last_refresh"]).where("kind", "=", "subscription").execute()) as any[];
+/** Refreshes every subscription that's due (one person's, or everyone's). Returns how many it fetched. */
+async function refreshDue(ctx: ServerContext, userId?: string) {
+  let q = ctx.db.selectFrom(T.calendars).select(["user_id", "id", "refresh_minutes", "last_refresh"]).where("kind", "=", "subscription");
+  if (userId) q = q.where("user_id", "=", userId);
+  const rows = (await q.execute()) as any[];
+  let n = 0;
   for (const r of rows) {
     const due = !r.last_refresh || Date.now() - Date.parse(r.last_refresh) >= (Number(r.refresh_minutes) || 60) * 60_000;
     if (!due) continue;
     try {
       await calendarService(ctx.db, r.user_id).refresh(ctx, r.id);
+      n++;
     } catch (e) {
       console.error("[calendar] refresh failed:", e instanceof Error ? e.message : e);
     }
   }
+  return n;
+}
+
+/** Global search: event titles and places. Overrides of a repeating event are left out (the series stands for them). */
+async function search(ctx: ServerContext, userId: string, q: string, limit: number): Promise<SearchHit[]> {
+  const rows = (await forUser(ctx.db, userId)
+    .selectFrom(T.events)
+    .select(["id", "title", "location", "start", "rrule", "calendar_id"])
+    .where("parent_id", "is", null)
+    .where((eb) => eb.or([textMatch("title", q), textMatch("location", q)]))
+    .orderBy("start", "desc")
+    .limit(limit)
+    .execute()) as { id: string; title: string; location: string; start: string; rrule: string | null }[];
+  const ql = q.toLowerCase();
+  return rows.map((r) => {
+    const day = r.start.slice(0, 10);
+    let when = r.start.length > 10 ? `${day} ${r.start.slice(11, 16)}` : day;
+    if (r.rrule) {
+      try {
+        when = describeRule(r.rrule, r.start);
+      } catch {
+        when = "Repeats";
+      }
+    }
+    return {
+      source: "calendar",
+      id: r.id,
+      title: r.title || "Untitled",
+      snippet: [when, r.location].filter(Boolean).join(" · "),
+      href: r.rrule ? `/calendar?view=agenda` : `/calendar?view=day&date=${day}`,
+      icon: "calendar",
+      score: (r.title ?? "").toLowerCase().includes(ql) ? 2 : 1,
+    };
+  });
 }
 
 export const calendarServer: CortexServerModule = {
   id: "calendar",
   migrations,
   routes,
-  jobs: [{ id: "refresh", everyMinutes: 15, run: refreshDue }],
+  search,
+  jobs: [{ id: "refresh", everyMinutes: 15, run: (ctx) => refreshDue(ctx).then(() => undefined) }],
 };

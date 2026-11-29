@@ -70,8 +70,8 @@ export interface Occurrence {
 export type EditScope = "this" | "following" | "all";
 
 export const CALENDAR_SOURCES = [
-  { id: "lists", label: "Lists", color: "blue" },
-  { id: "recipes", label: "Meals", color: "orange" },
-  { id: "watchlist", label: "Releases", color: "purple" },
+  { id: "lists", label: "Lists", color: "blue", icon: "checklist" },
+  { id: "recipes", label: "Meals", color: "orange", icon: "pot" },
+  { id: "watchlist", label: "Releases", color: "purple", icon: "film" },
 ] as const;
 export type SourceId = (typeof CALENDAR_SOURCES)[number]["id"];

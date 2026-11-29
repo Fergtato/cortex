@@ -197,7 +197,7 @@ export function EventPanel({ draft, calendars, onClose }: { draft: Draft; calend
             value={title}
             autoFocus={!occ}
             readOnly={readOnly}
-            placeholder={occ ? "Untitled" : "New event"}
+            placeholder="Add title"
             aria-label="Title"
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && void save()}

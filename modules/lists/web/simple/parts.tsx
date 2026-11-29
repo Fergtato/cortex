@@ -120,6 +120,7 @@ export function ItemMeta({
 const TOKEN_ICON: Record<QuickToken["kind"], "calendar" | "clock" | "repeat" | "tag" | "flag" | "pin"> = {
   date: "calendar",
   time: "clock",
+  duration: "clock",
   repeat: "repeat",
   label: "tag",
   priority: "flag",
@@ -294,6 +295,8 @@ function chipText(t: QuickToken, p: ReturnType<typeof quickAdd>, today: string):
       return p.dueDate ? describeDay(p.dueDate, today) : t.text;
     case "time":
       return p.dueTime ?? t.text;
+    case "duration":
+      return t.text;
     case "repeat":
       return p.repeat ? describeRepeat(p.repeat) : t.text;
     case "priority":

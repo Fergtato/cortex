@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, useModulePrefs, type AgendaItem } from "@cortex/core";
 import type { Calendar, CalendarEvent, EditScope, Occurrence, SourceId } from "../shared/types";
@@ -6,8 +7,10 @@ import type { Calendar, CalendarEvent, EditScope, Occurrence, SourceId } from ".
 
 export interface CalendarPrefs extends Record<string, unknown> {
   sources: Record<SourceId, boolean>;
+  /** Show other apps' items with the app's icon instead of a dot. */
+  appIcons?: boolean;
 }
-export const DEFAULT_PREFS: CalendarPrefs = { sources: { lists: true, recipes: true, watchlist: true } };
+export const DEFAULT_PREFS: CalendarPrefs = { sources: { lists: true, recipes: true, watchlist: true }, appIcons: false };
 
 export function usePrefs() {
   return useModulePrefs<CalendarPrefs>("calendar", DEFAULT_PREFS);
@@ -15,6 +18,39 @@ export function usePrefs() {
 
 export function useCalendars() {
   return useQuery({ queryKey: ["calendar", "calendars"], queryFn: () => api<{ calendars: Calendar[] }>("/calendar/calendars").then((r) => r.calendars) });
+}
+
+const LIVE_MS = 5 * 60_000;
+
+/**
+ * While Calendar is open: catch up on subscriptions that are due (on open,
+ * then every few minutes) and show what changed without a reload.
+ */
+export function useLiveSubscriptions() {
+  const qc = useQueryClient();
+  useEffect(() => {
+    let stop = false;
+    const tick = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const r = await api<{ refreshed: number }>("/calendar/calendars/refresh-due", { method: "POST" });
+        // The server job may have refreshed in the background too, so always re-read.
+        if (!stop) void qc.invalidateQueries({ queryKey: ["calendar"] });
+        return r;
+      } catch {
+        /* offline or signed out: try again next tick */
+      }
+    };
+    void tick();
+    const t = setInterval(() => void tick(), LIVE_MS);
+    const onVis = () => document.visibilityState === "visible" && void tick();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      stop = true;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [qc]);
 }
 
 export interface RangeData {

@@ -6,10 +6,12 @@ import "@cortex/ui/compat.css";
 import "./calendar.css";
 import { addDaysW } from "../shared/time";
 import { CALENDAR_SOURCES, type Calendar, type SourceId } from "../shared/types";
-import { useCalendarActions, useCalendars, usePrefs, useRange } from "./api";
+import { useCalendarActions, useCalendars, useLiveSubscriptions, usePrefs, useRange } from "./api";
 import { addMonths, dayNum, longDate, monthDays, monthLabel, shortMonth, startOfWeek, todayStr, toLocal, WEEKDAYS, type LocalOcc } from "./dates";
 import { EventPanel, type Draft } from "./EventPanel";
+import { QuickAddEvent } from "./QuickAdd";
 import { AgendaView, MonthView, TimeGrid } from "./grids";
+import type { IconName } from "@cortex/ui";
 
 /*
  * Calendar views. The address holds the view and date (?view=week&date=…),
@@ -56,6 +58,7 @@ export function CalendarPage(_props: ModuleViewProps) {
   const sources = useSources();
   const [from, to] = rangeOf(view, date);
   const range = useRange(from, to, today, sources);
+  useLiveSubscriptions();
   const occs = useMemo(() => (range.data?.occurrences ?? []).map(toLocal), [range.data]);
   const [draft, setDraft] = useState<Draft | null>(null);
 
@@ -137,9 +140,12 @@ export function CalendarPage(_props: ModuleViewProps) {
       }
     >
       <div className={`cal-page cal-page--${view}`}>
-        <h1 className="cal-title" aria-live="polite">
-          {title}
-        </h1>
+        <div className="cal-head">
+          <h1 className="cal-title" aria-live="polite">
+            {title}
+          </h1>
+          <QuickAddEvent calendars={calendars} date={date} onCreated={(start) => (start.slice(0, 10) < from || start.slice(0, 10) > to) && go({ date: start.slice(0, 10) })} />
+        </div>
         {view === "month" && <MonthView {...props} />}
         {view === "week" && <TimeGrid {...props} days={7} />}
         {view === "day" && <TimeGrid {...props} days={1} />}
@@ -217,6 +223,23 @@ function VisibleCheck({ color, visible, onChange }: { color: string; visible: bo
   );
 }
 
+const REFRESH_CHOICES: [number, string][] = [
+  [15, "Every 15 min"],
+  [60, "Hourly"],
+  [360, "Every 6 hours"],
+  [1440, "Daily"],
+];
+
+function updatedAgo(iso: string | null): string {
+  if (!iso) return "Not updated yet";
+  const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
+  if (min < 1) return "Updated just now";
+  if (min < 60) return `Updated ${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `Updated ${h} h ago`;
+  return `Updated ${Math.round(h / 24)} d ago`;
+}
+
 export function CalendarSidebar(_props: ModuleViewProps) {
   const { date, go } = useNav();
   const dialog = useDialog();
@@ -261,9 +284,6 @@ export function CalendarSidebar(_props: ModuleViewProps) {
     if (action === "rename") {
       const name = await dialog.prompt("Rename calendar", c.name);
       if (name?.trim()) await actions.updateCalendar(c.id, { name: name.trim() });
-    } else if (action === "color") {
-      const color = await dialog.choose("Colour", SELECT_COLORS.map((x) => ({ label: x[0].toUpperCase() + x.slice(1), value: x })));
-      if (color) await actions.updateCalendar(c.id, { color });
     } else if (action === "refresh") {
       const r = await actions.refresh(c.id);
       if (r.calendar.lastError) await dialog.confirm(r.calendar.lastError, { confirmLabel: "OK" });
@@ -314,7 +334,37 @@ export function CalendarSidebar(_props: ModuleViewProps) {
                 <>
                   <div className="cal-menu-backdrop" onClick={() => setMenu(null)} />
                   <div className="cal-menu" role="menu">
-                    {[["rename", "Rename"], ["color", "Colour"], ...(c.kind === "subscription" ? [["refresh", "Refresh now"]] : []), ["export", "Export .ics"], ["delete", "Delete"]].map(([k, l]) => (
+                    <div className="cal-swatches" role="radiogroup" aria-label="Colour">
+                      {SELECT_COLORS.map((x) => (
+                        <button
+                          key={x}
+                          type="button"
+                          role="radio"
+                          aria-checked={c.color === x}
+                          aria-label={x[0].toUpperCase() + x.slice(1)}
+                          title={x[0].toUpperCase() + x.slice(1)}
+                          className={`cal-swatch${c.color === x ? " is-on" : ""}`}
+                          style={{ ["--cal-c" as string]: `var(--sel-${x})` }}
+                          onClick={() => void actions.updateCalendar(c.id, { color: x })}
+                        >
+                          {c.color === x && <Icon name="check" size={10} />}
+                        </button>
+                      ))}
+                    </div>
+                    {c.kind === "subscription" && (
+                      <label className="cal-menu__field">
+                        <span>Refresh</span>
+                        <select className="cx-input" value={c.refreshMinutes} onChange={(e) => void actions.updateCalendar(c.id, { refreshMinutes: Number(e.target.value) })}>
+                          {REFRESH_CHOICES.some(([m]) => m === c.refreshMinutes) ? null : <option value={c.refreshMinutes}>Every {c.refreshMinutes} min</option>}
+                          {REFRESH_CHOICES.map(([m, l]) => (
+                            <option key={m} value={m}>
+                              {l}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {[["rename", "Rename"], ...(c.kind === "subscription" ? [["refresh", "Refresh now"]] : []), ["export", "Export .ics"], ["delete", "Delete"]].map(([k, l]) => (
                       <button key={k} type="button" role="menuitem" className={`cal-menu__item${k === "delete" ? " is-danger" : ""}`} onClick={() => void calMenu(c, k)}>
                         {l}
                       </button>
@@ -323,7 +373,7 @@ export function CalendarSidebar(_props: ModuleViewProps) {
                 </>
               )}
             </span>
-            {c.kind === "subscription" && c.lastError && <p className="cal-cals__err">{c.lastError}</p>}
+            {c.kind === "subscription" && (c.lastError ? <p className="cal-cals__err">{c.lastError}</p> : <p className="cal-cals__sub">{updatedAgo(c.lastRefresh)}</p>)}
           </li>
         ))}
       </ul>
@@ -338,13 +388,14 @@ export function CalendarSidebar(_props: ModuleViewProps) {
             disabled={!loaded}
             onChange={(v) => setPrefs({ sources: { ...prefs.sources, [s.id]: v } as Record<SourceId, boolean> })}
             label={
-              <span className="cal-sources__label">
-                <span className="cal-chip__dot" style={{ ["--cal-c" as string]: `var(--sel-${s.color})` }} />
+              <span className="cal-sources__label" style={{ ["--cal-c" as string]: `var(--sel-${s.color})` }}>
+                {prefs.appIcons ? <Icon name={s.icon as IconName} size={12} className="cal-chip__icon" /> : <span className="cal-chip__dot" />}
                 {s.label}
               </span>
             }
           />
         ))}
+        <Toggle checked={!!prefs.appIcons} disabled={!loaded} onChange={(v) => setPrefs({ appIcons: v })} label="Show app icons" />
       </div>
     </Sidebar>
   );
