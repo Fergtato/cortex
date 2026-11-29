@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { AiError, forUser, newId, snippetOf, textMatch, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
+import { AiError, forUser, newId, rowsWhere, snippetOf, textMatch, trash, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import { emptyBoard, isAttached, LIMITS, type Board, type BoardData, type BoardSummary, type Item, type LinkPreview } from "../shared/types";
 import { boardData } from "./schema";
 import type { SearchHit } from "@cortex/core/server";
@@ -154,6 +154,8 @@ function routes(ctx: ServerContext) {
   });
 
   app.delete("/boards/:id", async (c) => {
+    const b = await rowsWhere(ctx.db, c.get("userId"), T.boards, "id", [c.req.param("id")]);
+    if (b.length) trash({ module: "canvas", kind: "board", title: String(b[0].title || "Board"), rows: { [T.boards]: b } });
     await q(c).deleteFrom(T.boards).where("id", "=", c.req.param("id")).execute();
     return c.body(null, 204);
   });

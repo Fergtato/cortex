@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { sql, type Kysely } from "kysely";
 import { z } from "zod";
-import { AiError, forUser, newId, textMatch, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
+import { AiError, forUser, newId, rowsWhere, textMatch, trash, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import { ACCOUNT_TYPES, type Account, type Budget, type Category, type FinanceState, type Rule, type Summary, type Iou, type Transaction, type TransferSuggestion } from "../shared/types";
 import { findTransferPairs, pairKey, type MatchTx } from "./transfers";
 import { suggestCategories } from "./ai";
@@ -372,6 +372,10 @@ function routes(ctx: ServerContext) {
     await ctx.db.transaction().execute(async (trx) => {
       const u = forUser(trx, uid);
       const transfers = (await u.selectFrom(T.tx).select("transfer_id").where("account_id", "=", id).where("transfer_id", "is not", null).execute()).map((r: any) => r.transfer_id);
+      const acc = await rowsWhere(trx, uid, T.accounts, "id", [id]);
+      // The other halves of its transfers too, so restoring re-links them.
+      const txRows = [...(await rowsWhere(trx, uid, T.tx, "account_id", [id])), ...(await rowsWhere(trx, uid, T.tx, "transfer_id", transfers)).filter((r) => r.account_id !== id)];
+      if (acc.length) trash({ module: "finance", kind: "account", title: String(acc[0].name || "Account"), rows: { [T.accounts]: acc, [T.tx]: txRows } });
       for (let i = 0; i < transfers.length; i += 500) {
         await u.updateTable(T.tx).set({ transfer_id: null, updated_at: now() }).where("transfer_id", "in", transfers.slice(i, i + 500)).where("account_id", "!=", id).execute();
       }
@@ -535,6 +539,8 @@ function routes(ctx: ServerContext) {
     const u = q(c);
     const id = c.req.param("id");
     const row: any = await u.selectFrom(T.tx).select(["transfer_id"]).where("id", "=", id).executeTakeFirst();
+    const gone = row?.transfer_id ? await rowsWhere(ctx.db, c.get("userId"), T.tx, "transfer_id", [row.transfer_id]) : await rowsWhere(ctx.db, c.get("userId"), T.tx, "id", [id]);
+    if (gone.length) trash({ module: "finance", kind: row?.transfer_id ? "transfer" : "transaction", title: String(gone[0].payee || gone[0].notes || "Transaction"), rows: { [T.tx]: gone } });
     if (row?.transfer_id) await u.deleteFrom(T.tx).where("transfer_id", "=", row.transfer_id).execute();
     else await u.deleteFrom(T.tx).where("id", "=", id).execute();
     return c.body(null, 204);
@@ -749,6 +755,8 @@ function routes(ctx: ServerContext) {
   /** Deletes an IOU; linked transactions stay, as ordinary transactions. */
   app.delete("/ious/:id", async (c) => {
     const u = q(c);
+    const iou = await rowsWhere(ctx.db, c.get("userId"), T.ious, "id", [c.req.param("id")]);
+    if (iou.length) trash({ module: "finance", kind: "IOU", title: `IOU with ${iou[0].person}`, rows: { [T.ious]: iou, [T.tx]: await rowsWhere(ctx.db, c.get("userId"), T.tx, "iou_id", [c.req.param("id")]) } });
     await u.updateTable(T.tx).set({ iou_id: null, updated_at: now() }).where("iou_id", "=", c.req.param("id")).execute();
     await u.deleteFrom(T.ious).where("id", "=", c.req.param("id")).execute();
     return c.body(null, 204);

@@ -1,6 +1,6 @@
 import type { Kysely } from "kysely";
 import type { z } from "zod";
-import { forUser, newId, type ServerContext } from "@cortex/core/server";
+import { forUser, newId, rowsWhere, trash, type ServerContext } from "@cortex/core/server";
 import { MAX_ICS_BYTES, parseIcs, toIcs, type IcsEvent } from "../shared/ics";
 import { countBefore, expand, formatRule, parseRule } from "../shared/rrule";
 import type { calendarCreate, calendarPatch, eventCreate, eventPatch } from "../shared/schema";
@@ -164,6 +164,8 @@ export function calendarService(db: Kysely<any>, userId: string) {
   }
 
   async function deleteCalendar(id: string) {
+    const cal = await rowsWhere(db, userId, T.calendars, "id", [id]);
+    if (cal.length) trash({ module: "calendar", kind: "calendar", title: String(cal[0].name || "Calendar"), rows: { [T.calendars]: cal, [T.events]: await rowsWhere(db, userId, T.events, "calendar_id", [id]) } });
     await q.deleteFrom(T.events).where("calendar_id", "=", id).execute();
     await q.deleteFrom(T.calendars).where("id", "=", id).execute();
   }
@@ -328,6 +330,10 @@ export function calendarService(db: Kysely<any>, userId: string) {
   async function deleteEvent(id: string, scope: EditScope, occurrence?: string) {
     let ev = await getEvent(id);
     await writable(ev.calendarId);
+    // The whole series as it was (series row + overrides): restoring puts back every date.
+    const root = ev.parentId ?? ev.id;
+    const before = [...(await rowsWhere(db, userId, T.events, "id", [root])), ...(await rowsWhere(db, userId, T.events, "parent_id", [root]))];
+    trash({ module: "calendar", kind: "event", title: `${ev.title || "Untitled"}${ev.rrule || ev.parentId ? (scope === "this" ? " (one date)" : scope === "following" ? " (and following)" : "") : ""}`, rows: { [T.events]: before } });
     const at = now();
     if (ev.parentId) {
       const series = await getEvent(ev.parentId);

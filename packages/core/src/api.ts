@@ -33,6 +33,9 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     }
     throw new ApiError(res.status, message);
   }
+  // Something went to the trash: the shell offers Undo.
+  const trashed = res.headers.get("x-cortex-trash");
+  if (trashed && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("cortex:trashed", { detail: { id: trashed, title: decodeURIComponent(res.headers.get("x-cortex-trash-title") ?? "") } }));
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }

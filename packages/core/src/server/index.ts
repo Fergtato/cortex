@@ -152,3 +152,4 @@ export function forUser(db: Kysely<any>, userId: string) {
   };
 }
 export * from "./entities";
+export * from "./trash";

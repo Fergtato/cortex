@@ -1,6 +1,6 @@
 import type { Kysely } from "kysely";
 import type { z } from "zod";
-import { forUser, newId, textMatch, type AgendaItem, type AgendaRange } from "@cortex/core/server";
+import { forUser, newId, rowsWhere, textMatch, trash, type AgendaItem, type AgendaRange } from "@cortex/core/server";
 import type { SearchHit } from "@cortex/core/server";
 import {
   describeRepeat,
@@ -191,8 +191,23 @@ export function listsService(db: Kysely<any>, userId: string) {
   }
 
   /** Deletes a list (or folder) and, for a simple list, its sections and items. */
+  /** Rows of items (with their label links) for the trash. */
+  async function itemRows(ids: string[]) {
+    return { [T.items]: await rowsWhere(db, userId, T.items, "id", ids), [T.itemLabels]: await rowsWhere(db, userId, T.itemLabels, "item_id", ids) };
+  }
+
   async function deleteList(id: string) {
     const items = await q.selectFrom(T.items).select("id").where("list_id", "=", id).execute();
+    const listRows = await rowsWhere(db, userId, T.lists, "id", [id]);
+    if (listRows.length) {
+      let name = "Untitled";
+      try {
+        name = JSON.parse(String(listRows[0].data)).name || name;
+      } catch {
+        /* keep */
+      }
+      trash({ module: "lists", kind: "list", title: name, rows: { [T.lists]: listRows, [T.sections]: await rowsWhere(db, userId, T.sections, "list_id", [id]), ...(await itemRows(items.map((r) => r.id))) } });
+    }
     for (const part of chunks(items.map((r) => r.id))) await q.deleteFrom(T.itemLabels).where("item_id", "in", part).execute();
     await q.deleteFrom(T.items).where("list_id", "=", id).execute();
     await q.deleteFrom(T.sections).where("list_id", "=", id).execute();
@@ -361,6 +376,9 @@ export function listsService(db: Kysely<any>, userId: string) {
 
   async function deleteItem(id: string) {
     const ids = [id, ...(await q.selectFrom(T.items).select("id").where("parent_id", "=", id).execute()).map((r) => r.id)];
+    const rows = await itemRows(ids);
+    const self = rows[T.items].find((r) => r.id === id);
+    if (self) trash({ module: "lists", kind: "item", title: String(self.title || "Untitled"), rows });
     await q.deleteFrom(T.itemLabels).where("item_id", "in", ids).execute();
     await q.deleteFrom(T.items).where("id", "in", ids).execute();
   }
@@ -400,6 +418,7 @@ export function listsService(db: Kysely<any>, userId: string) {
 
   async function clearCompleted(listId: string) {
     const ids = (await q.selectFrom(T.items).select("id").where("list_id", "=", listId).where("done", "=", 1).execute()).map((r) => r.id);
+    if (ids.length) trash({ module: "lists", kind: "items", title: `${ids.length} completed item${ids.length === 1 ? "" : "s"}`, rows: await itemRows(ids) });
     for (const part of chunks(ids)) {
       await q.deleteFrom(T.itemLabels).where("item_id", "in", part).execute();
       await q.deleteFrom(T.items).where("id", "in", part).execute();
@@ -480,6 +499,8 @@ export function listsService(db: Kysely<any>, userId: string) {
   /** Deletes a section; its items are deleted too, or kept (moved above the first section). */
   async function deleteSection(id: string, keepItems: boolean) {
     const items = (await q.selectFrom(T.items).select("id").where("section_id", "=", id).execute()).map((r) => r.id);
+    const sec = await rowsWhere(db, userId, T.sections, "id", [id]);
+    if (sec.length) trash({ module: "lists", kind: "section", title: String(sec[0].name || "Section"), rows: { [T.sections]: sec, ...(keepItems ? {} : await itemRows(items)) } });
     if (keepItems) await q.updateTable(T.items).set({ section_id: null, updated_at: now() }).where("section_id", "=", id).execute();
     else
       for (const part of chunks(items)) {
@@ -516,6 +537,8 @@ export function listsService(db: Kysely<any>, userId: string) {
   }
 
   async function deleteLabel(id: string) {
+    const lab = await rowsWhere(db, userId, T.labels, "id", [id]);
+    if (lab.length) trash({ module: "lists", kind: "label", title: `#${lab[0].name}`, rows: { [T.labels]: lab, [T.itemLabels]: await rowsWhere(db, userId, T.itemLabels, "label_id", [id]) } });
     await q.deleteFrom(T.itemLabels).where("label_id", "=", id).execute();
     await q.deleteFrom(T.labels).where("id", "=", id).execute();
   }

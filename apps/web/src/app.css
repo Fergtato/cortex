@@ -161,3 +161,19 @@
 .settings-list__label.ai-conn { display: flex; flex-direction: column; gap: 2px; }
 .settings-list__label.ai-conn .settings-muted { margin-left: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 639px) { .ai-form__actions { flex-wrap: wrap; } }
+
+/* ---------- trash ---------- */
+.cx-toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90;
+  display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 32px); padding: 6px 6px 6px 14px;
+  background: var(--bg-400); border: 1px solid var(--line-300); border-radius: var(--radius-sm); color: var(--ink-100);
+  animation: cx-toast-in 160ms linear;
+}
+@keyframes cx-toast-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.cx-toast__text { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; padding-right: 6px; }
+.trash-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.trash-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--line-100); }
+.trash-row:first-child { border-top: 0; }
+.trash-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.trash-row__text strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .cx-toast { animation: none; } }

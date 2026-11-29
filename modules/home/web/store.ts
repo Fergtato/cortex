@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, newId } from "@cortex/core";
+import { api, missingFrom, newId, useOnRestored } from "@cortex/core";
 import { isDashboard, isFolder, type Dashboard, type DashboardMap, type DashItem, type Folder } from "./types";
 
 /*
@@ -96,6 +96,14 @@ export function useDashStore(): DashStore {
       cancelled = true;
     };
   }, []);
+
+  useOnRestored("home", () => {
+    void api<{ dashboards: DashboardMap }>("/home").then(({ dashboards }) => {
+      const add = missingFrom(dashboards, saved.current);
+      saved.current = { ...saved.current, ...add };
+      setMap((prev) => ({ ...prev, ...add }));
+    });
+  });
 
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => {

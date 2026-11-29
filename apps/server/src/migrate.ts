@@ -3,6 +3,7 @@ import { Migrator, type Migration } from "kysely/migration";
 import type { CortexServerModule } from "@cortex/core/server";
 import { connectionsMigration } from "./connections";
 import { aiMigration } from "./ai";
+import { trashMigration } from "./trash";
 
 /*
  * Portable SQL only: every migration here and in modules must run on SQLite
@@ -47,6 +48,7 @@ const coreMigrations: Record<string, Migration> = {
   },
   "0002_connections": connectionsMigration,
   "0003_ai": aiMigration,
+  "0004_trash": trashMigration,
 };
 
 /** Runs core migrations, then each module's (prefixed `<module>_`) in registry order. */

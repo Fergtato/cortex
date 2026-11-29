@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Folder, FolderMap, Page, PageMap } from "./types";
 import { notesAdapter, type CollectionDelta } from "./storage/adapter";
+import { missingFrom, useOnRestored } from "@cortex/core";
 
 /**
  * Assign a sequential `order` to every page that lacks one, grouped by parent
@@ -144,6 +145,18 @@ export function useStore(): Store {
       cancelled = true;
     };
   }, [adapter]);
+
+  // Pages and folders restored from the trash join what's here (local edits kept).
+  useOnRestored("notes", () => {
+    void adapter.load().then(({ pages: p, folders: f }) => {
+      const addP = missingFrom(p, savedPages.current);
+      const addF = missingFrom(f ?? {}, savedFolders.current);
+      savedPages.current = { ...savedPages.current, ...addP };
+      savedFolders.current = { ...savedFolders.current, ...addF };
+      setPages((prev) => ({ ...prev, ...addP }));
+      setFolders((prev) => ({ ...prev, ...addF }));
+    });
+  });
 
   // Debounced persistence. Guarded by `loaded` so the empty initial state is
   // never written back over real data before the load finishes. Only the

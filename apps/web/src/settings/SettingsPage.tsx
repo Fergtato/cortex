@@ -13,6 +13,7 @@ const AppearanceSettings = () => (
   </Suspense>
 );
 import { BackupSettings } from "./BackupSettings";
+import { TrashSettings } from "./TrashSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
 import { ModuleSettings } from "./ModuleSettings";
 import { UserSettingsPanel } from "./UsersSettings";
@@ -39,6 +40,7 @@ export function SettingsSidebar({ subpath }: ModuleViewProps) {
         { id: "/ai", label: "AI", icon: "sparkle" },
         { id: "/connections", label: "Connections", icon: "bolt" },
         { id: "/backup", label: "Backup", icon: "archive" },
+        { id: "/trash", label: "Trash", icon: "trash" },
         ...(admin ? [{ id: "/users", label: "Users", icon: "list" as const }] : []),
       ],
     },
@@ -71,6 +73,8 @@ export function SettingsPage({ subpath }: ModuleViewProps) {
       return <ConnectionsSettings />;
     case "/backup":
       return <BackupSettings />;
+    case "/trash":
+      return <TrashSettings />;
     case "/users":
       return admin ? <UserSettingsPanel /> : <AppearanceSettings />;
     default:

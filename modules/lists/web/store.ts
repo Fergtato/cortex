@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api } from "@cortex/core";
+import { api, missingFrom, useOnRestored } from "@cortex/core";
 import type {
   AnyList,
   CellValue,
@@ -187,6 +187,15 @@ export function useStore(): Store {
       cancelled = true;
     };
   }, [load]);
+
+  // A list restored from the trash joins the collection (local edits kept).
+  useOnRestored("lists", () => {
+    void api<{ lists: DatabaseMap }>("/lists").then(({ lists }) => {
+      const add = missingFrom(lists, savedDbs.current);
+      savedDbs.current = { ...savedDbs.current, ...add };
+      setDatabases((prev) => ({ ...prev, ...migrateDatabases(add) }));
+    });
+  });
 
   const saving = useRef<Promise<void>>(Promise.resolve());
   const save = useCallback((): Promise<void> => {

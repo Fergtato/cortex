@@ -31,6 +31,7 @@ const SETTINGS: { label: string; href: string }[] = [
   { label: "AI", href: "/settings/ai" },
   { label: "Connections", href: "/settings/connections" },
   { label: "Backup", href: "/settings/backup" },
+  { label: "Trash", href: "/settings/trash" },
 ];
 
 function useDebounced<T>(value: T, ms: number): T {

@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { forUser, newId, textMatch, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
+import { forUser, newId, rowsWhere, textMatch, trash, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import type { CustomList, LibraryEntry, LibraryState, MediaDetails, MediaSummary, MediaType, Paged, Stats, TrackStatus, TypeStats, UpcomingItem, WatchEvent, WatchlistConfig } from "../shared/types";
 import { isAnime, MOVIE_TO_TV, TV_TO_MOVIE } from "../shared/types";
 import type { SearchHit } from "@cortex/core/server";
@@ -597,6 +597,9 @@ function routes(ctx: ServerContext) {
     const type = MEDIA.parse(c.req.param("type"));
     const id = Number(c.req.param("id"));
     const u = forUser(ctx.db, c.get("userId"));
+    const entry = (await u.selectFrom(T.entries).selectAll().where("media_type", "=", type).where("tmdb_id", "=", id).execute()) as Record<string, unknown>[];
+    const evs = (await u.selectFrom(T.events).selectAll().where("media_type", "=", type).where("tmdb_id", "=", id).execute()) as Record<string, unknown>[];
+    if (entry.length) trash({ module: "watchlist", kind: type === "movie" ? "film" : "show", title: String(entry[0].title || "Title"), rows: { [T.entries]: entry, [T.events]: evs } });
     await u.deleteFrom(T.events).where("media_type", "=", type).where("tmdb_id", "=", id).execute();
     await u.deleteFrom(T.entries).where("media_type", "=", type).where("tmdb_id", "=", id).execute();
     return c.body(null, 204);
@@ -721,6 +724,8 @@ function routes(ctx: ServerContext) {
   });
   app.delete("/lists/:id", async (c) => {
     const u = forUser(ctx.db, c.get("userId"));
+    const list = await rowsWhere(ctx.db, c.get("userId"), T.lists, "id", [c.req.param("id")]);
+    if (list.length) trash({ module: "watchlist", kind: "list", title: String(list[0].name || "List"), rows: { [T.lists]: list, [T.items]: await rowsWhere(ctx.db, c.get("userId"), T.items, "list_id", [c.req.param("id")]) } });
     await u.deleteFrom(T.items).where("list_id", "=", c.req.param("id")).execute();
     await u.deleteFrom(T.lists).where("id", "=", c.req.param("id")).execute();
     return c.body(null, 204);

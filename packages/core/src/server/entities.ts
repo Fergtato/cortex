@@ -2,6 +2,13 @@ import { Hono } from "hono";
 import type { Kysely } from "kysely";
 import type { Migration } from "kysely/migration";
 import { forUser, type AppEnv, type ServerContext } from "./index";
+import { rowsWhere, trash } from "./trash";
+
+/** What a deleted entity is called in the trash: its kind and a title read from its JSON. */
+export interface EntityTrash {
+  module: string;
+  kinds: Record<string, { kind: string; title: (entity: any) => string }>;
+}
 
 /*
  * "Entity store" tables: one row per client-side entity (a page, a database,
@@ -38,7 +45,7 @@ interface Delta {
  *   GET  /      → { pages: { id: entity }, … }
  *   POST /sync  ← { pages?: { upserts, deletes }, … }   (one transaction)
  */
-export function entityRoutes(ctx: ServerContext, collections: Record<string, string>) {
+export function entityRoutes(ctx: ServerContext, collections: Record<string, string>, trashAs?: EntityTrash) {
   const app = new Hono<AppEnv>();
   const entries = Object.entries(collections);
 
@@ -77,6 +84,20 @@ export function entityRoutes(ctx: ServerContext, collections: Record<string, str
             .execute();
         }
         const deletes = (delta.deletes ?? []).filter((d) => typeof d === "string");
+        const t = trashAs?.kinds[key];
+        if (t && deletes.length) {
+          const rows = await rowsWhere(trx, uid, table, "id", deletes);
+          // Deleting a page takes its subpages too: one entry named after the first.
+          const named = rows.map((r) => {
+            try {
+              return t.title(JSON.parse(String(r.data)));
+            } catch {
+              return "";
+            }
+          });
+          const title = named.find(Boolean) || "Untitled";
+          if (rows.length) trash({ module: trashAs!.module, kind: t.kind, title: rows.length > 1 ? `${title} and ${rows.length - 1} more` : title, rows: { [table]: rows } });
+        }
         for (let i = 0; i < deletes.length; i += 500) {
           await q.deleteFrom(table).where("id", "in", deletes.slice(i, i + 500)).execute();
         }

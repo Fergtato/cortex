@@ -3,6 +3,7 @@ import { setTimeFormat, splitPath, useRouter, useSettings } from "@cortex/core";
 import { AppRail, Button, type RailApp } from "@cortex/ui";
 import { HOME_ID, orderModules } from "./modules";
 import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
+import { UndoToast } from "./UndoToast";
 
 const SETTINGS_ID = "settings";
 const SEARCH_ID = "search";
@@ -175,6 +176,7 @@ export function Shell() {
           <NotFound onHome={() => navigate("/")} />
         )}
       </main>
+      <UndoToast />
       {searching && (
         <Suspense fallback={null}>
           <SearchPalette modules={enabled} takeTyped={takeTyped} onClose={closeSearch} />

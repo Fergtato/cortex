@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { AiError, forUser, newId, snippetOf, textMatch, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
+import { AiError, forUser, newId, rowsWhere, snippetOf, textMatch, trash, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import type { PlanEntry, Recipe, RecipeData } from "../shared/types";
 import type { SearchHit } from "@cortex/core/server";
 import { findRecipe, mapRecipe, pagePhoto } from "./import";
@@ -181,6 +181,9 @@ function routes(ctx: ServerContext) {
 
   app.delete("/recipes/:id", async (c) => {
     const id = c.req.param("id");
+    const uid = c.get("userId");
+    const rec = await rowsWhere(ctx.db, uid, T.recipes, "id", [id]);
+    if (rec.length) trash({ module: "recipes", kind: "recipe", title: String(rec[0].title || "Recipe"), rows: { [T.recipes]: rec, [T.plan]: await rowsWhere(ctx.db, uid, T.plan, "recipe_id", [id]) } });
     await q(c).deleteFrom(T.recipes).where("id", "=", id).execute();
     await q(c).deleteFrom(T.plan).where("recipe_id", "=", id).execute();
     return c.body(null, 204);

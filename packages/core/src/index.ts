@@ -12,3 +12,4 @@ export * from "./backup";
 export * from "./ai";
 export * from "./clock";
 export * from "./recent";
+export * from "./trash";

@@ -14,6 +14,7 @@ import { startJobs } from "./jobs";
 import { migrate } from "./migrate";
 import { SERVER_MODULES } from "./modules";
 import { settingsRouter } from "./settings";
+import { startTrashPurge, trashMiddleware, trashRouter } from "./trash";
 
 const { db, dialect } = createDb();
 const headersFor = (headers: Record<string, string>, body?: Buffer) => ({ "user-agent": "Cortex", ...headers, ...(body ? { "content-length": String(body.length) } : {}) });
@@ -87,8 +88,10 @@ app.use("/api/*", async (c, next) => {
   c.set("userRole", (session.user as { role?: string }).role ?? "user");
   await next();
 });
+app.use("/api/*", trashMiddleware(db));
 
 app.route("/api/settings", settingsRouter(ctx));
+app.route("/api/trash", trashRouter(db));
 app.route("/api/files", filesRouter(ctx));
 app.route("/api/connections", connectionsRouter(ctx));
 app.route("/api/proxy", proxyRouter(ctx));
@@ -141,6 +144,7 @@ if (config.webDist) {
 }
 
 const stopJobs = startJobs(ctx, SERVER_MODULES);
+startTrashPurge(db);
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`[cortex] listening on :${info.port} (${dialect}, data in ${config.dataDir})`);
 });
