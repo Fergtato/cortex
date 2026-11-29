@@ -109,3 +109,4 @@
 @media (prefers-reduced-motion: reduce) { .bk-spine { transition: none; } }
 /* Small thumbnails without a cover just show the blank. */
 .bk-reading__cover .bk-cover__blank { display: none; }
+.bk-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: calc(var(--space-6) * -0.5); }

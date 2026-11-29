@@ -52,15 +52,11 @@ export function Shelves() {
   }, [read, group]);
 
   return (
-    <Frame
-      crumbs={["Books", "My library"]}
-      actions={
-        <>
-          <Segmented size="sm" aria-label="Group" value={group} onChange={(v) => setGroup(v as Group)} options={[{ value: "year", label: "Year" }, { value: "author", label: "Author" }, { value: "all", label: "All" }]} />
-          <Segmented size="sm" aria-label="View" value={view} onChange={(v) => setView(v as typeof view)} options={[{ value: "spines", label: "Shelves" }, { value: "covers", label: "Covers" }]} />
-        </>
-      }
-    >
+    <Frame crumbs={["Books", "My library"]}>
+      <div className="bk-toolbar">
+        <Segmented size="sm" aria-label="Group" value={group} onChange={(v) => setGroup(v as Group)} options={[{ value: "year", label: "Year" }, { value: "author", label: "Author" }, { value: "all", label: "All" }]} />
+        <Segmented size="sm" aria-label="View" value={view} onChange={(v) => setView(v as typeof view)} options={[{ value: "spines", label: "Shelves" }, { value: "covers", label: "Covers" }]} />
+      </div>
       {lib.isSuccess && read.length === 0 && <p className="bk-muted">Books you mark as read show up here on your shelves.</p>}
       {groups.map((g) => (
         <section key={g.label || "all"} className="bk-shelfgroup">

@@ -1070,3 +1070,4 @@
 .linked-from__title { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
 .linked-from__title .cx-icon { color: var(--ink-300); }
 .linked-from__snippet { color: var(--ink-300); font-size: 13px; line-height: 1.4; }
+.notes-folder .db-folder-empty { margin: 0; padding: 3px 8px 3px 26px; font-size: 10px; line-height: 1.4; }

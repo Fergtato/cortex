@@ -602,6 +602,9 @@ button { font: inherit; color: inherit; }
     padding: var(--space-1) var(--space-2); border-right: 0; border-top: 1px solid var(--line-100);
   }
   .cx-shell > .cx-rail .cx-rail__mark, .cx-shell > .cx-rail .cx-rail__spacer { display: none; }
+  /* Buttons share the bar (more apps → narrower buttons); past ~11 it scrolls. */
+  .cx-shell > .cx-rail { gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .cx-shell > .cx-rail .cx-rail__btn { flex: 1 1 0; width: auto; min-width: 30px; max-width: 48px; }
   .cx-shell > .cx-rail .cx-rail__btn[aria-current="page"]::before { left: 8px; right: 8px; top: auto; bottom: -5px; width: auto; height: 2px; }
   .cx-shell[data-sidebar-open="true"] > .cx-side { left: 0; bottom: 49px; }
   .cx-canvas { padding: var(--space-4); }
