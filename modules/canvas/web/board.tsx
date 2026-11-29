@@ -37,6 +37,41 @@ let clipboard: { items: Item[]; edges: Edge[] } | null = null;
 /** When the middle button last went down: Linux pastes the primary selection on middle click, which isn't a paste here. */
 let middleAt = 0;
 
+/** Export as PNG or SVG; the exporter is its own chunk, fetched on first use. */
+function ExportMenu({ run, hasSelection, disabled }: { run: (format: "png" | "svg", selectionOnly: boolean) => Promise<void>; hasSelection: boolean; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const go = (format: "png" | "svg", sel: boolean) => async () => {
+    setOpen(false);
+    setBusy(true);
+    try {
+      await run(format, sel);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="cv-export">
+      <Button size="sm" variant="ghost" icon="download" title="Export" aria-label="Export" aria-haspopup="menu" aria-expanded={open} disabled={disabled || busy} onClick={() => setOpen(!open)} />
+      {open && (
+        <>
+          <div className="cv-export__backdrop" onClick={() => setOpen(false)} />
+          <div className="cv-export__menu" role="menu" aria-label="Export">
+            <button type="button" role="menuitem" onClick={go("png", false)}>Board as PNG</button>
+            <button type="button" role="menuitem" onClick={go("svg", false)}>Board as SVG</button>
+            {hasSelection && (
+              <>
+                <button type="button" role="menuitem" onClick={go("png", true)}>Selection as PNG</button>
+                <button type="button" role="menuitem" onClick={go("svg", true)}>Selection as SVG</button>
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </span>
+  );
+}
+
 export function BoardPage({ id }: { id: string }) {
   const q = useBoard(id);
   const [version, setVersion] = useState(0);
@@ -654,6 +689,22 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
           <Button size="sm" variant={snapOn ? "secondary" : "ghost"} aria-pressed={snapOn} title="Snap to grid (G)" onClick={() => setSnapOn((x) => !x)}>
             Snap
           </Button>
+          <ExportMenu
+            run={async (format, selectionOnly) => {
+              const stage = wrap.current?.querySelector<HTMLElement>(".cv-stage");
+              if (!stage) return;
+              const ids = new Set(state.sel);
+              const items = selectionOnly ? state.data.items.filter((i) => ids.has(i.id)) : state.data.items;
+              try {
+                const { exportBoard } = await import("./editor/export");
+                await exportBoard(stage, items, format, title);
+              } catch (e) {
+                await dialog.confirm(`Couldn't export: ${(e as Error).message}`, { confirmLabel: "OK" });
+              }
+            }}
+            hasSelection={state.sel.some((id) => state.data.items.some((i) => i.id === id))}
+            disabled={!state.data.items.length}
+          />
           <Button size="sm" variant="ghost" icon="copy" title="Duplicate board" aria-label="Duplicate board" onClick={() => dup.mutate(undefined, { onSuccess: (r) => navigate(`${BASE}/b/${(r as { id: string }).id}`) })} />
           <Button
             size="sm"

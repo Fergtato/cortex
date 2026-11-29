@@ -355,3 +355,13 @@
 .cv-focus img { display: block; max-width: 100%; max-height: 160px; width: auto; height: auto; pointer-events: none; }
 .cv-focus__dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #000; pointer-events: none; }
 .cv-focus:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- export menu ---------- */
+.cv-export { position: relative; display: inline-flex; }
+.cv-export__backdrop { position: fixed; inset: 0; z-index: 40; }
+.cv-export__menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 41; min-width: 180px; display: flex; flex-direction: column; padding: var(--space-1);
+  background: var(--bg-300); border: 1px solid var(--line-200); border-radius: var(--radius-sm);
+}
+.cv-export__menu button { text-align: left; padding: 6px var(--space-2); border: 0; border-radius: var(--radius-xs); background: none; color: var(--ink-100); font: inherit; font-size: 13px; cursor: pointer; }
+.cv-export__menu button:hover { background: var(--bg-400); }
