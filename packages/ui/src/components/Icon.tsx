@@ -80,6 +80,7 @@ const PATHS = {
   template: "M4 4h16v5H4z M4 12h7v8H4z M14 13h6 M14 16.5h6 M14 20h6",
   "folder-plus": "M3 6h6l2 2h10v11H3z M12 11v5 M9.5 13.5h5",
   hash: "M9 4L7 20 M17 4l-2 16 M4 9h16 M3 15h16",
+  "check-square": "M4 4h16v16H4z M8 12l3 3 5-6",
 } as const;
 
 export type IconName = keyof typeof PATHS;

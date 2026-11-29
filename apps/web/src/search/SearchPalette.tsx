@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, useRouter, type CortexModule, type SearchHit } from "@cortex/core";
+import { api, readRecent, splitPath, useRouter, type CortexModule, type SearchHit } from "@cortex/core";
 import { Icon, type IconName } from "@cortex/ui";
 import "./search.css";
 
@@ -70,9 +70,20 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
     placeholderData: (prev) => prev,
   });
 
+  // Recently opened pages (this device), shown while the box is empty.
+  const [recent] = useState(() => readRecent());
   const groups = useMemo<Group[]>(() => {
     const ql = q.trim().toLowerCase();
     const out: Group[] = [];
+    if (!ql) {
+      const byId = new Map(modules.map((m) => [m.id, m]));
+      const rows = recent
+        .map((v) => ({ v, m: byId.get(splitPath(v.path).moduleId ?? "") }))
+        .filter((x) => x.m || x.v.path.startsWith("/settings"))
+        .slice(0, 8)
+        .map(({ v, m }) => ({ key: `recent:${v.path}`, title: v.title, snippet: m?.name ?? "Settings", icon: (m?.icon ?? "sliders") as IconName, href: v.path }));
+      if (rows.length) out.push({ id: "recent", label: "Recent", rows });
+    }
     // Jump to an app or a settings page.
     const go: Row[] = ql
       ? [
@@ -93,7 +104,7 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
       }
     }
     return out;
-  }, [q, term, remote.data, modules]);
+  }, [q, term, remote.data, modules, recent]);
 
   const flat = groups.flatMap((g) => g.rows);
   useEffect(() => setActive(0), [q, remote.data]);

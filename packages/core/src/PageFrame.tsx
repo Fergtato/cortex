@@ -1,5 +1,6 @@
-import { isValidElement, useLayoutEffect, useRef, type ReactNode } from "react";
+import { isValidElement, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { TopBar, TypeText, cx } from "@cortex/ui";
+import { recordVisit } from "./recent";
 import { splitPath, useRouter } from "./router";
 
 /** A breadcrumb: plain text, a node, or a label with a destination. */
@@ -53,6 +54,13 @@ export function PageFrame({ crumbs, actions, canvas, title, subtitle, children }
     }
     return isLink(c) ? c.label : c;
   });
+
+  // Remember pages with a title of their own for search's "Recent" list.
+  const lastCrumb = crumbs.length > 1 ? crumbs[crumbs.length - 1] : null;
+  const recentTitle = typeof lastCrumb === "string" ? lastCrumb : isLink(lastCrumb) && typeof lastCrumb.label === "string" ? lastCrumb.label : null;
+  useEffect(() => {
+    if (recentTitle && path !== root) recordVisit(path, recentTitle);
+  }, [path, recentTitle, root]);
 
   // Replay the entrance on each page change without remounting the content (Notes keeps one editor instance).
   useLayoutEffect(() => {

@@ -10,6 +10,7 @@ import { between, keys, useItemActions, useItems, useListActions, useSectionActi
 import { ItemDetail } from "./ItemDetail";
 import { QuickAdd, useLabelMap, useQuickEdit } from "./parts";
 import { ItemRow, zoneOf, type DropZone, type RowDnd } from "./rows";
+import { PickBar, usePicker } from "./selection";
 import { ListActions, ListTitle, type MenuEntry } from "../components/ListChrome";
 
 /*
@@ -51,6 +52,10 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
   const doneCount = all.filter((i) => i.done && !i.parentId).length;
   const plain = list.layout === "plain";
   const open = openId ? all.find((i) => i.id === openId) : undefined;
+  // Visible items top to bottom (collapsed sections hidden), for Shift-click ranges.
+  const visibleIds = [null, ...sections.filter((x) => !x.collapsed).map((x) => x.id)].flatMap((sid) => ordered(items, sid).flatMap((g) => [g.item.id, ...g.subs.map((x) => x.id)]));
+  const picker = usePicker(visibleIds);
+  const pickedItems = all.filter((i) => picker.picked.has(i.id));
 
   /* ------------------------------ editing ----------------------------- */
 
@@ -188,6 +193,7 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
             focused={focusId === item.id}
             selected={openId === item.id}
             dnd={dndFor(item)}
+            picker={picker}
             onFocusDone={clearFocus}
             onToggle={() => actions.complete(item.id, !item.done, today)}
             onOpen={() => setOpenId(item.id)}
@@ -208,6 +214,7 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
               focused={focusId === s.id}
               selected={openId === s.id}
               dnd={dndFor(s)}
+              picker={picker}
               onFocusDone={clearFocus}
               onToggle={() => actions.complete(s.id, !s.done, today)}
               onOpen={() => setOpenId(s.id)}
@@ -260,6 +267,7 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
       crumbs={crumbs}
       actions={
         <ListActions list={list} menu={menuItems}>
+          <Button size="sm" variant="ghost" icon="check-square" aria-label="Select items" title="Select items" aria-pressed={picker.active} onClick={() => (picker.active ? picker.clear() : picker.start())} />
           <Segmented
             size="sm"
             aria-label="Layout"
@@ -333,6 +341,8 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
             <Toggle checked={list.showCompleted} onChange={(v) => store.updateList(list.id, { showCompleted: v })} label={`Show completed${doneCount ? ` (${doneCount})` : ""}`} />
           )}
         </div>
+
+        <PickBar picker={picker} today={today} listId={list.id} sections={sections} labels={[...labels.values()]} allDone={pickedItems.length > 0 && pickedItems.every((i) => i.done)} />
 
         {empty && <p className="ls-empty">Nothing here yet. Type above and press Enter; dates, #labels, !priority and @places are picked up as you type.</p>}
       </div>

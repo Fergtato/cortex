@@ -10,6 +10,7 @@ import { useItemActions, useItems, useLabelActions, useLabels, useToday, type It
 import { ItemDetail } from "./ItemDetail";
 import { QuickAdd, useLabelMap, useQuickEdit } from "./parts";
 import { ItemRow } from "./rows";
+import { PickBar, usePicker } from "./selection";
 
 /*
  * Items from every simple list: Today (with overdue), Upcoming (by day),
@@ -59,13 +60,21 @@ export function SmartViewPage({ view, labelId }: { view?: SmartView; labelId?: s
   const groups = useMemo(() => group(items, view, today), [items, view, today]);
   const open = openId ? items.find((i) => i.id === openId) : undefined;
   const title = label ? `#${label.name}` : SMART_VIEWS.find((v) => v.id === view)?.label ?? "Lists";
+  const picker = usePicker(groups.flatMap((g) => g.items.map((i) => i.id)));
+  const pickedItems = items.filter((i) => picker.picked.has(i.id));
+  const selectBtn = <Button size="sm" variant="ghost" icon="check-square" aria-label="Select items" title="Select items" aria-pressed={picker.active} onClick={() => (picker.active ? picker.clear() : picker.start())} />;
 
   return (
     <PageFrame
       crumbs={["Lists", title]}
       title={title}
       subtitle={label ? `Open items labelled ${label.name}, in every list.` : SUBTITLE[view!]}
-      actions={label ? <LabelTools label={label} /> : undefined}
+      actions={
+        <>
+          {selectBtn}
+          {label && <LabelTools label={label} />}
+        </>
+      }
     >
       <div className="ls-page">
         {view !== "completed" && (
@@ -117,6 +126,7 @@ export function SmartViewPage({ view, labelId }: { view?: SmartView; labelId?: s
                     return !!l && isSimple(l) && l.layout === "plain";
                   })()}
                   selected={openId === it.id}
+                  picker={picker}
                   onToggle={() => actions.complete(it.id, !it.done, today)}
                   onOpen={() => setOpenId(it.id)}
                   onTitle={async (t, ignore) => actions.update(it.id, await quickEdit(it, t, today, ignore))}
@@ -125,6 +135,7 @@ export function SmartViewPage({ view, labelId }: { view?: SmartView; labelId?: s
             </ul>
           </section>
         ))}
+        <PickBar picker={picker} today={today} labels={[...labels.values()]} allDone={pickedItems.length > 0 && pickedItems.every((i) => i.done)} />
         {q.isSuccess && items.length === 0 && <p className="ls-empty">{view === "today" ? "Nothing due today." : "Nothing here."}</p>}
       </div>
       {open && <ItemDetail item={open} today={today} onClose={() => setOpenId(null)} />}

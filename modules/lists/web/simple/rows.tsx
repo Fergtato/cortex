@@ -3,6 +3,7 @@ import { Icon } from "@cortex/ui";
 import { quickAdd } from "../../shared/quickadd";
 import type { Label, ListItem } from "../../shared/types";
 import { ItemCheck, ItemMeta, TokenChips } from "./parts";
+import { usePickHandlers, type Picker } from "./selection";
 
 export type DropZone = "before" | "after";
 
@@ -34,6 +35,7 @@ export function ItemRow({
   focused,
   selected,
   dnd,
+  picker,
   onToggle,
   onOpen,
   onTitle,
@@ -53,6 +55,8 @@ export function ItemRow({
   focused?: boolean;
   selected?: boolean;
   dnd?: RowDnd;
+  /** Multi-select: modifier clicks, long presses and selection mode pick this row. */
+  picker?: Picker;
   onToggle: () => void;
   onOpen: () => void;
   /** Saves an edited title; `ignore` lists quick-add words kept as text. */
@@ -107,24 +111,34 @@ export function ItemRow({
   }
 
   const sub = subtasks?.length ? { done: subtasks.filter((s) => s.done).length, total: subtasks.length } : undefined;
+  const picked = !!picker?.picked.has(item.id);
+  const pickProps = usePickHandlers(picker, item.id);
 
   return (
     <li
       className={
-        `ls-item${depth ? " ls-item--sub" : ""}${item.done ? " is-done" : ""}${selected ? " is-selected" : ""}` +
+        `ls-item${depth ? " ls-item--sub" : ""}${item.done ? " is-done" : ""}${selected ? " is-selected" : ""}${picked ? " is-picked" : ""}${picker?.active ? " is-picking" : ""}` +
         `${dnd?.dragging ? " is-dragging" : ""}${dnd?.zone ? ` drop-${dnd.zone}` : ""}${dnd?.nest ? ` drop-nest-${dnd.nest}` : ""}`
       }
-      draggable={!!dnd}
+      draggable={!!dnd && !picker?.active}
+      aria-selected={picker?.active ? picked : undefined}
+      {...pickProps}
       onDragStart={dnd?.onDragStart}
       onDragEnd={dnd?.onDragEnd}
       onDragOver={dnd?.onDragOver}
       onDragLeave={dnd?.onDragLeave}
       onDrop={dnd?.onDrop}
     >
-      {dnd && (
-        <span className="ls-item__grip" aria-hidden>
-          <Icon name="grip" size={14} />
+      {picker?.active ? (
+        <span className={`ls-item__pick${picked ? " is-on" : ""}`} aria-hidden>
+          {picked && <Icon name="check" size={10} strokeWidth={2.5} />}
         </span>
+      ) : (
+        dnd && (
+          <span className="ls-item__grip" aria-hidden>
+            <Icon name="grip" size={14} />
+          </span>
+        )
       )}
       <ItemCheck item={item} plain={plain} onToggle={onToggle} />
       <div className="ls-item__body">
@@ -135,6 +149,7 @@ export function ItemRow({
             value={title}
             aria-label="Item"
             placeholder="Item"
+            readOnly={picker?.active}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => {
               if (!title.trim() && !item.description && !subtasks?.length && onEmptyBlur) onEmptyBlur();

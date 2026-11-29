@@ -71,7 +71,7 @@ function patchCached(qc: QueryClient, fn: (items: ListItem[]) => ListItem[]) {
   qc.setQueriesData<ListItem[]>({ queryKey: keys.allItems }, (old) => (old ? fn(old) : old));
 }
 
-function refresh(qc: QueryClient) {
+export function refresh(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: keys.allItems });
   void qc.invalidateQueries({ queryKey: ["lists", "counts"] });
 }

@@ -39,6 +39,17 @@ const itemFields = {
 export const itemCreate = z.object({ id: ID.optional(), ...itemFields }).partial().required({ listId: true });
 export const itemPatch = z.object(itemFields).partial();
 
+/** One change applied to many items at once (multi-select). */
+export const itemBulk = z.object({
+  ids: z.array(ID).min(1).max(500),
+  action: z.enum(["complete", "reopen", "delete", "update"]),
+  /** For "update": moving (list/section), dates and priority. */
+  patch: z.object(itemFields).pick({ listId: true, sectionId: true, dueDate: true, dueTime: true, priority: true }).partial().optional(),
+  /** Labels to add to every item ("update"). */
+  addLabels: z.array(ID).max(50).optional(),
+  today: DAY,
+});
+
 const sectionFields = {
   listId: ID,
   name: z.string().max(200),

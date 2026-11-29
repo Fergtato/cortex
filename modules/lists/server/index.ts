@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import type { AppEnv, CortexServerModule, ServerContext } from "@cortex/core/server";
-import { DAY, ID, itemCreate, itemMove, itemPatch, labelCreate, labelPatch, sectionCreate, sectionPatch } from "../shared/schema";
+import { DAY, ID, itemBulk, itemCreate, itemMove, itemPatch, labelCreate, labelPatch, sectionCreate, sectionPatch } from "../shared/schema";
 import type { SmartView } from "../shared/types";
 import { ListsError, listsService, T } from "./service";
 
@@ -198,6 +198,11 @@ function routes(ctx: ServerContext) {
   app.post("/items/:id/complete", async (c) => {
     const { done, today } = await body(c, TODAY.extend({ done: z.boolean() }));
     return c.json(await svc(c).completeItem(param(c), done, today));
+  });
+  app.post("/items/bulk", async (c) => {
+    const b = await body(c, itemBulk);
+    const r = await ctx.db.transaction().execute((trx) => listsService(trx, c.get("userId")).bulkItems(b));
+    return c.json(r);
   });
   app.post("/items/move", async (c) => {
     const { moves } = await body(c, itemMove);

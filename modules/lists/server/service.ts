@@ -14,7 +14,7 @@ import {
   type SmartView,
 } from "../shared/types";
 import { z as zod } from "zod";
-import { ID, ICON, COLOR, itemCreate as itemCreateSchema, listEntity, type itemCreate, type itemMove, type itemPatch, type labelCreate, type labelPatch, type sectionCreate, type sectionPatch } from "../shared/schema";
+import { ID, ICON, COLOR, itemCreate as itemCreateSchema, listEntity, type itemBulk, type itemCreate, type itemMove, type itemPatch, type labelCreate, type labelPatch, type sectionCreate, type sectionPatch } from "../shared/schema";
 
 /*
  * Every read and write of Lists data goes through here. The app's routes
@@ -363,6 +363,29 @@ export function listsService(db: Kysely<any>, userId: string) {
     const ids = [id, ...(await q.selectFrom(T.items).select("id").where("parent_id", "=", id).execute()).map((r) => r.id)];
     await q.deleteFrom(T.itemLabels).where("item_id", "in", ids).execute();
     await q.deleteFrom(T.items).where("id", "in", ids).execute();
+  }
+
+  /** Multi-select: one action over many items. Items already gone (a deleted parent's subtasks) are skipped. */
+  async function bulkItems(b: z.infer<typeof itemBulk>): Promise<{ count: number }> {
+    let count = 0;
+    for (const id of [...new Set(b.ids)]) {
+      const cur = await getItemRow(id);
+      if (!cur) continue;
+      if (b.action === "delete") await deleteItem(id);
+      else if (b.action === "complete" || b.action === "reopen") await completeItem(id, b.action === "complete", b.today);
+      else {
+        const patch: z.infer<typeof itemPatch> = { ...b.patch };
+        // A subtask moved to another list or section leaves its parent.
+        if (cur.parent_id && (patch.listId !== undefined || patch.sectionId !== undefined)) patch.parentId = null;
+        if (b.addLabels?.length) {
+          const have = (await q.selectFrom(T.itemLabels).select("label_id").where("item_id", "=", id).execute()).map((r) => r.label_id);
+          patch.labels = [...new Set([...have, ...b.addLabels])];
+        }
+        await updateItem(id, patch);
+      }
+      count++;
+    }
+    return { count };
   }
 
   async function moveItems(moves: z.infer<typeof itemMove>["moves"]) {
@@ -726,6 +749,7 @@ export function listsService(db: Kysely<any>, userId: string) {
     updateItem,
     completeItem,
     deleteItem,
+    bulkItems,
     moveItems,
     clearCompleted,
     resetList,
