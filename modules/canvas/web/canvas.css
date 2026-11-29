@@ -60,9 +60,9 @@
 .cv-tool-hand:active, .cv-stage.is-panning:active, .cv-stage.is-dragpan, .cv-stage.is-dragpan .cv-item { cursor: grabbing; }
 .cv-tool-note, .cv-tool-text, .cv-tool-shape, .cv-tool-frame, .cv-tool-mermaid, .cv-tool-line, .cv-tool-arrow, .cv-tool-pen { cursor: crosshair; }
 .cv-tool-hand .cv-item, .cv-stage.is-panning .cv-item, .cv-tool-pen .cv-item, .cv-tool-line .cv-item, .cv-tool-arrow .cv-item { cursor: inherit; }
-.cv-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.cv-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 
-.cv-item { position: absolute; box-sizing: border-box; cursor: move; }
+.cv-item { position: absolute; box-sizing: border-box; cursor: move; isolation: isolate; }
 .cv-item.is-locked { cursor: default; }
 .cv-item.is-target::after { content: ""; position: absolute; inset: calc(-4px / var(--z)); border: calc(2px / var(--z)) solid var(--accent); border-radius: var(--radius-sm); pointer-events: none; }
 .cv-placeholder { color: var(--ink-300); }
@@ -118,7 +118,30 @@
 }
 
 /* ---------- note ---------- */
-.cv-note { width: 100%; height: 100%; display: flex; padding: 16px; border: 1px solid; border-radius: 0; overflow: hidden; color: var(--ink-100); }
+/*
+ * Sticky notes look like paper: the one place Canvas uses shadows (the design
+ * system otherwise has none). The glued strip at the top is a touch lighter,
+ * the bottom edge darkens as it lifts, and two blurred, tilted shadows under the
+ * bottom corners read as the note peeling up. The note isn't clipped, so the
+ * shadows can sit outside it; the text clips instead.
+ */
+.cv-note {
+  position: relative; width: 100%; height: 100%; display: flex; padding: 16px; border: 1px solid; border-bottom-right-radius: 48% 6px; border-bottom-left-radius: 2px;
+  color: var(--ink-100);
+  /* Glued strip on top; the lifted corner darkens (this also reads on dark
+     boards, where a shadow under the note is barely visible). */
+  background-image:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.07) 14%, transparent 14%),
+    radial-gradient(120% 60% at 100% 100%, rgb(0 0 0 / 0.3), transparent 55%),
+    linear-gradient(to bottom, transparent 65%, rgb(0 0 0 / 0.08));
+}
+.cv-note::before, .cv-note::after {
+  content: ""; position: absolute; z-index: -1; bottom: 2px; width: 46%; height: 16px;
+  background: rgb(0 0 0 / 0.5); filter: blur(6px); pointer-events: none;
+}
+/* Tilted, so their outer ends dip below the lifted corners. */
+.cv-note::before { left: 6px; transform: rotate(-3.5deg); transform-origin: right center; }
+.cv-note::after { right: 6px; transform: rotate(4.5deg); transform-origin: left center; bottom: 0; }
 .cv-note__text { flex: 1; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; height: 100%; }
 
 /* ---------- text ---------- */

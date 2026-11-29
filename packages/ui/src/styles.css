@@ -509,6 +509,9 @@ button { font: inherit; color: inherit; }
 .cx-crumb-link { color: inherit; text-decoration: none; border-radius: var(--radius-xs); }
 .cx-crumb-link:hover { color: var(--ink-100); text-decoration: underline; text-decoration-color: var(--line-300); text-underline-offset: 3px; }
 .cx-top__actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+/* Icon-only top-bar buttons read a touch larger than inline ones. */
+.cx-top__actions .cx-btn--sm.cx-btn--icon { width: var(--control-h); height: var(--control-h); }
+.cx-top__actions .cx-btn--sm.cx-btn--icon > .cx-icon { width: 18px; height: 18px; }
 
 /* ---------- AppShell ---------- */
 .cx-shell { display: flex; height: 100%; min-height: 0; background: var(--bg-000); color: var(--ink-100); }

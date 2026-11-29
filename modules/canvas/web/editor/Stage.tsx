@@ -63,6 +63,23 @@ const TEXT_HANDLES: Dir[] = ["e", "w"];
 
 export function Stage(p: StageProps) {
   const { state, api, vp, setVp, tool, editing, setEditing } = p;
+
+  // `will-change: transform` makes pans and zooms cheap, but the browser then
+  // scales a bitmap, so text and shapes blur when zoomed in. Keep the hint only
+  // while the view is moving and drop it once it settles, which redraws sharp.
+  const worldRef = useRef<HTMLDivElement>(null);
+  const settled = useRef(true);
+  useEffect(() => {
+    const el = worldRef.current;
+    if (!el) return;
+    if (settled.current) {
+      settled.current = false;
+      return;
+    }
+    el.style.willChange = "transform";
+    const t = setTimeout(() => (el.style.willChange = "auto"), 180);
+    return () => clearTimeout(t);
+  }, [vp.x, vp.y, vp.zoom]);
   const stage = useRef<HTMLDivElement>(null);
   const g = useRef<Gesture | null>(null);
   const touches = useRef(new Map<number, Pt>());
@@ -578,7 +595,7 @@ export function Stage(p: StageProps) {
         p.onDropData(e.dataTransfer, world(e));
       }}
     >
-      <div className="cv-world" style={{ transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})`, ["--z" as string]: vp.zoom }}>
+      <div ref={worldRef} className="cv-world" style={{ transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})`, ["--z" as string]: vp.zoom }}>
         {sorted.map((it) => (
           <ItemShell key={it.id} item={it} selected={sel.has(it.id)} editing={editing === it.id && it.kind !== "mermaid"} target={ui.target === it.id} onText={onText} onDone={onDone} onMeasure={onMeasure} />
         ))}
