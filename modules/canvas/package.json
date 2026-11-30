@@ -16,7 +16,7 @@
     "@cortex/ui": "*",
     "@fontsource/caveat": "5.3.0",
     "@tanstack/react-query": "5.105.0",
-    "hono": "4.13.14",
+    "hono": "4.13.19",
     "html-to-image": "1.11.13",
     "kysely": "0.29.7",
     "mermaid": "12.3.0",
