@@ -15,7 +15,7 @@
     "@cortex/icons": "*",
     "@cortex/ui": "*",
     "@tanstack/react-query": "5.105.0",
-    "hono": "4.13.14",
+    "hono": "4.13.19",
     "kysely": "0.29.7",
     "zod": "4.6.7"
   },

@@ -14,7 +14,7 @@
     "@cortex/core": "*",
     "@cortex/icons": "*",
     "@cortex/ui": "*",
-    "hono": "4.13.14",
+    "hono": "4.13.19",
     "kysely": "0.29.7"
   },
   "peerDependencies": {
