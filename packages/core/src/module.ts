@@ -161,6 +161,8 @@ export interface CortexModule {
   settings?: ModuleSettingsSection[];
   /** Hidden modules are registered but not on the rail (e.g. still being built). */
   hidden?: boolean;
+  /** A placeholder for an app that isn't built yet: on the rail with a "Coming soon" page, marked in Settings → Apps. */
+  comingSoon?: boolean;
 }
 
 export interface ModuleSettingsSection {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PageFrame, useSettings } from "@cortex/core";
-import { Button, Grid, Icon, Panel, Toggle } from "@cortex/ui";
+import { Badge, Button, Grid, Icon, Panel, Toggle } from "@cortex/ui";
 import { HOME_ID, orderModules } from "../modules";
 
 export function ModuleSettings() {
@@ -67,7 +67,10 @@ export function ModuleSettings() {
                   <Icon name="grip" size={14} />
                 </span>
                 <Icon name={m.icon} size={16} />
-                <span className="settings-list__label">{m.name}</span>
+                <span className="settings-list__label">
+                  {m.name}
+                  {m.comingSoon && <Badge className="settings-app__soon">Coming soon</Badge>}
+                </span>
                 <span className="settings-app__move">
                   <Button size="sm" variant="ghost" icon="arrow-up" aria-label={`Move ${m.name} up`} disabled={i === 0} onClick={() => move(m.id, -1)} />
                   <Button size="sm" variant="ghost" icon="arrow-down" aria-label={`Move ${m.name} down`} disabled={i === mods.length - 1} onClick={() => move(m.id, 1)} />

@@ -328,6 +328,11 @@ its last commit if you need to look something up.
 - **Sidebar**: the topbar toggle (Ctrl+\) hides it on wide screens,
   remembered per device (`cortex.sidebarHidden`); narrow screens open it
   as an overlay. Pages must keep `.cx-top` as the toggle's next sibling.
+- **Placeholder apps**: Health, Bookmarks, Flows, Outfits and Music are
+  `comingSoon` rail entries (`apps/web/src/placeholders.tsx`, web only, no
+  server half) showing a "Coming soon" page; on by default like every app.
+  Building one = a real module under `modules/` replacing its entry there,
+  keeping the same id.
 - **App order**: `UserSettings.appOrder` (Settings → Apps), applied with
   `orderModules()`. Apps not in it go last, in registry order.
 - **Router**: `useRouter()` gives `path` and `search`. Keep shareable filters

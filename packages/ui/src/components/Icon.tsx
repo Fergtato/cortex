@@ -82,6 +82,10 @@ const PATHS = {
   hash: "M9 4L7 20 M17 4l-2 16 M4 9h16 M3 15h16",
   "check-square": "M4 4h16v16H4z M8 12l3 3 5-6",
   book: "M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z",
+  bookmark: "M6 3h12v18l-6-4.5L6 21z",
+  flow: "M3 4h6v5H3z M15 4h6v5h-6z M9 15h6v5H9z M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9 M12 13v2",
+  shirt: "M9 4 4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0z",
+  music: "M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0z M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
 } as const;
 
 export type IconName = keyof typeof PATHS;
