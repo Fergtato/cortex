@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type InstanceInfo } from "@cortex/core";
 import { Button, Checkbox, Input, LogoMark, Panel } from "@cortex/ui";
@@ -18,8 +18,14 @@ export function useIsDemo(): boolean {
 export function AuthGate({ children }: { children: ReactNode }) {
   const session = authClient.useSession();
   const instance = useQuery({ queryKey: ["instance"], queryFn: () => api<InstanceInfo>("/instance") });
+  // Lives here, not in the sign-in form: a sign-in refetches the session, and the
+  // form must not be unmounted (and the code step forgotten) while that happens.
+  const [twoFactor, setTwoFactor] = useState(false);
+  const loaded = useRef(false);
+  if (!session.isPending) loaded.current = true;
 
-  if (session.isPending || instance.isPending) return <div className="auth-screen" />;
+  if (twoFactor && !session.data) return <TwoFactorStep onBack={() => setTwoFactor(false)} />;
+  if ((session.isPending && !loaded.current) || instance.isPending) return <div className="auth-screen" />;
   if (instance.isError) {
     return (
       <AuthFrame title="Can't reach the server" subtitle={String(instance.error)}>
@@ -30,7 +36,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
   if (session.data) return <>{children}</>;
-  return <SignedOut info={instance.data} />;
+  return <SignedOut info={instance.data} onTwoFactor={() => setTwoFactor(true)} />;
 }
 
 function AuthFrame({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
@@ -51,7 +57,7 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle?: Re
   );
 }
 
-function SignedOut({ info }: { info: InstanceInfo }) {
+function SignedOut({ info, onTwoFactor }: { info: InstanceInfo; onTwoFactor: () => void }) {
   const qc = useQueryClient();
   const canSignUp = info.needsSetup || info.allowSignup;
   const [mode, setMode] = useState<"in" | "up">(info.needsSetup ? "up" : "in");
@@ -60,7 +66,6 @@ function SignedOut({ info }: { info: InstanceInfo }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [twoFactor, setTwoFactor] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -72,11 +77,9 @@ function SignedOut({ info }: { info: InstanceInfo }) {
         : await authClient.signIn.email({ email, password });
     setBusy(false);
     if (res.error) setError(res.error.message ?? "Something went wrong");
-    else if ((res.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) setTwoFactor(true);
+    else if ((res.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) onTwoFactor();
     else void qc.invalidateQueries({ queryKey: ["instance"] });
   };
-
-  if (twoFactor) return <TwoFactorStep onBack={() => setTwoFactor(false)} />;
 
   const setup = info.needsSetup;
   return (
