@@ -10,6 +10,8 @@ export type AppEnv = {
   Variables: {
     userId: string;
     userRole: string;
+    /** A shared demo account (DEMO_EMAILS): keep it away from anything shared or costly. */
+    isDemo: boolean;
   };
 };
 
@@ -34,6 +36,12 @@ export interface ServerContext {
   files: { save: (userId: string, data: Uint8Array, name: string, type: string) => Promise<string> };
   /** Every module's dated things for a person and a range (see `CortexServerModule.agenda`). */
   agenda: (userId: string, range: AgendaRange) => Promise<AgendaItem[]>;
+  /**
+   * Runs work outside a request (jobs) with that person's limits: their
+   * private-network policy and demo restrictions. Requests get this
+   * automatically; a job that fetches a URL someone gave must use it.
+   */
+  asUser: <T>(userId: string, fn: () => Promise<T>) => Promise<T>;
 }
 
 export interface OutboundInit {

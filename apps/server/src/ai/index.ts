@@ -4,6 +4,7 @@ import type { Migration } from "kysely/migration";
 import { z } from "zod";
 import { AI_PRESETS, AiError, newId, type AiConnection, type AiRequest, type AiService, type AiStatus, type AppEnv, type ServerContext } from "@cortex/core/server";
 import { decryptToken, encryptToken } from "../connections";
+import { currentPolicy } from "../security";
 import { complete, listModels, stream, type ResolvedAi, type Transport } from "./providers";
 
 /*
@@ -58,6 +59,8 @@ const resolved = (r: any): ResolvedAi => ({ kind: r.kind, baseUrl: r.base_url, a
 
 /** The connection a person's AI requests use: their default, any of theirs, then a shared one. */
 async function pick(db: Kysely<any>, uid: string): Promise<any | null> {
+  // A shared demo account never spends anyone's AI credit.
+  if (currentPolicy()?.demo) return null;
   const own = await db.selectFrom(T).selectAll().where("user_id", "=", uid).orderBy("is_default", "desc").orderBy("created_at").executeTakeFirst();
   if (own) return own;
   return (await db.selectFrom(T).selectAll().where("shared", "=", 1).orderBy("is_default", "desc").orderBy("created_at").executeTakeFirst()) ?? null;
@@ -120,6 +123,11 @@ const URL_RE = z.string().trim().max(500).refine((s) => /^https?:\/\/[^\s]+$/i.t
 export function aiRouter(ctx: ServerContext, t: Transport) {
   const app = new Hono<AppEnv>();
   const db = ctx.db;
+  // Demo accounts see AI as unavailable; adding a connection is refused too.
+  app.use("*", async (c, next) => {
+    if (c.get("isDemo") && !(c.req.method === "GET" && c.req.path.endsWith("/status"))) return c.json({ error: "AI isn't available on the demo account." }, 403);
+    return next();
+  });
   const isAdmin = (c: any) => c.get("userRole") === "admin";
   const fail = (c: any, e: unknown) => {
     if (e instanceof AiError) return c.json({ error: e.message }, e.status as never);

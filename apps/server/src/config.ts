@@ -46,4 +46,17 @@ export const config = {
       ? "deny"
       : "allow") as "allow" | "deny",
   version: env.CORTEX_VERSION ?? "2.0.0-dev",
+  /**
+   * Shared demo accounts (comma-separated emails): no API connections or
+   * proxy, no shared AI, small upload quota, account details locked, data
+   * reset nightly from a snapshot (Settings → Users).
+   */
+  demoEmails: new Set((env.DEMO_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)),
+  /**
+   * The header a trusted reverse proxy puts the visitor's IP in, used for
+   * sign-in rate limits. Behind a Cloudflare Tunnel: cf-connecting-ip. Unset =
+   * x-forwarded-for, which visitors can spoof, so set this whenever you're
+   * behind a proxy.
+   */
+  trustedIpHeader: env.TRUSTED_IP_HEADER?.trim().toLowerCase() || undefined,
 };
