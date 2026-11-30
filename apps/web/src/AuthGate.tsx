@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type InstanceInfo } from "@cortex/core";
-import { Button, Input, LogoMark, Panel } from "@cortex/ui";
+import { Button, Checkbox, Input, LogoMark, Panel } from "@cortex/ui";
 import { authClient } from "./auth";
 
 /**
@@ -9,6 +9,12 @@ import { authClient } from "./auth";
  * first-run setup (no users yet: this account becomes the admin), sign-in,
  * or sign-up (hosted mode only, `ALLOW_SIGNUP=true`).
  */
+/** Whether the signed-in person is a shared demo account (DEMO_EMAILS on the server). */
+export function useIsDemo(): boolean {
+  const instance = useQuery({ queryKey: ["instance"], queryFn: () => api<InstanceInfo>("/instance") });
+  return !!instance.data?.demo;
+}
+
 export function AuthGate({ children }: { children: ReactNode }) {
   const session = authClient.useSession();
   const instance = useQuery({ queryKey: ["instance"], queryFn: () => api<InstanceInfo>("/instance") });
@@ -54,6 +60,7 @@ function SignedOut({ info }: { info: InstanceInfo }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [twoFactor, setTwoFactor] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -65,8 +72,11 @@ function SignedOut({ info }: { info: InstanceInfo }) {
         : await authClient.signIn.email({ email, password });
     setBusy(false);
     if (res.error) setError(res.error.message ?? "Something went wrong");
+    else if ((res.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) setTwoFactor(true);
     else void qc.invalidateQueries({ queryKey: ["instance"] });
   };
+
+  if (twoFactor) return <TwoFactorStep onBack={() => setTwoFactor(false)} />;
 
   const setup = info.needsSetup;
   return (
@@ -108,6 +118,68 @@ function SignedOut({ info }: { info: InstanceInfo }) {
           </Button>
         )}
         {!canSignUp && mode === "in" && <p className="auth-note">No account? Ask the person who runs this Cortex.</p>}
+      </form>
+    </AuthFrame>
+  );
+}
+
+/** Second sign-in step: a code from the authenticator app, or a backup code. */
+function TwoFactorStep({ onBack }: { onBack: () => void }) {
+  const qc = useQueryClient();
+  const [backup, setBackup] = useState(false);
+  const [code, setCode] = useState("");
+  const [trust, setTrust] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const clean = code.trim();
+    const res = backup
+      ? await authClient.twoFactor.verifyBackupCode({ code: clean, trustDevice: trust })
+      : await authClient.twoFactor.verifyTotp({ code: clean.replace(/\s+/g, ""), trustDevice: trust });
+    setBusy(false);
+    if (res.error) setError(res.error.message ?? "That code didn't work");
+    else {
+      await authClient.getSession();
+      void qc.invalidateQueries({ queryKey: ["instance"] });
+      window.location.reload();
+    }
+  };
+
+  return (
+    <AuthFrame title="Two-factor sign-in" subtitle={backup ? "Enter one of your backup codes." : "Enter the 6-digit code from your authenticator app."}>
+      <form className="auth-form" onSubmit={submit}>
+        <Input
+          label={backup ? "Backup code" : "Code"}
+          required
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          autoComplete="one-time-code"
+          inputMode={backup ? "text" : "numeric"}
+          autoFocus
+          invalid={!!error}
+        />
+        <Checkbox checked={trust} onChange={setTrust} label="Trust this device for 30 days" />
+        {error && <p className="auth-error">{error}</p>}
+        <Button type="submit" variant="primary" disabled={busy || !code.trim()}>
+          Verify
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setBackup(!backup);
+            setCode("");
+            setError(null);
+          }}
+        >
+          {backup ? "Use the authenticator app" : "Use a backup code"}
+        </Button>
+        <Button variant="ghost" onClick={onBack}>
+          Back
+        </Button>
       </form>
     </AuthFrame>
   );

@@ -4,6 +4,7 @@ import { AppRail, Button, type RailApp } from "@cortex/ui";
 import { HOME_ID, orderModules } from "./modules";
 import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
 import { UndoToast } from "./UndoToast";
+import { useIsDemo } from "./AuthGate";
 
 const SETTINGS_ID = "settings";
 const SEARCH_ID = "search";
@@ -150,6 +151,7 @@ export function Shell() {
   ];
 
   const isSettings = activeId === SETTINGS_ID;
+  const demo = useIsDemo();
   const Sidebar = isSettings ? SettingsSidebar : mod?.Sidebar;
 
   return (
@@ -177,6 +179,11 @@ export function Shell() {
         )}
       </main>
       <UndoToast />
+      {demo && (
+        <div className="shell-demo" role="note">
+          Demo account · resets every night
+        </div>
+      )}
       {searching && (
         <Suspense fallback={null}>
           <SearchPalette modules={enabled} takeTyped={takeTyped} onClose={closeSearch} />

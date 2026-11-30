@@ -35,6 +35,11 @@
 .settings-stack { display: flex; flex-direction: column; gap: var(--space-3); align-items: stretch; }
 .settings-stack > .cx-seg { align-self: flex-start; flex-wrap: wrap; }
 .settings-muted { margin: 0; color: var(--ink-300); font: var(--text-body-sm); }
+.settings-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.settings-demo { align-items: center; gap: var(--space-2) var(--space-4); }
+.settings-qr { display: block; border-radius: var(--radius-xs); background: #fff; }
+.settings-secret { word-break: break-all; user-select: all; }
+.settings-codes { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, max-content); gap: 4px var(--space-5); font-family: var(--font-mono); font-size: 13px; color: var(--ink-100); }
 .settings-ok { margin: 0; color: var(--positive); font: var(--text-body-sm); }
 .settings-error { margin: 0; color: var(--negative); font: var(--text-body-sm); }
 .settings-errors { margin: 0; padding-left: var(--space-4); color: var(--negative); font: var(--text-body-sm); }
@@ -161,6 +166,13 @@
 .settings-list__label.ai-conn { display: flex; flex-direction: column; gap: 2px; }
 .settings-list__label.ai-conn .settings-muted { margin-left: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 639px) { .ai-form__actions { flex-wrap: wrap; } }
+
+/* ---------- demo account ---------- */
+.shell-demo {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 80; pointer-events: none; white-space: nowrap;
+  padding: 4px 10px; background: var(--bg-400); border: 1px solid var(--line-300); border-radius: var(--radius-xs);
+  color: var(--ink-200); font: var(--text-data); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+}
 
 /* ---------- trash ---------- */
 .cx-toast {

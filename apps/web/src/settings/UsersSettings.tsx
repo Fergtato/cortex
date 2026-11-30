@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PageFrame, useDialog } from "@cortex/core";
+import { api, PageFrame, useDialog } from "@cortex/core";
 import { Badge, Button, Grid, Input, Panel, Segmented } from "@cortex/ui";
 import { authClient } from "../auth";
 
@@ -99,7 +99,73 @@ export function UserSettingsPanel() {
             </div>
           </form>
         </Panel>
+        <DemoPanel />
       </Grid>
     </PageFrame>
+  );
+}
+
+interface DemoAccount {
+  email: string;
+  exists: boolean;
+  snapshotAt: string | null;
+  lastReset: string | null;
+}
+
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Never");
+
+/** Demo accounts (DEMO_EMAILS): save the data they reset to each night, or reset now. Hidden when none are set. */
+function DemoPanel() {
+  const qc = useQueryClient();
+  const dialog = useDialog();
+  const demo = useQuery({ queryKey: ["admin", "demo"], queryFn: () => api<{ accounts: DemoAccount[]; resetHour: number }>("/demo") });
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const act = useMutation({
+    mutationFn: ({ email, what }: { email: string; what: "snapshot" | "reset" }) => api(`/demo/${what}`, { method: "POST", json: { email } }),
+    onSuccess: (_r, v) => {
+      setMsg({ ok: true, text: v.what === "snapshot" ? "Snapshot saved." : "Demo account reset." });
+      void qc.invalidateQueries({ queryKey: ["admin", "demo"] });
+    },
+    onError: (e) => setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }),
+  });
+  if (!demo.data?.accounts.length) return null;
+  return (
+    <Panel span={12} label="Demo accounts" meta={`Resets daily at ${String(demo.data.resetHour).padStart(2, "0")}:00`}>
+      <div className="settings-stack">
+        <p className="settings-muted">
+          Shared logins for visitors: no connections, proxy or AI, a 50 MB file limit, and account details locked. Every night the account goes back to its snapshot.
+        </p>
+        {demo.data.accounts.map((a) => (
+          <div key={a.email} className="settings-row settings-demo">
+            <strong>{a.email}</strong>
+            {!a.exists && <Badge tone="negative">No account yet</Badge>}
+            <span className="settings-muted">Snapshot: {when(a.snapshotAt)}</span>
+            <span className="settings-muted">Last reset: {when(a.lastReset)}</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!a.exists || act.isPending}
+              onClick={async () => {
+                if (a.snapshotAt && !(await dialog.confirm("Replace the snapshot? The demo account will reset to how it looks right now.", { confirmLabel: "Replace" }))) return;
+                act.mutate({ email: a.email, what: "snapshot" });
+              }}
+            >
+              Save snapshot
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!a.snapshotAt || act.isPending}
+              onClick={async () => {
+                if (await dialog.confirm("Reset the demo account now? Anything visitors changed since the snapshot is removed.", { confirmLabel: "Reset", danger: true })) act.mutate({ email: a.email, what: "reset" });
+              }}
+            >
+              Reset now
+            </Button>
+          </div>
+        ))}
+        {msg && <p className={msg.ok ? "settings-ok" : "settings-error"}>{msg.text}</p>}
+      </div>
+    </Panel>
   );
 }
