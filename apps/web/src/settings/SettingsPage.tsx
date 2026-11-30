@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { PageFrame, useRouter, type ModuleViewProps } from "@cortex/core";
 import { Sidebar, type SidebarSection } from "@cortex/ui";
 import { authClient } from "../auth";
+import { useIsDemo } from "../AuthGate";
 import { MODULES } from "../modules";
 import { AccountSettings } from "./AccountSettings";
 import { AiSettings } from "./AiSettings";
@@ -31,14 +32,19 @@ const MODULE_SECTIONS = MODULES.flatMap((m) =>
 export function SettingsSidebar({ subpath }: ModuleViewProps) {
   const { navigate } = useRouter();
   const admin = useIsAdmin();
+  const demo = useIsDemo();
   const sections: SidebarSection[] = [
     {
       items: [
         { id: "/", label: "Appearance", icon: "sliders" },
         { id: "/modules", label: "Apps", icon: "grid" },
         { id: "/account", label: "Account", icon: "user" },
-        { id: "/ai", label: "AI", icon: "sparkle" },
-        { id: "/connections", label: "Connections", icon: "bolt" },
+        ...(demo
+          ? []
+          : [
+              { id: "/ai", label: "AI", icon: "sparkle" as const },
+              { id: "/connections", label: "Connections", icon: "bolt" as const },
+            ]),
         { id: "/backup", label: "Backup", icon: "archive" },
         { id: "/trash", label: "Trash", icon: "trash" },
         ...(admin ? [{ id: "/users", label: "Users", icon: "list" as const }] : []),
