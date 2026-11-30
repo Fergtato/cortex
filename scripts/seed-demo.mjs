@@ -2,7 +2,9 @@
 // Notes pages and lists, three Home dashboards, six months of Finance
 // (accounts, budgets, rules, transfers, a yen trip) and a Watchlist with
 // real TMDB titles (the instance needs a TMDB key), and a cookbook with a
-// week plan. Modules that already
+// week plan, simple lists, three calendars, a Canvas board, a Books
+// library (real Open Library works), Notes page links and an Up next queue.
+// Modules that already
 // have data are skipped, so it's safe to re-run.
 //
 // Usage: node scripts/seed-demo.mjs http://localhost:8080 demo@example.com password
@@ -259,7 +261,8 @@ async function notes() {
   const reads = page("Books", `<p>The reading list, embedded. Drag cards between columns to update a book's status.</p>${embed(reading)}`, null, 4, "book-open");
   const meeting = page("Notes from the design review", `<p><strong>When:</strong> last Thursday · <strong>Who:</strong> Sam, Priya, me</p><h2>Decisions</h2><ol><li><p>One accent colour for state; everything else stays ink.</p></li><li><p>Mono uppercase for labels only.</p></li><li><p>Charts get a table view for accessibility.</p></li></ol><h2>Follow-ups</h2>${task([["Update the token sheet", true], ["Share the dark theme screenshots", false]])}`, null, 5, "users");
   const pages = Object.fromEntries([welcome, goals, japan, itinerary, packing, kitchen, reads, meeting].map((p) => [p.id, p]));
-  await api("/notes/sync", "POST", { pages: { upserts: pages }, databases: { upserts: databases } });
+  await api("/lists/sync", "POST", { upserts: databases });
+  await api("/notes/sync", "POST", { pages: { upserts: pages } });
   console.log("notes:", Object.keys(pages).length, "pages,", 4, "lists");
   return { reading, work, projects, rStatus, sDone, wDate, wType, wMin, wKm, pStatus, psActive, rTitle };
 }
@@ -317,11 +320,11 @@ async function home(n, fin) {
     w("text", 3, 0, 5, 2, { text: "Good to see you.\nThree workouts this week, the ISA is on track, and The Bear is waiting.", align: "left", valign: "center", size: "m", color: null }),
     w("finance.balance", 8, 0, 4, 2, { accountId: cur0?.id ?? "", label: "Current account" }),
     w("watchlist.continue", 0, 2, 6, 3, {}),
-    w("list", 6, 2, 3, 3, { source: "basic", title: "Today", items: [{ id: id(), text: "Book dentist", done: false }, { id: id(), text: "Water the plants", done: true }, { id: id(), text: "Pay Amex", done: false }, { id: id(), text: "Call Mum", done: false }] }),
+    w("lists.today", 6, 2, 3, 3, {}),
     ...(n ? [w("habit", 9, 2, 3, 3, { databaseId: n.work.id, datePropId: n.wDate.id, viewId: "", weeks: 12, label: "Workouts" })] : []),
-    w("finance.spending", 0, 5, 3, 3, {}),
-    w("finance.budgets", 3, 5, 4, 3, { limit: 5 }),
-    w("finance.recent", 7, 5, 5, 3, { limit: 5, accountId: "" }),
+    w("calendar.agenda", 0, 5, 4, 3, {}),
+    w("finance.upcoming", 4, 5, 4, 3, {}),
+    w("books.reading", 8, 5, 4, 3, {}),
   ]);
   const money = dash("Money", "wallet", 1, [
     w("finance.balance", 0, 0, 3, 2, { accountId: "", label: "Net worth" }),
@@ -349,9 +352,169 @@ async function home(n, fin) {
   console.log("home: 3 dashboards");
 }
 
+// ================================================================== LISTS
+// Simple lists (the advanced ones come from notes() above).
+const dayOff = (n) => iso(daysAgo(-n));
+async function lists() {
+  const cur = await api("/lists");
+  if (Object.values(cur.lists ?? {}).some((l) => l.kind === "simple")) { console.log("lists: already has simple lists, skipping"); return; }
+  const labels = {};
+  for (const [name, color] of [["errand", "orange"], ["home", "green"], ["work", "blue"], ["call", "purple"]]) labels[name] = (await api("/lists/labels", "POST", { name, color })).label.id;
+  const mk = (name, icon, iconColor, order) => ({ id: id(), kind: "simple", name, icon, iconColor, layout: "checklist", showCompleted: false, folderId: null, order, createdAt: NOW, updatedAt: NOW });
+  const inbox = mk("Inbox", "inbox", "blue", -3), home = mk("House", "house", "green", -2), shop = mk("Groceries", "shopping-basket", "orange", -1);
+  await api("/lists/sync", "POST", { upserts: { [inbox.id]: inbox, [home.id]: home, [shop.id]: shop } });
+  const item = (listId, title, extra = {}) => api("/lists/items", "POST", { listId, title, ...extra }).then((r) => r.item);
+  let pos = 0;
+  const I = (listId, title, extra) => item(listId, title, { position: pos++, ...extra });
+  await I(inbox.id, "Book dentist", { dueDate: dayOff(0), priority: 2, labels: [labels.call] });
+  await I(inbox.id, "Pay Amex", { dueDate: dayOff(0), dueTime: "18:00", priority: 1 });
+  await I(inbox.id, "Call Mum", { dueDate: dayOff(0), labels: [labels.call] });
+  const trip = await I(inbox.id, "Renew passport", { dueDate: dayOff(3), priority: 1, labels: [labels.errand] });
+  await I(inbox.id, "Print the photo form", { parentId: trip.id });
+  await I(inbox.id, "Post office", { parentId: trip.id, labels: [labels.errand] });
+  await I(inbox.id, "Send the design review notes", { dueDate: dayOff(1), labels: [labels.work] });
+  await I(inbox.id, "Water the plants", { dueDate: dayOff(2), repeat: { every: 3, unit: "day" }, labels: [labels.home] });
+  await I(inbox.id, "Return the hiking boots", { dueDate: dayOff(-1), labels: [labels.errand] });
+  const sec = async (listId, name, i) => (await api("/lists/sections", "POST", { listId, name, position: i })).section.id;
+  const kitchen = await sec(home.id, "Kitchen", 0), garden = await sec(home.id, "Garden", 1), admin = await sec(home.id, "Admin", 2);
+  await I(home.id, "Descale the kettle", { sectionId: kitchen, labels: [labels.home] });
+  await I(home.id, "Fix the drawer runner", { sectionId: kitchen, dueDate: dayOff(5) });
+  await I(home.id, "Plant the tulip bulbs", { sectionId: garden, dueDate: dayOff(4), priority: 2 });
+  await I(home.id, "Clear the gutters", { sectionId: garden });
+  await I(home.id, "Renew home insurance", { sectionId: admin, dueDate: dayOff(9), priority: 1 });
+  await I(home.id, "Read the meters", { sectionId: admin, repeat: { every: 1, unit: "month" }, dueDate: dayOff(1) });
+  const veg = await sec(shop.id, "Fruit and veg", 0), dairy = await sec(shop.id, "Dairy", 1), cupboard = await sec(shop.id, "Cupboard", 2);
+  for (const [s, t] of [[veg, "Leeks"], [veg, "Lemons"], [veg, "Spinach"], [dairy, "Feta"], [dairy, "Greek yoghurt"], [dairy, "Eggs"], [cupboard, "White miso"], [cupboard, "Chickpeas"], [cupboard, "Basmati rice"]]) await I(shop.id, t, { sectionId: s });
+  console.log("lists: 3 simple lists");
+}
+
+// =============================================================== CALENDAR
+async function calendar() {
+  let { calendars } = await api("/calendar/calendars");
+  const r = await api(`/calendar/range?from=${dayOff(-40)}&to=${dayOff(60)}`);
+  if (r.occurrences.length) { console.log("calendar: already has events, skipping"); return; }
+  const personal = calendars.find((c) => c.kind === "local")?.id ?? (await api("/calendar/calendars", "POST", { name: "Personal", color: "blue" })).calendar.id;
+  const work = (await api("/calendar/calendars", "POST", { name: "Work", color: "purple" })).calendar.id;
+  const fit = (await api("/calendar/calendars", "POST", { name: "Training", color: "green" })).calendar.id;
+  // Monday of this week
+  const mon = new Date(TODAY); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const d = (n) => { const x = new Date(mon); x.setDate(x.getDate() + n); return iso(x); };
+  const ev = (calendarId, title, start, end, extra = {}) => api("/calendar/events", "POST", { calendarId, title, start, end, ...extra });
+  await ev(work, "Stand-up", `${d(0)}T09:30`, `${d(0)}T09:45`, { rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" });
+  await ev(fit, "Run club", `${d(1)}T07:00`, `${d(1)}T08:00`, { rrule: "FREQ=WEEKLY;BYDAY=TU,TH", location: "Victoria Park" });
+  await ev(fit, "Long run", `${d(6)}T08:30`, `${d(6)}T10:30`, { rrule: "FREQ=WEEKLY;BYDAY=SU" });
+  await ev(work, "Design review", `${d(0)}T14:00`, `${d(0)}T15:30`, { location: "Studio 2", description: "Token sheet and dark theme." });
+  await ev(work, "Portfolio crit with Priya", `${d(2)}T11:00`, `${d(2)}T12:00`);
+  await ev(work, "Sprint planning", `${d(3)}T10:00`, `${d(3)}T11:30`);
+  await ev(work, "Lunch with Sam", `${d(4)}T12:30`, `${d(4)}T13:30`, { location: "Dishoom" });
+  await ev(personal, "Dentist", `${d(2)}T16:30`, `${d(2)}T17:00`);
+  await ev(personal, "Pottery class", `${d(2)}T19:00`, `${d(2)}T21:00`, { rrule: "FREQ=WEEKLY;BYDAY=WE" });
+  await ev(personal, "Dinner at Sam & Priya's", `${d(5)}T19:30`, `${d(5)}T22:30`);
+  await ev(personal, "Farmers' market", `${d(5)}T10:00`, `${d(5)}T11:30`);
+  await ev(personal, "Mum's birthday", d(10), d(10), { allDay: true, rrule: "FREQ=YEARLY" });
+  await ev(personal, "Flight to Tokyo (BA5)", `${d(17)}T11:15`, `${d(17)}T23:59`, { location: "Heathrow T5" });
+  await ev(personal, "Japan trip", d(18), d(31), { allDay: true });
+  await ev(personal, "Christmas at Mum's", d(24), d(26), { allDay: true });
+  console.log("calendar: 3 calendars, 15 events");
+}
+
+// ================================================================= CANVAS
+async function canvas() {
+  const cur = await api("/canvas/boards");
+  if (cur.length) { console.log("canvas: already has boards, skipping"); return; }
+  let z = 0;
+  const base = (x, y, w, h) => ({ id: id(), x, y, w, h, z: z++ });
+  const note = (x, y, text, color, extra = {}) => ({ ...base(x, y, 210, 170), kind: "note", text, color, size: 18, ...extra });
+  const shape = (x, y, w, h, text, fill, extra = {}) => ({ ...base(x, y, w, h), kind: "shape", shape: "rounded", text, fill, stroke: "none", dash: false, size: 16, align: "center", ...extra });
+  const text = (x, y, w, t, size = 32, extra = {}) => ({ ...base(x, y, w, size * 1.6), kind: "text", text: t, color: "ink", size, align: "left", ...extra });
+  const frame = (x, y, w, h, title, color = "muted") => ({ ...base(x, y, w, h), kind: "frame", title, color });
+  const fA = frame(-40, 60, 760, 560, "Research"), fB = frame(780, 60, 900, 560, "Flow");
+  const items = [
+    fA, fB,
+    text(-40, -60, 900, "Portfolio redesign", 44, { font: "display", bold: true }),
+    text(-40, 4, 900, "Goals, the visitor's path, and what ships first", 18, { ink: "muted" }),
+    note(0, 120, "Case studies feel too long. Lead with the outcome", "#ffd84d", { font: "hand", size: 21 }),
+    note(240, 120, "Recruiters skim on phones: 30 seconds max", "#ff9ec7", { font: "hand", size: 21 }),
+    note(480, 120, "Show process, not just polish", "#8fe3c9", { font: "hand", size: 21 }),
+    note(0, 330, "One accent colour, mono labels, like Cortex", "#9ec5ff", { font: "hand", size: 21 }),
+    note(240, 330, "Dark first, light as an option", "#ffd84d", { font: "hand", size: 21 }),
+    note(480, 330, "Fast. No hero video", "#c9b6ff", { font: "hand", size: 21 }),
+  ];
+  const s1 = shape(830, 140, 180, 80, "Landing", "#2fd9b4", { bold: true });
+  const s2 = shape(1100, 140, 180, 80, "Selected work", "#3a3f4b");
+  const s3 = shape(1380, 140, 180, 80, "Case study", "#3a3f4b");
+  const s4 = shape(1100, 330, 180, 100, "Contact?", "#ffb347", { shape: "diamond" });
+  const s5 = shape(1380, 340, 180, 80, "Book a call", "#2fd9b4", { bold: true });
+  const s6 = shape(830, 340, 180, 80, "About", "#3a3f4b");
+  items.push(s1, s2, s3, s4, s5, s6);
+  const edge = (a, b, label = "", extra = {}) => ({ id: id(), from: { item: a.id }, to: { item: b.id }, route: "curve", startArrow: false, endArrow: true, label, color: "muted", dash: false, width: 2, ...extra });
+  const edges = [edge(s1, s2), edge(s2, s3, "pick one"), edge(s3, s4), edge(s4, s5, "yes"), edge(s4, s6, "not yet", { dash: true }), edge(s6, s1, "", { route: "elbow" })];
+  await api("/canvas/boards", "POST", { title: "Portfolio redesign", data: { background: "dots", viewport: { x: 0, y: 0, zoom: 1 }, items, edges } });
+  await api("/canvas/boards", "POST", { title: "Japan trip map" });
+  console.log("canvas: 2 boards");
+}
+
+// ================================================================== BOOKS
+// Real Open Library works; the server fetches their details.
+async function books() {
+  const cur = await api("/books/library");
+  if (cur.books.length) { console.log("books: already has books, skipping"); return; }
+  const put = async (q, status, patch) => {
+    const hit = (await api(`/books/search?q=${encodeURIComponent(q)}`)).results?.[0];
+    if (!hit) return console.log("books: no match for", q);
+    await api(`/books/library/${hit.key}`, "PUT", { status });
+    if (patch) await api(`/books/library/${hit.key}`, "PATCH", patch);
+  };
+  const read = [
+    ["Project Hail Mary Andy Weir", 5, 30], ["Tomorrow, and Tomorrow, and Tomorrow Zevin", 5, 60], ["The Design of Everyday Things Norman", 4, 90],
+    ["Klara and the Sun Ishiguro", 4, 120], ["Piranesi Susanna Clarke", 5, 150], ["Atomic Habits James Clear", 3, 200],
+    ["The Left Hand of Darkness Le Guin", 4, 240], ["Station Eleven Mandel", 5, 280], ["Dune Frank Herbert", 5, 330],
+    ["The Hobbit Tolkien", 4, 400], ["Thinking, Fast and Slow Kahneman", 3, 430], ["Norwegian Wood Murakami", 4, 470],
+    ["Educated Tara Westover", 5, 520], ["The Martian Andy Weir", 4, 560], ["Circe Madeline Miller", 4, 600],
+  ];
+  for (const [q, rating, ago] of read) await put(q, "read", { rating, finishedAt: iso(daysAgo(ago)), startedAt: iso(daysAgo(ago + 12)) });
+  await put("Thinking in Systems Meadows", "reading", { progress: 142 });
+  await put("Sea of Tranquility Mandel", "reading", { progress: 61 });
+  for (const q of ["Babel R. F. Kuang", "The Overstory Richard Powers", "A Psalm for the Wild-Built", "Refactoring UI"]) await put(q, "want");
+  console.log("books: library filled");
+}
+
+// ========================================================= WIRING EXTRAS
+// Page links in Notes, an Up next queue in Watchlist, confirmed recurring payments.
+async function extras() {
+  const n = await api("/notes");
+  const pages = Object.values(n.pages ?? {});
+  const by = (t) => pages.find((p) => p.title === t);
+  const goals = by("2026 goals"), japan = by("Japan trip"), books = by("Books"), review = by("Notes from the design review");
+  const link = (p) => `<span data-mention="" data-page-id="${p.id}">${p.title}</span>`;
+  const upserts = {};
+  if (goals && japan && books && !goals.content.includes("data-mention")) {
+    upserts[goals.id] = { ...goals, content: goals.content.replace("<p>Progress lives", `<h2>Travel</h2><p>Two weeks in Japan in December: plans on ${link(japan)}. Reading for the flight is on ${link(books)}.</p><p>Progress lives`), updatedAt: Date.now() };
+  }
+  if (review && goals && !review.content.includes("data-mention")) {
+    upserts[review.id] = { ...review, content: review.content + `<p>This feeds the portfolio goal on ${link(goals)}.</p>`, updatedAt: Date.now() };
+  }
+  if (Object.keys(upserts).length) { await api("/notes/sync", "POST", { pages: { upserts } }); console.log("notes: page links added"); }
+
+  const lib = (await api("/watchlist/library")).entries ?? [];
+  if (!lib.some((e) => e.queuePos != null)) {
+    const pickQ = [...lib.filter((e) => e.status === "watching").slice(0, 2), ...lib.filter((e) => e.status === "watchlist").slice(0, 3)];
+    for (const e of pickQ) await api(`/watchlist/queue/${e.mediaType}/${e.tmdbId}`, "POST", {});
+    console.log("watchlist: up next queue of", pickQ.length);
+  }
+
+  const rec = (await api("/finance/recurring")).recurring ?? [];
+  for (const r of rec.filter((x) => x.status === "detected").slice(0, 6)) await api("/finance/recurring", "PUT", { key: r.key, status: "confirmed" });
+}
+
 const fin = await finance();
 const n = await notes();
 await home(n, fin);
 await watchlist();
 await recipes();
+await lists();
+await calendar();
+await canvas();
+await books();
+await extras();
 console.log("done");

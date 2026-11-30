@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/banner-light.webp">
-  <img alt="Cortex: your notes, money, movies, recipes and dashboards, in one calm app you run yourself. Bring your own AI." src="docs/images/banner-dark.webp" width="100%">
+  <img alt="Cortex: your notes, lists, calendar, money, movies, books, recipes and boards, in one calm app you run yourself. Bring your own AI." src="docs/images/banner-dark.webp" width="100%">
 </picture>
 
 <br>
@@ -15,12 +15,16 @@
 
 ---
 
-Cortex is a **self-hosted suite of personal apps** for tracking your life:
-**Notes** for pages and lists, **Finance** for money, **Watchlist** for movies
-and TV, **Recipes** for cooking and meal plans, and **Home** for dashboards
-that pull them all together. It runs as **one Docker container** with your
-data in **one volume**. There's no cloud account, no subscription and no
-tracking. Your notes, bank imports and watch history stay on your machine.
+Cortex is a **self-hosted suite of personal apps** for running your life:
+**Notes** for linked pages, **Lists** for to-dos and tables, **Calendar** for
+everything with a date, **Finance** for money, **Watchlist** for movies and
+TV, **Books** for reading, **Recipes** for cooking and meal plans, **Canvas**
+for boards and diagrams, and **Home** for dashboards that pull them all
+together.
+
+It runs as **one Docker container** with your data in **one volume**. There's
+no cloud account, no subscription and no tracking. Your notes, bank imports,
+calendar and watch history stay on your machine.
 
 Connect **the AI you already use** (Claude, ChatGPT, Gemini, OpenRouter, or a
 local model through Ollama or LM Studio) and it can write recipes, file your
@@ -28,27 +32,34 @@ payments and rewrite your notes. It's optional, and nothing is sent anywhere
 until you connect one.
 
 It's built as one modular app rather than a pile of separate services, so the
-apps share one sign-in, one design system, one backup file and one set of
-dashboards. Adding an app means adding a folder.
+apps share one sign-in, one design system, one search, one trash, one backup
+file and one set of dashboards. **The apps know about each other**: your
+calendar shows list items, meals, film releases and upcoming bills; a note can
+link to a recipe or a show; a dashboard puts your balance next to the book
+you're halfway through.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/home-light.webp">
-  <img alt="The Today dashboard: clock, current balance, shows in progress, a checklist, a workout habit grid, spending and budgets" src="docs/images/home.webp" width="100%">
+  <img alt="The Today dashboard: clock, current balance, shows in progress, today's to-dos, a workout habit grid, the next seven days, upcoming payments and the books being read" src="docs/images/home.webp" width="100%">
 </picture>
 
 ## Why Cortex
 
 - **One container, five minutes.** `docker run` with one volume, then create
   your account in the browser. SQLite by default, Postgres if you want it.
-- **Apps that know about each other.** A dashboard can show your bank balance
-  next to the show you're halfway through and the habit you're keeping.
+- **Nine apps that know about each other.** One calendar for every date in
+  every app, one search box (Ctrl/⌘+K) across all of them, and dashboards
+  that mix widgets from any app.
+- **Mistakes are cheap.** Every delete in every app shows an **Undo**, and
+  Settings → Trash keeps deleted things for 30 days.
 - **Your data, portable.** One JSON backup covers every app. Import it into
   another Cortex, or keep it as an archive.
 - **Bring your own AI, or none.** Use your own key or a model on your own
   machine. Cortex never needs an AI and never sends data to one you didn't
   connect.
 - **Calm, fast, keyboard-friendly.** An instrument-like design system with one
-  accent colour, short linear motion, and themes you can swap or write yourself.
+  accent colour, short linear motion, and 17 themes you can tune or write
+  yourself.
 - **Works on your phone.** Every screen is responsive, with a bottom app bar on
   small screens.
 - **Built to be hacked on.** TypeScript end to end, a documented module
@@ -98,14 +109,22 @@ configuration.
 <table>
   <tr>
     <td width="50%"><a href="#home-dashboards"><img src="docs/images/thumb-home.webp" alt="Home: dashboards"></a></td>
-    <td width="50%"><a href="#notes"><img src="docs/images/thumb-notes.webp" alt="Notes: pages and lists"></a></td>
+    <td width="50%"><a href="#notes"><img src="docs/images/thumb-notes.webp" alt="Notes: linked pages"></a></td>
   </tr>
   <tr>
-    <td width="50%"><a href="#finance"><img src="docs/images/thumb-finance.webp" alt="Finance: money, all of it"></a></td>
+    <td width="50%"><a href="#lists"><img src="docs/images/thumb-lists.webp" alt="Lists: lists, two ways"></a></td>
+    <td width="50%"><a href="#calendar"><img src="docs/images/thumb-calendar.webp" alt="Calendar: everything dated"></a></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="#finance"><img src="docs/images/thumb-finance.webp" alt="Finance: money, sorted"></a></td>
     <td width="50%"><a href="#watchlist"><img src="docs/images/thumb-watchlist.webp" alt="Watchlist: movies and TV"></a></td>
   </tr>
   <tr>
+    <td width="50%"><a href="#books"><img src="docs/images/thumb-books.webp" alt="Books: reading, shelved"></a></td>
     <td width="50%"><a href="#recipes"><img src="docs/images/thumb-recipes.webp" alt="Recipes: cook, plan, repeat"></a></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="#canvas"><img src="docs/images/thumb-canvas.webp" alt="Canvas: infinite boards"></a></td>
     <td width="50%"><a href="#bring-your-own-ai"><img src="docs/images/thumb-ai.webp" alt="Bring your own AI"></a></td>
   </tr>
 </table>
@@ -116,61 +135,115 @@ Grids of widgets you arrange, from every app. Make as many dashboards as you
 like, group them in folders, and switch each between **fit to screen** and
 **scrolling**. On a phone they reflow into one column.
 
-<img src="docs/images/home-life.webp" alt="The Life dashboard: training minutes and kilometres, books on the list, watch time, a 16-week habit grid, a chart of minutes by workout type, a project board and the watchlist queue" width="100%">
+<img src="docs/images/home-life.webp" alt="The Life dashboard: training minutes and kilometres, books on the list, watch time, a 16-week habit grid, a chart of minutes by workout type, a project board, the watchlist and this week's meals" width="100%">
 
 | From | Widgets |
 | --- | --- |
 | **Home** | Clock, text, timer, image, API metric and API panel (live JSON from any service through [Connections](#connections)), sci-fi telemetry |
-| **Notes** | List view, checklist (simple or backed by a list), metric (count, sum or average of a column), habit tracker (a GitHub-style calendar), chart, quick-add form, action button |
-| **Finance** | Balance or net worth, spending this month against budget, budgets, recent transactions, spending chart |
+| **Lists** | Today, a simple list, table views, checklist, metric (count, sum or average of a column), habit tracker (a GitHub-style calendar), chart, quick-add form, action button |
+| **Calendar** | Agenda for the next seven days, events and every other app's dates together |
+| **Finance** | Balance or net worth, spending this month against budget, budgets, recent transactions, spending chart, upcoming payments |
 | **Watchlist** | Continue watching, watchlist queue, upcoming episodes, watch time |
+| **Books** | Currently reading, with the page you're on |
+| **Recipes** | This week's meals, an idea for tonight |
 
 Widgets are lazy-loaded, so a dashboard only downloads the code it shows.
 
 ### Notes
 
-A fast, Notion-style workspace: nested **pages** with a rich-text editor, and
-**lists** (databases) that you can view six ways and embed in any page.
+A fast, Notion-style editor for nested **pages**, with links between them and
+out to every other app.
 
-<img src="docs/images/notes-page.webp" alt="A page in Notes: the Japan trip with bookings, checklists and sub-pages" width="100%">
+<img src="docs/images/notes-page.webp" alt="A page in Notes: 2026 goals with checklists and inline links to the Japan trip and Books pages" width="100%">
 
 - **Editor**: headings, bold/italic/strike, inline code, colours and
   highlights, bullet/numbered/task lists, quotes, code blocks, tables,
   dividers, links, images you can resize, toggles, 2–5 columns and tabs.
 - **Slash menu**: type `/` to insert any block, with fuzzy filtering and
   keyboard navigation.
-- **Pages**: nest them as deep as you like, reorder by dragging, add icons
-  (the full Lucide set, in nine colours) and covers, and make any page **full
-  width**.
-- **Lists**: text, number, select and multi-select (coloured options), date,
-  checkbox, URL, image, **formula**, created and edited time, and auto-ID
-  properties.
+- **Page links**: type `[[` or `@` to link a page, make a new one, or link
+  anything in another app: a recipe, a show, a list, an event. Links follow
+  renames and moves, and a deleted page shows struck through.
+- **Linked from**: the bottom of every page lists the pages that link to it,
+  with the sentence around each link.
+- **Pages**: nest them as deep as you like, file top-level pages in folders,
+  reorder by dragging, add icons (the full Lucide set, in nine colours) and
+  covers, and make any page **full width**.
+- **Recents, Favourites and Templates**: star pages you use often, and start
+  new pages from a template.
+- **Embedded lists**: put any list from the Lists app inside a page, with all
+  its views.
+
+### Lists
+
+Two kinds of list in one app: **simple lists** for to-dos and **advanced
+lists** for anything that needs columns.
+
+<img src="docs/images/lists-simple.webp" alt="A simple list: the Inbox with due dates, labels, a repeating item, subtasks and an overdue item" width="100%">
+
+- **Quick add that reads like English**: "Pay rent fri 6pm #home !!" sets the
+  date, time, label and priority as you type. It works when you edit a title
+  too.
+- **Simple lists**: sections, one level of subtasks (drag an item to the right
+  to nest it), due dates and times, repeats ("every 3 days", "every month"),
+  priorities, coloured labels shared across lists, and smart views for
+  **Today**, **Upcoming**, **Priority** and **Completed**.
+- **Select several at once** with Ctrl/⌘-click, Shift-click, a long press on
+  a phone, or the Select button, then complete, date, move, label or delete
+  them in one go.
+- **Advanced lists**: text, number, select and multi-select (coloured
+  options), date, checkbox, URL, image, **formula**, created and edited time,
+  and auto-ID columns.
   - **Views**: table, board, calendar, gallery, timeline and chart. Each view
-    keeps its own filters, sort, grouping and column calculations.
+    keeps its own filters, sort, grouping, hidden columns and column totals.
   - **Formulas**: a small, safe expression language (`{Price} * {Qty}`,
     `if(…)`, `concat(…)`), computed live, sortable and filterable.
-  - **Import and export** as CSV or JSON, organised in folders.
+  - Resize columns, and **import and export** as CSV or JSON.
+- Dated items show up in **Calendar**, where you can tick them off or drag
+  them to another day.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/notes-board.webp" alt="Reading list as a board grouped by status"></td>
-    <td width="50%"><img src="docs/images/notes-calendar.webp" alt="Projects on a calendar by due date"></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/notes-chart.webp" alt="Workouts as a pie chart of minutes by type"></td>
-    <td width="50%"><img src="docs/images/notes-table.webp" alt="Workouts as a sorted table with column totals"></td>
+    <td width="50%"><img src="docs/images/lists-board.webp" alt="The reading list as a board grouped by status"></td>
+    <td width="50%"><img src="docs/images/lists-table.webp" alt="Workouts as a table sorted by date, with coloured workout types"></td>
   </tr>
 </table>
+
+### Calendar
+
+Your own events, and every date from the other apps, in one place.
+
+<img src="docs/images/calendar-week.webp" alt="The week view: work, personal and training calendars in colour, with to-dos, bills and meals in the all-day row and a now line" width="100%">
+
+- **Month, week, day and agenda** views. Keyboard: `T` for today, `J`/`K` to
+  move, `M`/`W`/`D`/`A` to switch views.
+- **Drag to create, move and resize** events in the week and day views.
+  Overlapping events sit side by side.
+- **Repeating events** (daily, weekdays, weekly on chosen days, monthly on a
+  date or "the 2nd Tuesday", yearly), with "this event", "this and following"
+  or "all events" when you change one. Times stay put across daylight saving.
+- **Quick add**: "Lunch with Sam fri 1-2pm #Work" makes the event in the
+  right calendar.
+- **Several coloured calendars**, plus **subscriptions** to any `.ics` link
+  (Google, Outlook, iCloud, sports fixtures, school terms) that refresh on
+  their own. Import and export `.ics` files.
+- **From other apps**: list items with a due date (tick them off or drag them
+  to another day), the recipe meal plan, new episodes and film releases from
+  Watchlist, and expected bills and subscriptions from Finance. Each source
+  can be switched off.
+- **12 or 24-hour clock**, or follow your device (Settings → Appearance).
+
+<img src="docs/images/calendar-month.webp" alt="December in the month view: stand-ups, run club, a birthday, a flight and a two-week Japan trip" width="100%">
 
 ### Finance
 
 Accounts, budgets and spending that add up, including the awkward parts: money
-moving between your own accounts, money friends owe you, and more than one
-currency.
+moving between your own accounts, money friends owe you, subscriptions, and
+more than one currency.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/finance-light.webp">
-  <img alt="Finance overview: net worth with its value in yen and the IOUs it includes, money in, spending against last month, holdings by currency, a six-month spending chart, budgets and recent transactions" src="docs/images/finance.webp" width="100%">
+  <img alt="Finance overview: net worth with its value in yen and the IOUs it includes, money in, spending against last month, holdings by currency, a six-month spending chart and budgets" src="docs/images/finance.webp" width="100%">
 </picture>
 
 - **Accounts** of every kind (current, savings, credit card, cash, investment,
@@ -180,6 +253,10 @@ currency.
   payees automatically ("Tesco" → Groceries) when you add or import them.
 - **Budgets** per category, for every month or one month, with a running
   "left to spend".
+- **Recurring payments**: Cortex spots subscriptions and bills in your
+  transactions (the same payee at a steady rhythm), shows what they cost a
+  month and a year, and **flags price changes**. Confirm the real ones and
+  they appear in Calendar and in the Upcoming payments widget.
 - **Transfers between your accounts** don't count as income or spending.
   Cortex **spots likely pairs for you**, such as the same amount leaving one
   account and arriving in another within a few days, or a currency exchange,
@@ -187,8 +264,10 @@ currency.
 - **IOUs**: track who owes you and who you owe, by person. Outstanding IOUs
   count towards net worth, and repayments aren't counted as income.
 - **Multiple currencies**: pick your main currency. Every total converts at
-  today's ECB rates, with your other currencies shown alongside ("£24,473 ≈
-  ¥5,180,863").
+  today's ECB rates, with your other currencies shown alongside ("£24,477 ≈
+  ¥5,124,155").
+
+<img src="docs/images/finance-recurring.webp" alt="Recurring payments: monthly and yearly totals, a price change flagged on the energy bill, and a suggested Spotify subscription to confirm" width="100%">
 
 <table>
   <tr>
@@ -225,33 +304,38 @@ episode.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/watchlist-light.webp">
-  <img alt="Watchlist home: a trending hero, shows in progress with episode progress bars, recommendations and popular titles" src="docs/images/watchlist.webp" width="100%">
+  <img alt="Watchlist home: the Up next queue, a trending hero, and shows in progress" src="docs/images/watchlist.webp" width="100%">
 </picture>
 
 - **One-click filing**: hover a poster for Watchlist, Watching and Watched
-  buttons, plus a menu for your own lists.
-- **Quick peek**: click a poster for the basics, status buttons and the
+  buttons, plus a menu for your own lists and **Up next**.
+- **Up next**: a queue of what to watch next, at the top of Watchlist's home
+  and on its own page. Drag to reorder. Finishing a film or catching up on a
+  show takes it off.
+- **Quick peek**: the eye button shows the basics, status buttons and the
   trailer, without leaving the page.
 - **Discover**: one title at a time. Skip it or file it with the buttons, the
-  arrow keys, or by dragging the poster. Skipped titles don't come back.
+  arrow keys, or by dragging the poster. Already seen a show? Say how far you
+  got ("up to season 3") in one step. Skipped titles don't come back.
 - **TV tracking**: tick episodes one by one or a season at a time. Cortex
   offers to mark the earlier episodes you missed. Status follows along:
   watching, caught up (waiting for the next season), finished, or **Stopped**
   for shows you've given up on.
+- **Where to watch** in your country, from JustWatch, on every title.
 - **Stats**: hours watched this week, over six months, this year and all time,
   a 12-month chart, top genres and recent activity, for TV and movies
   separately.
 - **Search that forgives typos**: live results as you type. Misspellings and
   missing spaces still find the title ("bladrunner" → Blade Runner).
 - **Library** with shelves for Movies, TV and Anime, sortable seven ways,
-  custom lists, and upcoming episodes for the shows you follow.
+  custom lists, and new episodes and releases in **Calendar**.
 - **Import from Plex**: sign in with your Plex account (or give a server
   address) to bring in everything you've watched, including on a friend's
   shared server. Your Plex token is never stored.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/watchlist-detail.webp" alt="A show's page: backdrop, poster, status, rating, trailer and episode progress"></td>
+    <td width="50%"><img src="docs/images/watchlist-detail.webp" alt="A show's page: backdrop, poster, status, Up next, rating, trailer and episode progress"></td>
     <td width="50%"><img src="docs/images/watchlist-peek.webp" alt="Quick peek window over the home page"></td>
   </tr>
   <tr>
@@ -260,17 +344,41 @@ episode.
   </tr>
 </table>
 
+### Books
+
+Like Watchlist, for reading. Book data and covers come from
+[Open Library](https://openlibrary.org), with no key or account needed.
+
+<img src="docs/images/books-shelves.webp" alt="My library: books read this year and last standing as spines on shelves, each spine sized by page count and coloured by title" width="100%">
+
+- **Search and trending**: find any book on Open Library, or browse what's
+  trending this week.
+- **File books** as Want to read, Reading, Read or Stopped, with a star
+  rating, start and finish dates, and the page you're on.
+- **Currently reading**: type the page you're on and watch the bar fill, in
+  the app or on a dashboard.
+- **My library**: the books you've read stand on **shelves**, a spine per
+  book, sized by its page count, grouped by year or author. Or switch to
+  covers.
+- **This year at a glance**: books and pages read, and what's on the list.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/books-home.webp" alt="Books home: read this year, pages this year, currently reading with page progress, and trending books"></td>
+    <td width="50%"><img src="docs/images/books-detail.webp" alt="A book's page: cover, author, status, rating, pages and dates, description and subjects"></td>
+  </tr>
+</table>
+
 ### Recipes
 
 A cookbook laid out like a meal-kit recipe card, with a cooking timeline that
 tells you when to start each step.
 
-<img src="docs/images/recipes-card.webp" alt="A recipe: a banner with the title and tags, the ingredients as a tick-box list beside prep and total time, the intro tip and the method as numbered steps" width="100%">
+<img src="docs/images/recipes-card.webp" alt="A recipe: a banner with the title and tags, the ingredients as a tick-box list beside prep and total time, and the method as numbered steps" width="100%">
 
-- **The recipe page.** The picture is a banner across the top. Ingredients
-  sit in a column beside the method and stay in view as you scroll, with tick
-  boxes so you can check off what you've got. Change the servings and every
-  amount scales.
+- **The recipe page.** Ingredients sit in a column beside the method and stay
+  in view as you scroll, with tick boxes so you can check off what you've
+  got. Change the servings and every amount scales.
 - **Steps as numbered blocks**, with a time, an optional photo and the
   ingredient names picked out in bold.
 - **Timeline view.** Mark steps as hands-off (the oven, a simmer) or have a
@@ -286,26 +394,56 @@ tells you when to start each step.
 - **Create with AI.** Describe what you fancy ("quick and vegetarian with
   leeks, feta and eggs") and your AI writes the whole recipe, timed steps
   included.
+- **A week plan** (Monday to Sunday) on the Recipes home page, also shown in
+  Calendar. Drag meals between days, or add a note like *Eating out*. Send a
+  week's ingredients to a shopping list in Lists, with the same ingredient
+  added up.
 - **Tags**: built-in ones like *Under 30 mins* or *Vegetarian*, plus your
   own. Filter by several tags at once, or by ingredients you already have.
-- **A week plan** (Monday to Sunday) on the Recipes home page. Drag meals
-  between days, or add a note like *Eating out*. Below it: favourites, quick
-  dinners, recipes you haven't made in a while, and shelves for your
-  most-used tags.
-- Photos of any shape are fitted to each place they appear, and you can pick
-  which part stays in view. `scripts/seed-recipes.mjs` adds 24 starter
-  recipes to an account.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/recipes-timeline.webp" alt="Timeline view: a Gantt chart of the steps with clock times for a 19:00 dinner, and a what-to-do-when list"></td>
-    <td width="50%"><img src="docs/images/recipes-cook.webp" alt="Cook mode: step 2 in large type, the ingredients it uses, the full ingredient list, and a running timer"></td>
+    <td width="50%"><img src="docs/images/recipes-timeline.webp" alt="Timeline view: a Gantt chart of the steps, with hands-on and hands-off time"></td>
+    <td width="50%"><img src="docs/images/recipes-cook.webp" alt="Cook mode: step 2 in large type, the ingredients it uses, the full ingredient list, and a timer button"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/recipes-home.webp" alt="Recipes home: the week plan, then favourites and quick dinners"></td>
+    <td width="50%"><img src="docs/images/recipes-home.webp" alt="Recipes home: the week plan, then favourites"></td>
     <td width="50%"><img src="docs/images/recipes-steps.webp" alt="The method as numbered step blocks with times and hands-off markers"></td>
   </tr>
 </table>
+
+### Canvas
+
+Infinite whiteboards for ideas, plans and diagrams.
+
+<img src="docs/images/canvas-board.webp" alt="A Canvas board: handwritten sticky notes in a Research frame next to a flowchart of a portfolio site, with labelled curved and elbow connectors" width="100%">
+
+- **Sticky notes, text, shapes, frames, icons, images, videos, link cards and
+  freehand drawing**, joined by straight, curved or elbow connectors with
+  labels and arrows.
+- **Colours exactly as you pick them**, with text that switches between black
+  and white so it stays readable. Five fonts, handwriting included.
+- **Mermaid diagrams** you can write by hand or ask your AI for, and turn a
+  flowchart into editable shapes.
+- **Drop anything in**: images, links (they unfurl into cards), YouTube.
+- **Export** the whole board, or just the selection, as PNG or SVG.
+- **Templates** to start from (mind map, flowchart, retro), undo and redo,
+  snapping, a minimap, and a style you can save as the default.
+- Two tabs on the same board can't overwrite each other: Cortex notices and
+  asks which version to keep.
+
+### Coming soon
+
+Five more apps are on the rail already, each with a page describing what's
+planned. Switch any of them off in **Settings → Apps** until they're ready.
+
+| App | What it will do |
+| --- | --- |
+| **Health** | Workouts, calories and meals, medical records, appointments and medication |
+| **Bookmarks** | A local library of links, Pinterest pins, Instagram posts, TikToks and more, in collections with tags |
+| **Flows** | If-this-then-that automations between your apps, and node-based flows for anything more involved |
+| **Outfits** | Every item of clothing you own, and the outfits you build from them |
+| **Music** | Albums and artists you want to hear, are listening to and have heard, like Watchlist and Books |
 
 ## Bring your own AI
 
@@ -343,6 +481,8 @@ What it does today:
   or out, and your category list are sent. You review the list, and **Make a
   rule** files that payee automatically next time, without asking the AI
   again.
+- **Canvas: draw a diagram.** Describe a process and get a Mermaid
+  flowchart on your board, ready to turn into shapes you can move.
 
 <table>
   <tr>
@@ -362,14 +502,31 @@ computer's LAN IP or `host.docker.internal` (for Ollama,
 
 ## Everywhere
 
+### Search everything
+
+Press **Ctrl/⌘+K** anywhere to search every app at once: pages, list items,
+events, transactions, titles, books, recipes and boards. With the box empty,
+it shows the pages you opened most recently.
+
+<img src="docs/images/search.webp" alt="The search palette over the dashboard, with results for japan from Notes, Calendar, Recipes and Canvas" width="100%">
+
+### Undo and trash
+
+Deleting anything, in any app, shows **Deleted … · Undo** for a few seconds.
+Missed it? **Settings → Trash** keeps deleted things for 30 days, with
+Restore and Delete for good. A list comes back with its items, an event with
+its repeats, an account with its transactions.
+
 ### Themes
 
-Dark, Light, Graphite and Paper are built in. Override the **accent**,
-**shape** (square, machined, soft corners), **font**, **icon style** and
-**density**, or upload a whole theme as a JSON file. Cortex checks text and
-edge contrast against WCAG and tells you if a combination fails.
+17 themes in 37 variants, from Cortex, Graphite and Paper to Catppuccin, Nord
+and Gruvbox. Each can follow your system's light or dark mode. Override the
+**accent**, **shape** (square, machined, soft corners), **font**, **icon
+style** and **density**, or upload a whole theme as a JSON file. Cortex
+checks text and edge contrast against WCAG and tells you if a combination
+fails.
 
-<img src="docs/images/settings-themes.webp" alt="Appearance settings: four themes, accent, shape, font, icon and density controls, and a contrast check" width="100%">
+<img src="docs/images/settings-themes.webp" alt="Appearance settings: theme cards with previews for Cortex, Graphite, Paper, Catppuccin, Nord and Gruvbox" width="100%">
 
 <details>
 <summary><b>Theme file format</b></summary>
@@ -394,7 +551,7 @@ complete starting point.
 
 ### On your phone
 
-<img src="docs/images/phones.webp" alt="Cortex on a phone: dashboard, watchlist, finance overview, a list as a board, and a recipe" width="100%">
+<img src="docs/images/phones.webp" alt="Cortex on a phone: the dashboard, the calendar agenda, a simple list, Watchlist and the Books library" width="100%">
 
 ### Connections
 
@@ -407,14 +564,18 @@ nobody can probe your LAN.
 ### Backup and restore
 
 **Settings → Backup** downloads one file covering every app: pages, lists,
-dashboards, accounts, transactions, budgets, rules, IOUs, watch history,
-lists, recipes and meal plans. Import it in **merge** or **replace** mode. Backups from Cortex v0 (the
-older single-app version) import too, images included.
+calendars and events, dashboards, accounts, transactions, budgets, rules,
+IOUs, watch history, books, recipes and meal plans, and boards. Import it in
+**merge** or **replace** mode. Backups from Cortex v0 (the older single-app
+version) import too, images included.
 
 ### Little things
 
 - Reorder the app rail by dragging apps in **Settings → Apps**, or switch
   apps off.
+
+  <img src="docs/images/settings-apps.webp" alt="Settings → Apps: every app with a drag handle, move buttons and an on/off switch; the five upcoming apps are marked Coming soon" width="100%">
+
 - Switching apps returns you to where you were. Going back restores the list
   and scroll position you left.
 - Breadcrumbs are links. Filters live in the address, so views can be
@@ -453,20 +614,23 @@ connecting an AI, and moving from Cortex v0:
 Cortex is a **modular monolith**: one repo, one Docker image, one database.
 Each app is a module with a web half and a server half, registered in one
 place. The shell gives every module a sidebar, pages, settings sections,
-dashboard widgets and a slice of the backup.
+dashboard widgets, search results, calendar entries and a slice of the
+backup and the trash.
 
 ```mermaid
 flowchart LR
   subgraph Browser
-    Shell["Shell: app rail · router · themes"]
-    Mods["Module UIs: Home · Notes · Finance · Watchlist · Recipes"]
+    Shell["Shell: app rail · router · themes · search · undo"]
+    Mods["Module UIs: Home · Notes · Lists · Calendar · Finance · Watchlist · Books · Recipes · Canvas"]
     Shell --- Mods
   end
   subgraph Container["One container"]
     API["Hono server · Better Auth"]
-    Srv["Module servers: routes · migrations · jobs"]
+    Srv["Module servers: routes · migrations · jobs · search · agenda"]
+    Trash["Trash: every delete, 30 days"]
     Guard["Guarded outbound: private-network policy"]
     API --- Srv --- Guard
+    Srv --- Trash
     DB[("SQLite /data/cortex.db\nor Postgres")]
     Files[("/data/files")]
     Srv --- DB
@@ -474,17 +638,19 @@ flowchart LR
   end
   Mods -- "/api (session cookie)" --> API
   Guard --> TMDB["TMDB"]
+  Guard --> OL["Open Library"]
   Guard --> Plex["Plex"]
   Guard --> ECB["ECB rates"]
+  Guard --> ICS["Calendar subscriptions"]
   Guard --> Yours["Your APIs (Connections)"]
   Guard --> AI["Your AI: Claude · OpenAI · Gemini · OpenRouter · Ollama"]
-  Guard --> Sites["Recipe sites (link import)"]
+  Guard --> Sites["Recipe sites and link cards"]
 ```
 
 | Layer | Stack |
 | --- | --- |
-| Web | React 18, Vite 6, TanStack Query 5, Tiptap 2 (editor), Lucide icons, a hand-built design system (`@cortex/ui`) with themeable CSS variables |
-| Server | Node 24, Hono 4, Better Auth, Zod, bundled to one file with esbuild |
+| Web | React 18, Vite 6, TanStack Query 5, Tiptap 2 (editor), Mermaid, Lucide icons, a hand-built design system (`@cortex/ui`) with themeable CSS variables |
+| Server | Node 24, Hono 4, Better Auth, Zod 4, bundled to one file with esbuild |
 | Data | Kysely 0.29 over SQLite (better-sqlite3) or Postgres (pg). One set of portable migrations for both |
 | Packaging | npm workspaces (`apps/`, `packages/`, `modules/`), one multi-stage Alpine image, published to GHCR by GitHub Actions |
 
@@ -493,8 +659,16 @@ A few rules keep it portable and safe:
   per-user query helper.
 - **Money is integer minor units**, never floats.
 - **Only the server talks to third parties**, AI providers included. Keys and
-  tokens never reach the browser, and outbound requests go through the private-network guard, which
-  is enforced at the socket so DNS rebinding can't get round it.
+  tokens never reach the browser, and outbound requests go through the
+  private-network guard, which is enforced at the socket so DNS rebinding
+  can't get round it.
+- **Apps never import each other.** They share through contracts in core:
+  widgets, embeds (a list inside a note), actions (a recipe's shopping list
+  into Lists), search, and calendar agenda sources. Switch an app off and the
+  others carry on.
+- **Calendar and repeat maths, `.ics` parsing, quick add and recurring
+  payment detection are written in-house** and unit-tested, with no extra
+  packages.
 
 More detail is in **[docs/v2-architecture.md](docs/v2-architecture.md)**, and
 the rules for working on the code are in **[AGENTS.md](AGENTS.md)**.
@@ -511,7 +685,8 @@ npm start            # run the built server (WEB_DIST=apps/web/dist serves the S
 ```
 
 Want something to look at straight away? Create an account, then fill it with
-the demo data used for these screenshots. The Watchlist part needs a TMDB key:
+the demo data used for these screenshots. The Watchlist part needs a TMDB key,
+and Books fetches real books from Open Library:
 
 ```bash
 node scripts/seed-demo.mjs http://localhost:8080 you@example.com your-password
@@ -519,16 +694,20 @@ node scripts/seed-recipes.mjs http://localhost:8080 you@example.com your-passwor
 ```
 
 ```text
-apps/web          the shell: rail, router, auth screens, settings
-apps/server       Hono server: auth, migrations, files, connections, module routes
+apps/web          the shell: rail, router, auth screens, settings, search, undo
+apps/server       Hono server: auth, migrations, files, trash, connections, module routes
 packages/ui       design system: components, tokens, themes, charts, motion
-packages/core     module contract, router, API client, dialogs, backup helpers
+packages/core     module contract, router, API client, dialogs, quick add, backup and trash helpers
 packages/icons    Lucide catalogue + picker (lazy-loaded)
 modules/home      dashboards and generic widgets
-modules/notes     pages, lists, editor, Notes widgets
-modules/finance   accounts, transactions, transfers, IOUs, CSV import
-modules/watchlist TMDB client, library, stats, Discover, Plex import
+modules/notes     pages, page links, editor
+modules/lists     simple and advanced lists, views, formulas, Lists widgets
+modules/calendar  calendars, repeats, .ics import, export and subscriptions, agenda
+modules/finance   accounts, transactions, transfers, IOUs, recurring payments, CSV import
+modules/watchlist TMDB client, library, Up next, stats, Discover, Plex import
+modules/books     Open Library client, library, shelves
 modules/recipes   recipes, timeline, cook mode, week plan, link import
+modules/canvas    whiteboard editor, Mermaid, export
 ```
 
 **Adding an app** means a folder in `modules/` with a `CortexModule` (web) and
@@ -544,23 +723,33 @@ it.
 - [x] Plex import, Discover, stats
 - [x] Recipes: cookbook, cooking timeline, cook mode, week plan, link import
 - [x] Bring your own AI: recipes from an idea, category suggestions, rewriting in Notes
-- [ ] Shopping list from the week plan
-- [ ] More AI: ask questions about your money, build dashboards and lists from a description
-- [ ] **Health**: workouts, sleep and weight, with Apple Health export import
+- [x] Lists: simple and advanced lists, quick add, multi-select
+- [x] Calendar: repeats, subscriptions, `.ics`, every app's dates in one place
+- [x] Canvas: infinite boards, Mermaid, PNG and SVG export
+- [x] Books, with Open Library and shelves
+- [x] Page links in Notes, global search, undo and trash everywhere
+- [x] Recurring payments and subscriptions in Finance
+- [ ] **Health**: workouts, calories, medical records and medication
+- [ ] **Bookmarks**: links, pins and posts in collections with tags
+- [ ] **Flows**: automations between apps, from simple rules to node graphs
 - [ ] **Outfits**: a wardrobe and outfit planner
+- [ ] **Music**: an album and artist tracker
+- [ ] More AI: ask questions about your money, build dashboards and lists from a description
 - [ ] Connectors: open-banking sync, wearables (Garmin, Oura, Fitbit, Withings)
-- [ ] IMDb and TV Time importers for Watchlist
+- [ ] Goodreads and StoryGraph import for Books, IMDb and TV Time for Watchlist
 - [ ] A hosted version, from the same image
 
 ## Credits
 
 - Film and TV data and images from **[TMDB](https://www.themoviedb.org)**.
   *This product uses the TMDB API but is not endorsed or certified by TMDB.*
+  Where-to-watch data from **[JustWatch](https://www.justwatch.com)**.
+- Book data and covers from **[Open Library](https://openlibrary.org)**.
 - Exchange rates from the European Central Bank, via
   **[Frankfurter](https://frankfurter.dev)**.
 - Icons by **[Lucide](https://lucide.dev)**. Typefaces: **Geist**, **Geist
-  Mono** and **Saira**.
-- Screenshots show demo data. Posters are © their respective owners.
+  Mono**, **Saira** and **Caveat**.
+- Screenshots show demo data. Posters and covers are © their respective owners.
 
 ## License
 
