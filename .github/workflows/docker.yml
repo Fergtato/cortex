@@ -1,11 +1,13 @@
 # Builds the one-container Cortex image and publishes it to GitHub Container
 # Registry. main → :latest (TrueNAS shows "Update available"). Every build
-# also gets :sha-….
+# also gets :sha-…, and a v1.2.3 tag gets :1.2.3 to pin or roll back to.
+# Feature branches don't publish anything; their pull requests run ci.yml.
 name: docker
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -26,6 +28,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - id: ver
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then echo "v=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else echo "v=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"; fi
+
       - id: meta
         uses: docker/metadata-action@v5
         with:
@@ -33,6 +40,7 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
+            type=semver,pattern={{version}}
 
       - uses: docker/build-push-action@v6
         with:
@@ -41,5 +49,7 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            CORTEX_VERSION=${{ steps.ver.outputs.v }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

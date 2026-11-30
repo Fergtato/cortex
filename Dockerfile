@@ -30,7 +30,10 @@ RUN npm run build
 
 # --- runtime: Node + the bundled server + static web + the one native dep ---
 FROM node:24-alpine
-ENV NODE_ENV=production \
+# CI passes the commit (sha-abc1234 or a release tag) so Settings shows which build is running.
+ARG CORTEX_VERSION=2.0.0-dev
+ENV CORTEX_VERSION=$CORTEX_VERSION \
+    NODE_ENV=production \
     PORT=8080 \
     DATA_DIR=/data \
     WEB_DIST=/app/web

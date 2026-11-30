@@ -69,9 +69,35 @@ its last commit if you need to look something up.
   `navigator.clipboard`.
 - **Uploads are same-origin.** `/api/files/:id` sends a sandbox CSP and
   `nosniff`, and serves only images, video and PDF inline. Keep it that way.
+- **Public hosting is the threat model.** Cortex runs on the open internet
+  behind a Cloudflare Tunnel (docs/self-hosting.md), with a shared demo
+  login. `apps/server/src/security.ts` holds the request-wide rules:
+  - **Network policy is per request** (AsyncLocalStorage `policyScope`, set
+    by the session middleware). Only admins follow
+    `PROXY_PRIVATE_NETWORKS`; everyone else is always denied private
+    addresses. Jobs that fetch a URL someone gave must wrap the work in
+    `ctx.asUser(uid, fn)` (Calendar's refresh does). `isPrivateAddress`
+    unwraps IPv4-mapped/NAT64/6to4 forms; keep its tests passing.
+  - **Demo accounts** (`DEMO_EMAILS`, `apps/server/src/demo.ts`): no
+    connections/proxy (`noDemo`), no AI (`pick()` returns null), 5 MB/50 MB
+    upload quota (`files.ts`), account changes refused in the Better Auth
+    `before` hook (`DEMO_LOCKED`), outbound capped. The nightly reset copies
+    every row with that `user_id` from every table (introspected), so a new
+    table with `user_id` is covered automatically. Never key demo state on
+    anything else. `c.get("isDemo")` / `useIsDemo()` hide entry points.
+  - **CSP on HTML** (`contentSecurityPolicy`): scripts only from self plus
+    the sha256 of each inline script in `index.html`, computed at boot.
+    Adding an iframe host (embeds) means adding it to `FRAME_HOSTS`; never
+    add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`.
+  - **Auth**: the first sign-up is refused when it carries the trusted IP
+    header (it came through the tunnel). Rate limits key on
+    `TRUSTED_IP_HEADER`. Two-factor sign-in is Better Auth's `twoFactor`
+    plugin (Settings → Account, the code step in `AuthGate`).
+  - **Origin check** on API writes, **body limits** (64 KB auth, upload
+    size for files, 50 MB otherwise) and `app.onError` without stacks.
 - **The API proxy is an SSRF surface.** `/api/proxy` reaches any URL a
-  connection names. `PROXY_PRIVATE_NETWORKS=deny` (the default when
-  `ALLOW_SIGNUP=true`) blocks private addresses inside the socket's `lookup`.
+  connection names. Private addresses are blocked (per the network policy
+  above) inside the socket's `lookup`.
   Never switch it to `fetch()` or a pre-check DNS lookup: both reopen DNS
   rebinding. Tokens are write-only (AES-GCM with `CORTEX_SECRET`). Changing
   that secret makes stored tokens unreadable. Module servers that fetch a
@@ -429,10 +455,15 @@ docker compose up -d --build   # the one-container image on :8080
 
 ## Conventions
 
+- **Branches, never main.** `main` is what's deployed: every push to it
+  builds `ghcr.io/fergtato/cortex:latest`, which the TrueNAS app updates
+  to. Work on a branch (`feat/…`, `fix/…`, `security/…`), push it, open a
+  PR; `ci.yml` (build + audit) must pass, then merge. Branch protection
+  enforces it.
 - **Atomic Commits**: Commit after each working, verified logical change.
 - **Commit Footer**: Every commit message must end with this co-author block:
   ```text
-  Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   ```
 - **Copy**: sentence case, terse, instrument-like ("Synced 2 min ago"). No
   exclamation marks, no emoji in UI chrome.

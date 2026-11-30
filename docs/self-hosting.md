@@ -25,7 +25,10 @@ Everything is optional.
 | `TMDB_API_KEY` | unset | The TMDB key Watchlist uses (a v4 read access token or a v3 key). Optional: an admin can instead paste it in **Settings → Watchlist**, where it's stored encrypted. The env var wins if both are set. |
 | `TMDB_REGION` | `GB` | Default region for "In cinemas" and "Upcoming". Admins can change it in Settings → Watchlist. |
 | `FX_RATES_URL` | Frankfurter (ECB) | Where Finance gets exchange rates for totals across currencies. Any Frankfurter-compatible `/latest` endpoint works, including a self-hosted one. |
-| `PROXY_PRIVATE_NETWORKS` | `allow` (`deny` when `ALLOW_SIGNUP=true`) | Whether API connections, the Plex import, recipe link import and AI connections may reach private addresses (LAN, localhost). Self-hosters want `allow` to reach home devices and local models (Ollama, LM Studio). A hosted instance must use `deny` so people can't probe the server's network. |
+| `PROXY_PRIVATE_NETWORKS` | `allow` (`deny` when `ALLOW_SIGNUP=true`) | Whether **admins'** API connections, Plex import, link imports, calendar subscriptions and AI connections may reach private addresses (LAN, localhost). `allow` lets you reach home devices and local models (Ollama, LM Studio). Everyone who isn't an admin is always kept off private addresses, whatever this says. |
+| `TRUSTED_IP_HEADER` | unset | The header your reverse proxy puts the visitor's real IP in, used to rate-limit sign-in attempts per visitor. Behind a Cloudflare Tunnel: `cf-connecting-ip`. Set it whenever Cortex is behind a proxy; unset, visitors can spoof `x-forwarded-for`. |
+| `DEMO_EMAILS` | unset | Comma-separated accounts to treat as shared demo logins. See [Demo account](#demo-account). |
+| `CORTEX_VERSION` | set by the image | The build shown in the app (`sha-abc1234` or a release tag). |
 | `MAX_UPLOAD_MB` | `25` | Largest file upload. |
 | `PORT` | `8080` | Port inside the container. |
 
@@ -69,6 +72,139 @@ to the dataset: `chown -R 1000:1000 /mnt/<pool>/apps/cortex`.
 **Updating:** when TrueNAS shows **Update available**, click **Update**. With
 `pull_policy: always`, **Stop** then **Start** also fetches the newest image.
 Database migrations run automatically on start.
+
+## Public hosting with a Cloudflare Tunnel
+
+A tunnel publishes Cortex at `https://cortex.example.com` without opening a
+port on your router: a small `cloudflared` container dials out to Cloudflare,
+and Cloudflare sends visitors down that connection. Cortex itself is then
+reachable only through Cloudflare, with HTTPS and Cloudflare's bot filtering
+in front.
+
+### 1. First start, on your network only
+
+The first account becomes the admin, so create it before the site is public.
+(Cortex also refuses a first sign-up that arrives through the tunnel.)
+
+1. Create a dataset, e.g. `/mnt/<pool>/apps/cortex`, and
+   `chown -R 1000:1000` it.
+2. Install the app from the YAML in [TrueNAS](#truenas-custom-app-yaml)
+   above, with the port published and no `CORTEX_URL`.
+3. Open `http://<truenas-ip>:8080`, create your admin account and turn on
+   two-factor sign-in (**Settings → Account**).
+
+### 2. Create the tunnel
+
+In the Cloudflare dashboard (your domain must use Cloudflare's DNS):
+
+1. **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**.
+   Name it `cortex`, choose **Docker**, and copy the token from the command
+   it shows (the long string after `--token`).
+2. **Public hostname**: subdomain `cortex`, your domain, service type
+   `HTTP`, URL `cortex:8080`.
+
+### 3. Final app YAML
+
+Edit the app (**Apps → cortex → Edit**) and replace the YAML:
+
+```yaml
+services:
+  cortex:
+    image: ghcr.io/fergtato/cortex:latest
+    pull_policy: always
+    restart: unless-stopped
+    volumes:
+      - /mnt/<pool>/apps/cortex:/data
+    environment:
+      CORTEX_URL: https://cortex.example.com
+      TRUSTED_IP_HEADER: cf-connecting-ip
+      # DEMO_EMAILS: demo@example.com
+      # TMDB_API_KEY: ...
+    # Hardening: nothing in the image needs to write outside /data.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # No ports: only cloudflared can reach it.
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.0
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: <token from step 2>
+    restart: unless-stopped
+    depends_on: [cortex]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+```
+
+With an `https://` `CORTEX_URL` the session cookie is `Secure`, so sign in at
+the public address, at home too. Plain `http://<truenas-ip>:8080` sign-in
+stops working on purpose; keep a LAN-only port published if you want it, but
+then that port skips Cloudflare.
+
+### 4. Cloudflare settings
+
+- **SSL/TLS → Edge Certificates**: Always Use HTTPS on, Minimum TLS 1.2,
+  HSTS on (max-age 6 months; leave preload off until you're sure).
+- **Security → Bots**: Bot Fight Mode on, and **Block AI bots** on. Cortex
+  also serves `robots.txt` (`Disallow: /`) and `noindex` headers, and every
+  page except sign-in needs an account, so crawlers only ever see the sign-in
+  form.
+- **Security → WAF → Rate limiting rules** (one is free): if URI path
+  starts with `/api/auth/sign-in`, 10 requests per minute per IP, block for
+  10 minutes. Cortex has its own limit (5 a minute per visitor) behind it.
+- Optional: a WAF custom rule that blocks countries you never sign in from.
+
+### What protects a public Cortex
+
+- Every `/api` route except sign-in, instance info and health needs a
+  session; each person only ever reads their own rows.
+- Sign-up is closed after the first account; admins add people. Sign-in is
+  rate-limited per visitor, and two-factor sign-in is available per account.
+- Strict security headers: a Content Security Policy (scripts only from
+  Cortex itself), no framing, no referrer leaks, `nosniff`.
+- Uploaded files and proxied responses are served with a sandbox CSP and
+  never run as pages.
+- People who aren't admins can't make the server reach private addresses
+  (your LAN, the TrueNAS UI, cloud metadata), including IPv6 and DNS
+  rebinding tricks.
+- Request bodies are size-limited, errors never include stack traces, and
+  writes from other sites are refused.
+- Tokens and AI keys are encrypted with `CORTEX_SECRET` and never sent to the
+  browser.
+
+### Updating
+
+Merging to `main` builds a new `:latest` image (about 5 minutes; watch it
+under the repo's **Actions** tab). TrueNAS then shows **Update available**;
+click **Update**. Data in the dataset is kept and migrations run on start.
+To roll back, set the image to an earlier `:sha-abc1234` tag (listed under
+the repo's **Packages**). A `v1.2.3` git tag builds `:1.2.3` to pin to.
+
+Snapshot the dataset on a schedule (**Data Protection → Periodic Snapshot
+Tasks**). It holds the database, uploads and `secret`, everything needed to
+restore.
+
+## Demo account
+
+To let visitors try Cortex, create an ordinary account for them (**Settings →
+Users**) and list it in `DEMO_EMAILS`. A demo account:
+
+- can't add API connections, use the proxy, or use AI (not even a shared
+  connection), and can't reach private addresses;
+- can't change its password, email or name, delete itself, sign other
+  sessions out, or turn on two-factor sign-in;
+- can upload files up to 5 MB, 50 MB in total;
+- shows a "Demo account · resets every night" badge.
+
+Fill the account with example data (`node scripts/seed-demo.mjs
+https://cortex.example.com demo@example.com <password>` does the lot), then
+press **Save snapshot** under **Settings → Users → Demo accounts**. Every
+night at 04:00 (server time) the account goes back to that snapshot: rows
+visitors added, changed or deleted are restored, and files they uploaded are
+removed. **Reset now** does it on demand.
 
 ## Watchlist and TMDB
 
