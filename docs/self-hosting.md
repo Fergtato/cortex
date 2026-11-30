@@ -101,7 +101,7 @@ In the Cloudflare dashboard (your domain must use Cloudflare's DNS):
    Name it `cortex`, choose **Docker**, and copy the token from the command
    it shows (the long string after `--token`).
 2. **Public hostname**: subdomain `cortex`, your domain, service type
-   `HTTP`, URL `cortex:8080`.
+   `HTTP`, URL `http://cortex:8080` (newer dashboards require the `http://`).
 
 ### 3. Final app YAML
 
