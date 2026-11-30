@@ -175,7 +175,7 @@ async function refreshDue(ctx: ServerContext, userId?: string) {
     const due = !r.last_refresh || Date.now() - Date.parse(r.last_refresh) >= (Number(r.refresh_minutes) || 60) * 60_000;
     if (!due) continue;
     try {
-      await calendarService(ctx.db, r.user_id).refresh(ctx, r.id);
+      await ctx.asUser(r.user_id, () => calendarService(ctx.db, r.user_id).refresh(ctx, r.id));
       n++;
     } catch (e) {
       console.error("[calendar] refresh failed:", e instanceof Error ? e.message : e);

@@ -46,6 +46,8 @@ export interface InstanceInfo {
   /** Public sign-up is open (hosted mode). */
   allowSignup: boolean;
   version: string;
+  /** The signed-in person is a shared demo account (shown a banner; some settings hidden). */
+  demo?: boolean;
 }
 
 /** Random id that works outside secure contexts (plain-http LAN installs have no crypto.randomUUID). */

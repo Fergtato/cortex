@@ -3,11 +3,12 @@ import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
-import { Hono } from "hono";
+import { Hono, type Context, type Next } from "hono";
 import type { Kysely } from "kysely";
 import type { Migration } from "kysely/migration";
 import { forUser, type AppEnv, type ServerContext } from "@cortex/core/server";
 import { config } from "./config";
+import { currentPolicy, denyPrivateNow, isPrivateAddress } from "./security";
 
 /*
  * API connections: a named external API (Homey, TMDB, a home server…) with a
@@ -70,23 +71,7 @@ export function decryptToken(stored: string): string {
 
 // --------------------------------------------------- private-network guard
 
-/** Loopback, private, link-local, CGNAT, unique-local and unspecified ranges. */
-export function isPrivateAddress(addr: string): boolean {
-  if (isIP(addr) === 4) {
-    const [a, b] = addr.split(".").map(Number);
-    return (
-      a === 0 || a === 10 || a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
-    );
-  }
-  const v6 = addr.toLowerCase();
-  if (v6 === "::" || v6 === "::1") return true;
-  if (v6.startsWith("::ffff:")) return isPrivateAddress(v6.slice(7));
-  return /^(fc|fd|fe8|fe9|fea|feb)/.test(v6);
-}
+export { isPrivateAddress };
 
 /**
  * A dns.lookup that refuses private addresses. Used as the socket's lookup,
@@ -135,8 +120,8 @@ export interface UpstreamInit {
  * for GET/HEAD. Resolves once headers arrive, with the live response stream.
  */
 export function openUpstream(target: URL, init: UpstreamInit, redirectsLeft = 3): Promise<{ status: number; headers: http.IncomingHttpHeaders; res: http.IncomingMessage }> {
-  const denyPrivate = config.proxyPrivateNetworks === "deny";
-  if (denyPrivate && isIP(target.hostname.replace(/^\[|\]$/g, "")) && isPrivateAddress(target.hostname.replace(/^\[|\]$/g, ""))) {
+  const denyPrivate = denyPrivateNow();
+  if (denyPrivate && isIP(target.hostname.replace(/^\[|\]$/g, "")) && isPrivateAddress(target.hostname)) {
     return Promise.reject(Object.assign(new Error("blocked: private address"), { code: "EPRIVATE" }));
   }
   if (init.signal?.aborted) return Promise.reject(Object.assign(new Error("aborted"), { code: "ABORT" }));
@@ -218,8 +203,15 @@ function validBaseUrl(raw: unknown): string | null {
   }
 }
 
+/** Demo accounts can't add API connections or use the proxy (it would make this server an open relay). */
+const noDemo = async (c: Context<AppEnv>, next: Next) => {
+  if (currentPolicy()?.demo) return c.json({ error: "Not available on the demo account." }, 403);
+  return next();
+};
+
 export function connectionsRouter(ctx: ServerContext) {
   const app = new Hono<AppEnv>();
+  app.use("*", noDemo);
 
   app.get("/", async (c) => {
     const q = forUser(ctx.db, c.get("userId"));
@@ -268,6 +260,7 @@ export function connectionsRouter(ctx: ServerContext) {
 /** /api/proxy/<connection id>/<path>?<query>: forwards to the connection with credentials injected. */
 export function proxyRouter(ctx: ServerContext) {
   const app = new Hono<AppEnv>();
+  app.use("*", noDemo);
   app.all("/:id/*", async (c) => {
     const uid = c.get("userId");
     const id = c.req.param("id");

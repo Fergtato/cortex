@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { AppEnv, InstanceInfo, ServerContext } from "@cortex/core/server";
 import { countUsers, createAuth, migrateAuth } from "./auth";
 import { config } from "./config";
@@ -15,6 +16,8 @@ import { migrate } from "./migrate";
 import { SERVER_MODULES } from "./modules";
 import { settingsRouter } from "./settings";
 import { startTrashPurge, trashMiddleware, trashRouter } from "./trash";
+import { demoRouter, startDemoReset } from "./demo";
+import { checkDemoOutbound, contentSecurityPolicy, inlineScriptHashes, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders } from "./security";
 
 const { db, dialect } = createDb();
 const headersFor = (headers: Record<string, string>, body?: Buffer) => ({ "user-agent": "Cortex", ...headers, ...(body ? { "content-length": String(body.length) } : {}) });
@@ -25,6 +28,7 @@ const checkUrl = (url: string) => {
 };
 const outbound: ServerContext["outbound"] = async (url, headers = {}, init = {}) => {
   const target = checkUrl(url);
+  checkDemoOutbound();
   const body = init.body !== undefined ? Buffer.from(init.body) : undefined;
   const res = await upstreamRequest(target, { method: init.method ?? "GET", headers: headersFor(headers, body), body, timeoutMs: init.timeoutMs, signal: init.signal });
   const text = () => res.body.toString("utf8");
@@ -32,6 +36,7 @@ const outbound: ServerContext["outbound"] = async (url, headers = {}, init = {})
 };
 const outboundStream: ServerContext["outboundStream"] = async (url, headers = {}, init = {}) => {
   const target = checkUrl(url);
+  checkDemoOutbound();
   const body = init.body !== undefined ? Buffer.from(init.body) : undefined;
   const { status, headers: h, res } = await openUpstream(target, { method: init.method ?? "GET", headers: headersFor(headers, body), body, timeoutMs: init.timeoutMs, signal: init.signal });
   return { status, headers: h, chunks: res as AsyncIterable<Uint8Array> };
@@ -58,6 +63,10 @@ const ctx: ServerContext = {
         ),
       )
     ).flat(),
+  asUser: async (uid, fn) => {
+    const u = (await db.selectFrom("user").select(["role", "email"]).where("id", "=", uid).executeTakeFirst()) as { role?: string | null; email?: string } | undefined;
+    return policyScope.run(policyFor(uid, u?.role ?? "user", u?.email), fn);
+  },
 };
 const auth = createAuth(db, dialect);
 
@@ -65,15 +74,33 @@ await migrateAuth(auth);
 await migrate(db, SERVER_MODULES);
 
 const app = new Hono<AppEnv>();
+const indexHtml = config.webDist ? readFileSync(join(config.webDist, "index.html"), "utf8") : "";
+
+// ---- every response: security headers (CSP on HTML), no stack traces ----
+app.use("*", securityHeaders(contentSecurityPolicy(inlineScriptHashes(indexHtml))));
+app.onError((err, c) => {
+  console.error(`[error] ${c.req.method} ${c.req.path}:`, err);
+  return c.json({ error: "Something went wrong" }, 500);
+});
+const tooLarge = (c: any) => c.json({ error: "Request too large" }, 413);
+// Signed-out requests get a small body; uploads and backups get room.
+app.use("/api/auth/*", bodyLimit({ maxSize: 64 * 1024, onError: tooLarge }));
+app.use("/api/files", bodyLimit({ maxSize: config.maxUploadBytes + 1024 * 1024, onError: tooLarge }));
+app.use("/api/*", async (c, next) => (c.req.path.startsWith("/api/auth/") || c.req.path === "/api/files" ? next() : bodyLimit({ maxSize: 50 * 1024 * 1024, onError: tooLarge })(c, next)));
+
+// Nothing here is for search engines or AI crawlers: everything is behind sign-in.
+app.get("/robots.txt", (c) => c.text("User-agent: *\nDisallow: /\n"));
 
 // ---- public ----
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 
 app.get("/api/instance", async (c) => {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers }).catch(() => null);
   const info: InstanceInfo = {
     needsSetup: (await countUsers(db)) === 0,
     allowSignup: config.allowSignup,
     version: config.version,
+    demo: isDemoEmail(session?.user.email),
   };
   return c.json(info);
 });
@@ -81,12 +108,16 @@ app.get("/api/instance", async (c) => {
 app.get("/api/health", (c) => c.json({ ok: true }));
 
 // ---- everything else under /api needs a session ----
+app.use("/api/*", originCheck());
 app.use("/api/*", async (c, next) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!session) return c.json({ error: "Not signed in" }, 401);
+  const role = (session.user as { role?: string }).role ?? "user";
+  const policy = policyFor(session.user.id, role, session.user.email);
   c.set("userId", session.user.id);
-  c.set("userRole", (session.user as { role?: string }).role ?? "user");
-  await next();
+  c.set("userRole", role);
+  c.set("isDemo", policy.demo);
+  await policyScope.run(policy, next);
 });
 app.use("/api/*", trashMiddleware(db));
 
@@ -96,6 +127,7 @@ app.route("/api/files", filesRouter(ctx));
 app.route("/api/connections", connectionsRouter(ctx));
 app.route("/api/proxy", proxyRouter(ctx));
 app.route("/api/ai", aiRouter(ctx, aiTransport));
+app.route("/api/demo", demoRouter(ctx));
 
 // Global search (Ctrl+K): every module's `search` hook at once. A module that
 // fails or is slow is left out rather than holding up the rest.
@@ -127,7 +159,6 @@ app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 // ---- the SPA (production; in dev Vite serves it and proxies /api here) ----
 if (config.webDist) {
   const root = config.webDist;
-  const indexHtml = readFileSync(join(root, "index.html"), "utf8");
   app.use(
     "/assets/*",
     serveStatic({
@@ -145,6 +176,7 @@ if (config.webDist) {
 
 const stopJobs = startJobs(ctx, SERVER_MODULES);
 startTrashPurge(db);
+startDemoReset(ctx);
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`[cortex] listening on :${info.port} (${dialect}, data in ${config.dataDir})`);
 });

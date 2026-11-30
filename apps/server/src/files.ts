@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { newId } from "@cortex/core/server";
 import type { AppEnv, ServerContext } from "@cortex/core/server";
 import { config } from "./config";
+import { currentPolicy } from "./security";
 
 const ID_RE = /^[0-9a-f-]{36}$/;
 // Only these are rendered inline; everything else downloads.
@@ -19,6 +20,7 @@ const INLINE_TYPES = /^(image\/(png|jpeg|gif|webp|avif)|video\/(mp4|webm)|applic
  */
 /** Writes one file for a user and records it; returns the new file id. */
 export async function saveUserFile(db: ServerContext["db"], dataDir: string, uid: string, data: Uint8Array, name: string, type: string): Promise<string> {
+  await checkQuota(db, uid, data.byteLength);
   const id = newId();
   await mkdir(join(dataDir, "files", uid), { recursive: true });
   await writeFile(join(dataDir, "files", uid, id), data);
@@ -27,6 +29,19 @@ export async function saveUserFile(db: ServerContext["db"], dataDir: string, uid
     .values({ id, user_id: uid, name: name.slice(0, 255) || "file", type: type || "application/octet-stream", size: data.byteLength, created_at: new Date().toISOString() })
     .execute();
   return id;
+}
+
+/** Demo accounts: small files and a small total, so a shared login can't fill the disk or host files here. */
+const DEMO_FILE_MAX = 5 * 1024 * 1024;
+const DEMO_TOTAL_MAX = 50 * 1024 * 1024;
+
+export class QuotaError extends Error {}
+
+async function checkQuota(db: ServerContext["db"], uid: string, size: number) {
+  if (!currentPolicy()?.demo) return;
+  if (size > DEMO_FILE_MAX) throw new QuotaError("Files on the demo account can be up to 5 MB.");
+  const row = await db.selectFrom("files").select((eb) => eb.fn.sum<number>("size").as("total")).where("user_id", "=", uid).executeTakeFirst();
+  if (Number(row?.total ?? 0) + size > DEMO_TOTAL_MAX) throw new QuotaError("The demo account's file space is full. It resets every night.");
 }
 
 export function filesRouter(ctx: ServerContext) {
@@ -40,8 +55,13 @@ export function filesRouter(ctx: ServerContext) {
     const file = body.file;
     if (!(file instanceof File)) return c.json({ error: "Expected a multipart `file` field" }, 400);
     if (file.size > config.maxUploadBytes) return c.json({ error: "File too large" }, 413);
-    const id = await saveUserFile(ctx.db, ctx.dataDir, uid, Buffer.from(await file.arrayBuffer()), file.name, file.type);
-    return c.json({ id }, 201);
+    try {
+      const id = await saveUserFile(ctx.db, ctx.dataDir, uid, Buffer.from(await file.arrayBuffer()), file.name, file.type);
+      return c.json({ id }, 201);
+    } catch (e) {
+      if (e instanceof QuotaError) return c.json({ error: e.message }, 413);
+      throw e;
+    }
   });
 
   app.get("/:id", async (c) => {
