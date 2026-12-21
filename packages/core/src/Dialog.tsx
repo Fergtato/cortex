@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "@cortex/ui";
+import { createPortal } from "react-dom";
+import { Button, Icon, useFocusTrap } from "@cortex/ui";
 
 /*
  * In-app replacement for window.confirm / prompt. Native dialogs are
@@ -93,26 +94,30 @@ function DialogModal({ request, onClose }: { request: DialogRequest; onClose: (r
     }
   }, [request]);
 
+  useFocusTrap(true, boxRef);
   const accept = () => onClose(request.kind === "prompt" ? value : true);
   const cancel = () => onClose(request.kind === "confirm" ? false : null);
   const danger = request.kind === "confirm" && request.danger;
 
-  return (
-    <div className="cx-dialog-scrim" onMouseDown={cancel}>
+  return createPortal(
+    <div className="cx-dialog-scrim" onMouseDown={(e) => e.target === e.currentTarget && cancel()}>
       <div
         ref={boxRef}
-        className="cx-dialog"
-        role="dialog"
+        className={`cx-dialog cx-dialog--${request.kind}`}
+        role={request.kind === "confirm" ? "alertdialog" : "dialog"}
         aria-modal="true"
-        onMouseDown={(e) => e.stopPropagation()}
+        aria-labelledby="cx-dialog-message"
+        data-depth={99}
         onKeyDown={(e) => {
-          if (e.key === "Escape") cancel();
+          if (e.key === "Escape") (e.stopPropagation(), cancel());
           if (e.key === "Enter" && request.kind === "confirm") accept();
         }}
       >
-        <p className="cx-dialog__message">{request.message}</p>
+        <p id="cx-dialog-message" className="cx-dialog__message">
+          {request.message}
+        </p>
         {request.kind === "prompt" && (
-          <span className="cx-input">
+          <span className="cx-input cx-input--lg">
             <input
               ref={inputRef}
               value={value}
@@ -127,6 +132,7 @@ function DialogModal({ request, onClose }: { request: DialogRequest; onClose: (r
             {request.options.map((opt) => (
               <button key={opt.value} type="button" className="cx-nav" onClick={() => onClose(opt.value)}>
                 <span className="cx-nav__label">{opt.label}</span>
+                <Icon name="chevron-right" size={14} />
               </button>
             ))}
           </div>
@@ -142,6 +148,7 @@ function DialogModal({ request, onClose }: { request: DialogRequest; onClose: (r
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
