@@ -110,3 +110,6 @@
   .ip-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
   .ip-preview__text span { display: none; }
 }
+
+/* Kept for Home's text widget, which still uses the old swatch classes. */
+.swatch-none { color: var(--dim); font-size: 10px; line-height: 1; background: none; border: 1px solid var(--line-bright); }
