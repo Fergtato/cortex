@@ -11,6 +11,7 @@ COPY apps/server/package.json apps/server/
 COPY packages/ui/package.json packages/ui/
 COPY packages/core/package.json packages/core/
 COPY packages/icons/package.json packages/icons/
+COPY modules/bookmarks/package.json modules/bookmarks/
 COPY modules/books/package.json modules/books/
 COPY modules/calendar/package.json modules/calendar/
 COPY modules/canvas/package.json modules/canvas/

@@ -12,6 +12,7 @@
   "dependencies": {
     "@cortex/core": "*",
     "@cortex/module-books": "*",
+    "@cortex/module-bookmarks": "*",
     "@cortex/module-calendar": "*",
     "@cortex/module-canvas": "*",
     "@cortex/module-finance": "*",
