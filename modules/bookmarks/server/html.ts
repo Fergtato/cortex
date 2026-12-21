@@ -337,6 +337,8 @@ function candidate(body: El): El {
   return best;
 }
 
+const BLOCKS = new Set(["div", "section", "p", "ul", "ol", "li", "table", "figure", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "article", "main", "aside", "dl"]);
+
 /** Removes link farms and empty boxes left inside the chosen element. */
 function tidy(el: El): void {
   el.children = el.children.filter((c) => {
@@ -344,7 +346,8 @@ function tidy(el: El): void {
     if (c.tag === "img" || c.tag === "br" || c.tag === "hr") return true;
     const t = clean(textOf(c));
     const imgs = findAll(c, (e) => e.tag === "img").length;
-    if (!t && !imgs) return false;
+    // inline elements may hold just a space (Wikipedia's <span> </span>): keep them
+    if (!t && !imgs && BLOCKS.has(c.tag)) return false;
     if (["div", "section", "ul", "ol", "table"].includes(c.tag) && t.length < 200 && linkDensity(c) > 0.5 && !imgs) return false;
     return true;
   });

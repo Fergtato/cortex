@@ -15,7 +15,8 @@ import { videoHost } from "../shared/types";
  * - `execFile` with a fixed argument list (no shell), the URL after `--`;
  * - no config files, plugins, cookies, cache or exec hooks; a clean
  *   environment whose HOME is the job's own temp dir;
- * - one video, no live streams, at most 720p, a size cap enforced both by
+ * - one video (`--no-playlist`; playlist and channel extractors are never
+ *   enabled), no live streams, at most 720p, a size cap enforced both by
  *   yt-dlp and by watching the bytes, and a wall-clock timeout;
  * - output only inside a fresh temp dir, which is always removed.
  * Callers refuse demo accounts and run one download at a time per person.
@@ -126,8 +127,6 @@ export async function downloadVideo(url: string, onProgress: (share: number | nu
     "--use-extractors",
     site.extractors.join(","),
     "--no-playlist",
-    "--max-downloads",
-    "1",
     "--match-filters",
     "!is_live & !was_live",
     "--max-filesize",
@@ -164,6 +163,7 @@ export async function downloadVideo(url: string, onProgress: (share: number | nu
       const child = execFile(t.ytdlp!, args, { cwd: dir, env: cleanEnv(dir), timeout: TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024, windowsHide: true }, (err) => {
         signal?.removeEventListener("abort", onAbort);
         if (err) {
+          if (!tooBig) console.warn(`[bookmarks] yt-dlp exited ${(err as NodeJS.ErrnoException).code ?? ""}: ${output.slice(-600).replace(/BMPROG[^\n]*\n/g, "")}`);
           const killed = (err as NodeJS.ErrnoException & { killed?: boolean }).killed;
           reject(new VideoError(tooBig ? `The video is larger than the ${VIDEO_MAX_MB} MB limit.` : killed ? "The download took too long and was stopped." : reason(output)));
         } else resolve();
