@@ -1627,3 +1627,26 @@
 .cell-select-display:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .cell-select-display.is-open { background: var(--selection); }
 .cell-select-display.tinted.is-open { background: color-mix(in srgb, var(--selc) 32%, transparent); }
+
+/* ---------- Image cells and gallery covers (open components/ImagePicker) ---------- */
+.lists-root .cell-image { display: flex; align-items: center; padding: 3px 6px; gap: 0; }
+.lists-root .cell-image-btn {
+  display: block; padding: 0; border: 1px solid var(--line-200); border-radius: var(--radius-xs); overflow: hidden;
+  font-size: 0; line-height: 0; transition: border-color var(--dur-1) var(--ease-out);
+}
+.lists-root .cell-image-btn:hover, .lists-root .cell-image-btn[aria-expanded="true"] { border-color: var(--ink-300); }
+.lists-root .cell-image-thumb { width: 32px; height: 22px; border: 0; border-radius: 0; object-fit: cover; }
+.lists-root .cell-image-add {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; margin: 0; padding: 0 var(--space-2);
+  border: 1px dashed var(--line-300); border-radius: var(--radius-xs); color: var(--ink-300); font-size: 12px;
+  opacity: 0; transition: opacity var(--dur-1) var(--ease-out), color var(--dur-1), border-color var(--dur-1);
+}
+.lists-root tr:hover .cell-image-add, .lists-root .cell-image-add:focus-visible, .lists-root .cell-image-add[aria-expanded="true"], .lists-root .card-field .cell-image-add { opacity: 1; }
+.lists-root .cell-image-add:hover { color: var(--ink-100); border-color: var(--ink-300); background: none; }
+@media (hover: none) { .lists-root .cell-image-add { opacity: 1; } }
+.lists-root .gallery-cover { border-bottom: 1px solid var(--line-100); background: var(--bg-300); }
+.lists-root .gallery-cover:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.lists-root .gallery-cover-empty { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-300); font-size: 12px; transition: color var(--dur-1); }
+.lists-root .gallery-cover:hover .gallery-cover-empty { color: var(--ink-100); }
+.lists-root .gallery-cover::after { content: ""; position: absolute; inset: 0; background: var(--ink-100); opacity: 0; transition: opacity var(--dur-1) var(--ease-out); pointer-events: none; }
+.lists-root .gallery-cover:hover::after, .lists-root .gallery-cover.is-open::after { opacity: 0.05; }
