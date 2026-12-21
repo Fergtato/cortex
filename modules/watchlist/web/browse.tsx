@@ -46,7 +46,7 @@ function GenreChips({ type, value, onChange, exclude = [] }: { type: MediaType |
 }
 
 /** Flattens infinite pages for a grid. */
-function useGridData(key: unknown[], path: (page: number) => string, enabled = true) {
+export function useGridData(key: unknown[], path: (page: number) => string, enabled = true) {
   const q = useInfinite(key, path, enabled);
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.results) ?? [], [q.data]);
   return { items, hasMore: !!q.hasNextPage, loadMore: () => !q.isFetchingNextPage && q.fetchNextPage(), loading: q.isPending || q.isFetchingNextPage, error: q.error };
