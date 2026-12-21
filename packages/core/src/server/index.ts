@@ -4,6 +4,7 @@ import type { Migration } from "kysely/migration";
 
 export * from "../shared";
 import type { AgendaItem, AgendaRange, SearchHit } from "../shared";
+import type { AutomationActionDef, AutomationCatalog, EventBus, TriggerDef } from "./automation";
 
 /** Hono env for module routers: auth middleware has already set `userId`. */
 export type AppEnv = {
@@ -42,6 +43,10 @@ export interface ServerContext {
    * automatically; a job that fetches a URL someone gave must use it.
    */
   asUser: <T>(userId: string, fn: () => Promise<T>) => Promise<T>;
+  /** Things that happened, for Flows (see `automation.ts`). Emit after the write succeeds. */
+  events: EventBus;
+  /** Every module's triggers and actions (Flows reads this; other modules rarely need it). */
+  automation: AutomationCatalog;
 }
 
 export interface OutboundInit {
@@ -123,6 +128,10 @@ export interface CortexServerModule {
    * most `limit` hits; match with `textMatch()` so it works on both databases.
    */
   search?: (ctx: ServerContext, userId: string, q: string, limit: number) => Promise<SearchHit[]>;
+  /** Events this module emits with `ctx.events.emit` that a flow can start from. */
+  triggers?: TriggerDef[];
+  /** Things a flow can make this module do. */
+  automationActions?: AutomationActionDef[];
 }
 
 /**
@@ -161,3 +170,4 @@ export function forUser(db: Kysely<any>, userId: string) {
 }
 export * from "./entities";
 export * from "./trash";
+export * from "./automation";

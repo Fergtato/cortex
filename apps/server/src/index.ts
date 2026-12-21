@@ -12,6 +12,7 @@ import { connectionsRouter, decryptToken, encryptToken, openUpstream, proxyRoute
 import { createDb } from "./db";
 import { filesRouter, saveUserFile } from "./files";
 import { startJobs } from "./jobs";
+import { createAutomationCatalog, createEventBus } from "./automation";
 import { migrate } from "./migrate";
 import { SERVER_MODULES } from "./modules";
 import { settingsRouter } from "./settings";
@@ -67,6 +68,8 @@ const ctx: ServerContext = {
     const u = (await db.selectFrom("user").select(["role", "email"]).where("id", "=", uid).executeTakeFirst()) as { role?: string | null; email?: string } | undefined;
     return policyScope.run(policyFor(uid, u?.role ?? "user", u?.email), fn);
   },
+  events: createEventBus(),
+  automation: createAutomationCatalog(SERVER_MODULES, () => ctx),
 };
 const auth = createAuth(db, dialect);
 
