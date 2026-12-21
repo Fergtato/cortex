@@ -25,6 +25,7 @@ import { Columns, Column } from "./editor/Columns";
 import { Tabs, Tab } from "./editor/Tabs";
 import { TableControls } from "./editor/TableControls";
 import { Structure } from "./editor/Structure";
+import { BlockHandle } from "./editor/BlockHandle";
 import { SlashCommands } from "./editor/SlashCommands";
 import type { BlockHost } from "./editor/blocks";
 import { PageMentionNode, PageMentions, type MentionHost, type MentionTarget } from "./editor/PageMention";
@@ -107,7 +108,7 @@ export function Editor({
   // in a non-editable state.
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      StarterKit.configure({ dropcursor: { color: "var(--focus)", width: 2, class: "nx-dropcursor" } }),
       TaskList,
       TaskItem.configure({ nested: true }),
       SubpageLink,
@@ -283,6 +284,7 @@ export function Editor({
         onClick={clickEmptyArea}>
         <EditorContent editor={editor} />
         <TableControls editor={editor} containerRef={contentRef} />
+        <BlockHandle editor={editor} containerRef={contentRef} />
         {/* Tippy moves the bubble's element to <body>. Its own wrapper keeps that
             element out of this list of siblings, or React would try to insert
             TableControls before a node that has left (insertBefore crash). */}
