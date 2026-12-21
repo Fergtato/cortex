@@ -68,6 +68,14 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
     await actions.create({ id, listId: list.id, sectionId: it.sectionId, parentId: it.parentId, title: "", position: between(it.position, next?.position) });
   }
 
+  /** Enter on an empty item: a subtask moves out a level, a top-level item ends the run (blur removes it). */
+  function finishEmpty(it: ListItem) {
+    if (it.parentId) {
+      indent(it, true);
+      setFocusId(it.id);
+    } else (document.activeElement as HTMLElement | null)?.blur();
+  }
+
   function indent(it: ListItem, outdent: boolean) {
     if (outdent) {
       if (!it.parentId) return;
@@ -199,7 +207,7 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
             onToggle={() => actions.complete(item.id, !item.done, today)}
             onOpen={() => setOpenId(item.id)}
             onTitle={async (title, ignore) => actions.update(item.id, await quickEdit(item, title, today, ignore))}
-            onEnter={() => void addAfter(item)}
+            onEnter={(t) => (t.trim() ? void addAfter(item) : finishEmpty(item))}
             onTab={(out) => indent(item, out)}
             onBackspaceEmpty={() => removeAndFocusPrev(item)}
             onEmptyBlur={() => actions.remove(item.id)}
@@ -220,7 +228,7 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
               onToggle={() => actions.complete(s.id, !s.done, today)}
               onOpen={() => setOpenId(s.id)}
               onTitle={async (title, ignore) => actions.update(s.id, await quickEdit(s, title, today, ignore))}
-              onEnter={() => void addAfter(s)}
+              onEnter={(t) => (t.trim() ? void addAfter(s) : finishEmpty(s))}
               onTab={(out) => indent(s, out)}
               onBackspaceEmpty={() => removeAndFocusPrev(s)}
               onEmptyBlur={() => actions.remove(s.id)}

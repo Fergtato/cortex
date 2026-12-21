@@ -21,7 +21,7 @@ interface Props {
 /**
  * Select / multiselect cell: coloured display plus an anchored popover for
  * choosing, creating, renaming, recolouring, and deleting options. The
- * display is focusable: Enter, Space or ↓ opens it; in the popover ↑/↓ move,
+ * display is focusable: Enter or Space opens it; in the popover ↑/↓ move,
  * Enter picks (or creates what was typed), Escape closes.
  */
 export function SelectCell({ dbId, prop, value, store, onChange }: Props) {
@@ -107,8 +107,11 @@ export function SelectCell({ dbId, prop, value, store, onChange }: Props) {
     } else if (e.key === "Backspace" && !draft && multi && selectedIds.length) {
       onChange(selectedIds.slice(0, -1));
     } else if (e.key === "Tab") {
-      // Let the table move on to the next cell.
-      close();
+      // Close and hand the Tab to the table (on the cell), which moves to the next cell.
+      e.preventDefault();
+      const shiftKey = e.shiftKey;
+      close(true);
+      displayRef.current?.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true }));
     }
   };
 
@@ -126,7 +129,7 @@ export function SelectCell({ dbId, prop, value, store, onChange }: Props) {
         className={`cell-select-display${single ? ` selc-${single.color} tinted` : ""}${open ? " is-open" : ""}`}
         onClick={() => (open ? close() : setOpen(true))}
         onKeyDown={(e) => {
-          if (!open && (e.key === " " || e.key === "ArrowDown" || (e.key === "Enter" && (e.altKey || e.metaKey)))) {
+          if (!open && (e.key === " " || e.key === "Enter")) {
             e.preventDefault();
             e.stopPropagation();
             setOpen(true);
