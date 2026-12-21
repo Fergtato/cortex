@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
+import { Popover } from "../Popover";
 import { useDialog } from "@cortex/core";
 import { Icon, type IconName } from "@cortex/ui";
 import { PROPERTY_TYPES, type Database, type DatabaseView, type PropertyDef, type PropertyType } from "../../types";
@@ -7,9 +7,8 @@ import type { Store } from "../../store";
 
 /*
  * One settings popover per column, opened by clicking its header: name, type,
- * wrap, formula, sort, hide, insert, duplicate and delete. It's portalled to
- * <body> so the table's scroll box can't clip it, which is why it styles itself
- * with `ls-*` classes rather than the `.lists-root`-scoped ones.
+ * wrap, formula, sort, hide, insert, duplicate and delete. It's an anchored
+ * Popover (portalled to <body>) so the table's scroll box can't clip it.
  */
 
 export const TYPE_LABEL: Record<PropertyType, string> = {
@@ -56,28 +55,11 @@ interface Props {
 
 export function ColumnMenu({ db, view, store, prop, anchor, onClose }: Props) {
   const dialog = useDialog();
-  const ref = useRef<HTMLDivElement>(null);
   const [name, setName] = useState(prop.name);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const index = db.properties.findIndex((p) => p.id === prop.id);
   const isTitle = index === 0;
   const sort = view.sort?.propId === prop.id ? view.sort.dir : null;
 
-  useLayoutEffect(() => {
-    const r = anchor.getBoundingClientRect();
-    const w = ref.current?.offsetWidth ?? 240;
-    const h = ref.current?.offsetHeight ?? 360;
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
-    const below = r.bottom + 4;
-    const top = below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : below;
-    setPos({ left, top });
-  }, [anchor]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const commitName = () => {
     const n = name.trim();
@@ -105,16 +87,8 @@ export function ColumnMenu({ db, view, store, prop, anchor, onClose }: Props) {
     </button>
   );
 
-  return createPortal(
-    <>
-      <div className="ls-menu-backdrop" onMouseDown={close} />
-      <div
-        ref={ref}
-        className="ls-menu ls-colmenu"
-        role="menu"
-        aria-label={`${prop.name} settings`}
-        style={pos ? { position: "fixed", left: pos.left, top: pos.top, right: "auto" } : { position: "fixed", visibility: "hidden" }}
-      >
+  return (
+    <Popover anchor={anchor} onClose={close} className="ls-colmenu" role="menu" aria-label={`${prop.name} settings`} restoreFocus={false}>
         <input
           className="cx-input ls-colmenu__name"
           value={name}
@@ -143,17 +117,17 @@ export function ColumnMenu({ db, view, store, prop, anchor, onClose }: Props) {
             if (raw !== null) store.updateProperty(db.id, prop.id, { formula: raw });
           }))}
         {canWrap(prop.type) && item("wrap", "Wrap text", () => store.updateProperty(db.id, prop.id, { wrap: !prop.wrap }), { on: !!prop.wrap })}
-        <div className="ls-colmenu__sep" />
+        <div className="ls-pop-sep" />
         {item("arrow-up", "Sort ascending", () => store.updateView(db.id, view.id, { sort: sort === "asc" ? null : { propId: prop.id, dir: "asc" } }), { on: sort === "asc" })}
         {item("arrow-down", "Sort descending", () => store.updateView(db.id, view.id, { sort: sort === "desc" ? null : { propId: prop.id, dir: "desc" } }), { on: sort === "desc" })}
         {!isTitle && (
           <>
             {item("eye-off", "Hide column", run(() => store.updateView(db.id, view.id, { hiddenPropIds: [...(view.hiddenPropIds ?? []), prop.id] })))}
-            <div className="ls-colmenu__sep" />
+            <div className="ls-pop-sep" />
             {item("chevron-left", "Insert left", insert(index))}
           </>
         )}
-        {isTitle && <div className="ls-colmenu__sep" />}
+        {isTitle && <div className="ls-pop-sep" />}
         {item("chevron-right", "Insert right", insert(index + 1))}
         {!isTitle && (
           <>
@@ -163,8 +137,6 @@ export function ColumnMenu({ db, view, store, prop, anchor, onClose }: Props) {
             }), { danger: true })}
           </>
         )}
-      </div>
-    </>,
-    document.body,
+    </Popover>
   );
 }
