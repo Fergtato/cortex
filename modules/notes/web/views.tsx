@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from
 import { PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
 import { Button, InlineRename, Sidebar } from "@cortex/ui";
 import "./notes.css";
+import "./editor.css";
 import { useStoreContext } from "./context";
 import type { Folder, Page } from "./types";
 import { buildPath, buildRouteTable, parsePath, selectionTitle, type Selection } from "./lib/routes";

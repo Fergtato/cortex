@@ -15,7 +15,7 @@ import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
 import type { Page } from "../types";
 import { useStoreContext } from "../context";
-import { api, type SearchHit } from "@cortex/core";
+import { api, useAiStatus, type SearchHit } from "@cortex/core";
 import { Toolbar } from "./Toolbar";
 import { SubpageLink } from "./SubpageLink";
 import { DatabaseEmbed } from "./DatabaseEmbed";
@@ -24,7 +24,8 @@ import { Toggle } from "./editor/Toggle";
 import { Columns, Column } from "./editor/Columns";
 import { Tabs, Tab } from "./editor/Tabs";
 import { TableControls } from "./editor/TableControls";
-import { SlashCommands, type SlashActions } from "./editor/SlashCommands";
+import { SlashCommands } from "./editor/SlashCommands";
+import type { BlockHost } from "./editor/blocks";
 import { PageMentionNode, PageMentions, type MentionHost, type MentionTarget } from "./editor/PageMention";
 import { AiBubble, AiPanel, type AiRequestState } from "./editor/AiAssist";
 import { pickImage } from "../lib/image";
@@ -58,12 +59,12 @@ export function Editor({
 
   // Slash-menu actions: the extension is created once with the editor, so it
   // reads the current callbacks through this ref (assigned below each render).
-  const slashActionsRef = useRef<SlashActions>({
+  const slashActionsRef = useRef<BlockHost>({
     insertSubpage: () => {},
     insertPageLink: () => {},
     insertDatabase: () => {},
-    insertImage: () => {},
     aiWrite: () => {},
+    aiAvailable: () => false,
   });
   // [[ / @ links: the extension reads pages and search through this ref.
   const mentionRef = useRef<MentionHost>({ pages: () => [], createPage: () => "", search: async () => [] });
@@ -84,7 +85,9 @@ export function Editor({
         return { kind: "page", key: p.id, pageId: p.id, title: p.title || "Untitled", hint: parent ? `in ${parent.title || "Untitled"}` : "Page" };
       });
     },
-    createPage: (title) => store.createPage(null, title),
+    // A page made from a link lives inside the page being written.
+    createPage: (title) => store.createPage(page.id, title),
+    newPageHint: () => `New page in ${page.title || "Untitled"}`,
     search: async (q) => {
       const r = await api<{ hits: SearchHit[] }>(`/search?q=${encodeURIComponent(q)}`);
       return r.hits
@@ -93,6 +96,7 @@ export function Editor({
     },
   };
   const [aiReq, setAiReq] = useState<AiRequestState | null>(null);
+  const aiAvailable = !!useAiStatus().data?.available;
   // An open AI panel belongs to the page it was opened on.
   useEffect(() => setAiReq(null), [page.id]);
 
@@ -126,7 +130,7 @@ export function Editor({
       Column,
       Tabs,
       Tab,
-      SlashCommands.configure({ actions: () => slashActionsRef.current }),
+      SlashCommands.configure({ host: () => slashActionsRef.current }),
       PageMentionNode,
       PageMentions.configure({ host: () => mentionRef.current }),
       Placeholder.configure({ placeholder: "Write something, type / for blocks or [[ to link a page" }),
@@ -225,7 +229,7 @@ export function Editor({
     insertSubpage,
     insertPageLink,
     insertDatabase,
-    insertImage,
+    aiAvailable: () => aiAvailable,
     aiWrite: () => {
       if (!editor) return;
       const at = editor.state.selection.from;
