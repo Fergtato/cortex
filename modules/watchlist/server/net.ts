@@ -52,7 +52,8 @@ export async function call(ctx: ServerContext, service: string, url: string, hea
     if (err?.code === "ABORT" || err?.name === "TimeoutError" || err?.name === "AbortError" || /timed out/.test(msg)) {
       throw new IntegrationError(`${service} at ${where} didn't answer in time.`, 504, "timeout");
     }
-    if (/response too large/.test(msg)) throw new IntegrationError(`${service} sent more data than Cortex reads in one go.`, 502, "too_large");
+    // Over the 5 MB cap the socket is destroyed and the read ends as "upstream closed"; a relay dropping a long reply looks the same.
+    if (/response too large|upstream closed/.test(msg)) throw new IntegrationError(`${service} at ${where} stopped part way through a reply (too large, or the connection dropped).`, 502, "too_large");
     if (err?.code === "ECONNREFUSED") throw new IntegrationError(`Nothing is answering at ${where}. Check the address and port.`, 502, "unreachable");
     if (err?.code === "ENOTFOUND" || err?.code === "EAI_AGAIN") throw new IntegrationError(`Couldn't find ${where}. Check the address.`, 502, "unreachable");
     if (err?.code === "EHOSTUNREACH" || err?.code === "ENETUNREACH") throw new IntegrationError(`Couldn't reach ${where} from this Cortex's network.`, 502, "unreachable");
