@@ -10,7 +10,7 @@ import {
   type ApiConnection,
   type ConnectionAuth,
 } from "@cortex/core";
-import { Badge, Button, Grid, Input, Panel, Segmented } from "@cortex/ui";
+import { Badge, Button, EmptyState, Grid, Input, Panel, Segmented } from "@cortex/ui";
 
 /** Presets only prefill the form; every connection has the same generic shape. */
 const PRESETS: { key: string; label: string; name: string; baseUrl: string; auth: ConnectionAuth; authKey: string }[] = [
@@ -113,7 +113,11 @@ export function ConnectionsSettings() {
         <Panel span={draft ? 7 : 12} label="Connections" meta={`${connections.length}`} flush>
           <ul className="settings-list">
             {connections.length === 0 && (
-              <li className="settings-muted">No connections yet. Add one to use API widgets on Home.</li>
+              <li className="settings-list__empty">
+                <EmptyState icon="bolt" title="No connections yet" compact>
+                  Add one to use API widgets on Home.
+                </EmptyState>
+              </li>
             )}
             {connections.map((c) => (
               <li key={c.id}>

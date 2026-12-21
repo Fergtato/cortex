@@ -220,3 +220,5 @@
 .cx-soon__plan li { display: flex; gap: var(--space-3); align-items: baseline; }
 .cx-soon__plan li::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); transform: translateY(-2px); }
 .cx-soon__note { margin: var(--space-2) 0 0; color: var(--ink-300); font-size: 13px; }
+.settings-list li.settings-list__empty { display: block; padding: 0; }
+.settings-list li.settings-list__empty:hover { background: none; }
