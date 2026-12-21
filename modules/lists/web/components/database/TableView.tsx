@@ -1,4 +1,5 @@
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
+import { Popover } from "../Popover";
 import {
   type AggOp,
   type Database,
@@ -46,6 +47,7 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
   const cols = db.properties.filter((p, i) => i === 0 || !hidden.has(p.id));
   const hiddenProps = db.properties.filter((p, i) => i > 0 && hidden.has(p.id));
   const [showHidden, setShowHidden] = useState(false);
+  const hiddenRef = useRef<HTMLSpanElement>(null);
   const realIdx = (p: PropertyDef) => db.properties.indexOf(p);
   const menuProp = menuFor ? db.properties.find((p) => p.id === menuFor.id) : undefined;
 
@@ -236,15 +238,13 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
             {!lockSchema && (
               <th className="th-add">
                 {hiddenProps.length > 0 && (
-                  <span className="ls-menu-wrap">
-                    <button className="add-prop-btn th-hidden-btn" title="Hidden columns" aria-label={`${hiddenProps.length} hidden columns`} aria-expanded={showHidden} onClick={() => setShowHidden(!showHidden)}>
+                  <span className="ls-menu-wrap" ref={hiddenRef}>
+                    <button className="add-prop-btn th-hidden-btn" title="Hidden columns" aria-label={`${hiddenProps.length} hidden columns`} aria-expanded={showHidden} aria-haspopup="menu" onClick={() => setShowHidden(!showHidden)}>
                       <Icon name="eye-off" size={14} />
                       <span>{hiddenProps.length}</span>
                     </button>
                     {showHidden && (
-                      <>
-                        <div className="ls-menu-backdrop" onClick={() => setShowHidden(false)} />
-                        <div className="ls-menu" role="menu">
+                        <Popover anchor={hiddenRef} onClose={() => setShowHidden(false)} placement="bottom-end" className="ls-menu" role="menu" aria-label="Hidden columns">
                           {hiddenProps.map((p) => (
                             <button
                               key={p.id}
@@ -261,8 +261,7 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
                               <span>Show {p.name || "Untitled"}</span>
                             </button>
                           ))}
-                        </div>
-                      </>
+                        </Popover>
                     )}
                   </span>
                 )}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import "./pop.css";
 
@@ -31,6 +31,7 @@ interface Props {
 }
 
 const MARGIN = 8;
+const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
 interface Pos {
   left: number;
@@ -86,6 +87,22 @@ export function Popover({ anchor, onClose, children, className, placement = "bot
 
   useLayoutEffect(place);
 
+  // Menus: focus the first item on open; arrows, Home and End move between items.
+  useEffect(() => {
+    if (role !== "menu") return;
+    const el = ref.current;
+    if (el && !el.contains(document.activeElement)) el.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true });
+  }, [role]);
+  const onMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (role !== "menu" || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])];
+    if (!items.length) return;
+    e.preventDefault();
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : e.key === "ArrowDown" ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+    items[next].focus();
+  };
+
   useEffect(() => {
     let frame = 0;
     const schedule = () => {
@@ -137,8 +154,9 @@ export function Popover({ anchor, onClose, children, className, placement = "bot
     : { position: "fixed", left: -10000, top: 0, pointerEvents: "none" };
 
   return createPortal(
-    <div className="lists-root ls-pop-layer">
-      <div ref={ref} className={`ls-pop${className ? ` ${className}` : ""}`} role={role} aria-label={rest["aria-label"]} style={style}>
+    // React events bubble through portals to the anchor's ancestors (rows, cells, draggable items); keep them here.
+    <div className="lists-root ls-pop-layer" onClick={stop} onMouseDown={stop} onPointerDown={stop} onDoubleClick={stop} onKeyDown={stop} onDragStart={stop}>
+      <div ref={ref} className={`ls-pop${className ? ` ${className}` : ""}`} role={role} aria-label={rest["aria-label"]} style={style} onKeyDown={onMenuKey}>
         {children}
       </div>
     </div>,

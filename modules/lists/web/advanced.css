@@ -1408,9 +1408,9 @@
 .view-tab.active { color: var(--ink-100); border-bottom-color: var(--ink-100); background: none; }
 .view-icon { color: inherit; opacity: 0.7; }
 .view-add-wrap { position: relative; display: inline-flex; align-self: stretch; }
-.lists-root .view-add { border: 0; background: transparent; color: var(--ink-300); font-family: var(--font-sans); font-size: 13px; height: 36px; padding: 0 var(--space-3); }
+.lists-root .view-add { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; border: 0; background: transparent; color: var(--ink-300); font-family: var(--font-sans); font-size: 13px; height: 36px; padding: 0 var(--space-3); }
 .lists-root .view-add:hover, .lists-root .view-add[aria-expanded="true"] { color: var(--ink-100); }
-.view-add-menu { left: 0; right: auto; min-width: 160px; }
+.ls-pop.view-add-menu { min-width: 180px; }
 
 /* sort / group / filter bar */
 .db-controls { background: none; border-bottom: 1px solid var(--line-100); padding: var(--space-2) var(--space-4); gap: var(--space-4); align-items: center; }

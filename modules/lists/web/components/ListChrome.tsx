@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, type IconName } from "@cortex/ui";
+import { Button, Icon, type IconName } from "@cortex/ui";
+import { Popover } from "./Popover";
 import { Icon as CatalogueIcon, IconPicker } from "@cortex/icons";
 import { useDialog, useRouter } from "@cortex/core";
 import { useStoreContext } from "../context";
@@ -42,13 +43,12 @@ export interface MenuEntry {
 /** An icon button that opens a small menu under it. */
 export function IconMenu({ icon, label, items }: { icon: IconName; label: string; items: MenuEntry[] }) {
   const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
   return (
-    <span className="ls-menu-wrap">
-      <Button size="sm" variant="ghost" icon={icon} aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)} />
+    <span className="ls-menu-wrap" ref={wrap}>
+      <Button size="sm" variant="ghost" icon={icon} aria-label={label} title={label} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)} />
       {open && (
-        <>
-          <div className="ls-menu-backdrop" onClick={() => setOpen(false)} />
-          <div className="ls-menu" role="menu">
+        <Popover anchor={wrap} onClose={() => setOpen(false)} placement="bottom-end" className="ls-menu" role="menu" aria-label={label}>
             {items.map((it) => (
               <button
                 key={it.label}
@@ -60,11 +60,11 @@ export function IconMenu({ icon, label, items }: { icon: IconName; label: string
                   void it.run();
                 }}
               >
+                {it.icon && <Icon name={it.icon} size={14} />}
                 {it.label}
               </button>
             ))}
-          </div>
-        </>
+        </Popover>
       )}
     </span>
   );

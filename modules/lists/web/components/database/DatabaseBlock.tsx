@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { Icon } from "@cortex/ui";
+import { Popover } from "../Popover";
 import {
   VIEW_TYPES,
   type Database,
@@ -54,6 +56,7 @@ export function DatabaseBlock({
 }: Props) {
   const dialog = useDialog();
   const [addOpen, setAddOpen] = useState(false);
+  const addRef = useRef<HTMLSpanElement>(null);
 
   // Embeds control their own active view (persisted on the embed node) so
   // switching in one place never changes what other pages show.
@@ -132,14 +135,13 @@ export function DatabaseBlock({
             </div>
           ))}
           {!lockSchema && (
-            <span className="view-add-wrap">
-              <button type="button" className="view-add" aria-expanded={addOpen} title="Add view" onClick={() => setAddOpen((o) => !o)}>
-                + View
+            <span className="view-add-wrap" ref={addRef}>
+              <button type="button" className="view-add" aria-expanded={addOpen} aria-haspopup="menu" title="Add view" onClick={() => setAddOpen((o) => !o)}>
+                <Icon name="plus" size={13} />
+                View
               </button>
               {addOpen && (
-                <>
-                  <div className="ls-menu-backdrop" onClick={() => setAddOpen(false)} />
-                  <div className="ls-menu view-add-menu" role="menu">
+                <Popover anchor={addRef} onClose={() => setAddOpen(false)} className="view-add-menu" role="menu" aria-label="Add view">
                     {VIEW_TYPES.map((t) => (
                       <button
                         key={t}
@@ -154,8 +156,7 @@ export function DatabaseBlock({
                         <span className="view-icon">{VIEW_ICON[t]}</span> {t[0].toUpperCase() + t.slice(1)}
                       </button>
                     ))}
-                  </div>
-                </>
+                </Popover>
               )}
             </span>
           )}
