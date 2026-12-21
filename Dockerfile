@@ -15,6 +15,7 @@ COPY modules/books/package.json modules/books/
 COPY modules/calendar/package.json modules/calendar/
 COPY modules/canvas/package.json modules/canvas/
 COPY modules/finance/package.json modules/finance/
+COPY modules/health/package.json modules/health/
 COPY modules/home/package.json modules/home/
 COPY modules/lists/package.json modules/lists/
 COPY modules/notes/package.json modules/notes/
