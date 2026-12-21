@@ -364,7 +364,7 @@ button { font: inherit; color: inherit; }
   color: var(--ink-100); font: inherit; font-size: 13px;
 }
 .cx-input input::placeholder, .cx-textarea::placeholder { color: var(--ink-300); }
-.cx-select {
+.cx-select, select.cx-input {
   appearance: none; -webkit-appearance: none; cursor: pointer;
   padding-right: 28px; color: var(--ink-100); font: inherit; font-size: 13px;
   background-image:
@@ -373,7 +373,9 @@ button { font: inherit; color: inherit; }
   background-position: calc(100% - 15px) 50%, calc(100% - 11px) 50%;
   background-size: 4px 4px; background-repeat: no-repeat;
 }
-.cx-select option { background: var(--bg-300); color: var(--ink-100); }
+.cx-select option, select.cx-input option { background: var(--bg-300); color: var(--ink-100); }
+select.cx-input:focus-visible, textarea.cx-input:focus-visible { outline: none; border-color: var(--focus); box-shadow: var(--focus-ring); }
+textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(--ink-100); font: inherit; font-size: 13px; line-height: 20px; }
 .cx-textarea { height: auto; min-height: 80px; padding: 8px 10px; color: var(--ink-100); font: inherit; font-size: 13px; line-height: 20px; resize: vertical; }
 
 /* ---------- Segmented ----------
