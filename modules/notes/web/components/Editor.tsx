@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { EditorState } from "@tiptap/pm/state";
+import { EditorState, Selection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import TaskList from "@tiptap/extension-task-list";
@@ -24,6 +24,7 @@ import { Toggle } from "./editor/Toggle";
 import { Columns, Column } from "./editor/Columns";
 import { Tabs, Tab } from "./editor/Tabs";
 import { TableControls } from "./editor/TableControls";
+import { Structure } from "./editor/Structure";
 import { SlashCommands } from "./editor/SlashCommands";
 import type { BlockHost } from "./editor/blocks";
 import { PageMentionNode, PageMentions, type MentionHost, type MentionTarget } from "./editor/PageMention";
@@ -125,6 +126,7 @@ export function Editor({
       TableRow,
       TableHeader,
       TableCell,
+      Structure,
       Toggle,
       Columns,
       Column,
@@ -154,7 +156,7 @@ export function Editor({
     // into the previous page's content (setContent alone is undoable).
     const { state } = editor;
     editor.view.updateState(
-      EditorState.create({ doc: state.doc, plugins: state.plugins, selection: state.selection })
+      EditorState.create({ doc: state.doc, plugins: state.plugins, selection: Selection.atStart(state.doc) })
     );
     // updateState bypasses tiptap's dispatch, so nudge listeners (toolbar
     // undo/redo enabled state) with a no-op transaction.
@@ -239,17 +241,30 @@ export function Editor({
 
   if (!editor) return null;
 
-  // Clicking the empty area below the text lands on the contenteditable root,
-  // where ProseMirror can't resolve a caret position, so the editor never
-  // focuses. Catch *those* clicks and move the cursor to the end. Crucially,
-  // ignore clicks inside node views (e.g. a database embed's inputs) — those
-  // must keep their own focus, or the editor would steal it back instantly.
-  function focusEmptyArea(e: ReactMouseEvent<HTMLDivElement>) {
-    if (!editor || editor.isFocused) return;
-    const pmEl = e.currentTarget.querySelector<HTMLElement>(".ProseMirror");
+  // Clicks in the space around the text (the padding under the last block,
+  // or beside a block) land outside ProseMirror's text. Below the last block,
+  // put the caret in an empty last paragraph, adding one if the page ends in
+  // text, so there is always somewhere to keep writing. Clicks inside node
+  // views (a list embed's inputs) keep their own focus.
+  function clickEmptyArea(e: ReactMouseEvent<HTMLDivElement>) {
+    if (!editor || e.button !== 0) return;
+    const pmEl = editor.view.dom as HTMLElement;
     if (e.target !== e.currentTarget && e.target !== pmEl) return;
-    pmEl?.focus();
-    editor.commands.focus("end");
+    const lastEl = pmEl.lastElementChild as HTMLElement | null;
+    const below = !lastEl || e.clientY > lastEl.getBoundingClientRect().bottom;
+    if (!below) {
+      // Beside a block: the nearest text position on that line.
+      const hit = editor.view.posAtCoords({ left: Math.min(Math.max(e.clientX, pmEl.getBoundingClientRect().left + 2), pmEl.getBoundingClientRect().right - 2), top: e.clientY });
+      if (hit) editor.chain().focus().setTextSelection(hit.pos).run();
+      return;
+    }
+    const doc = editor.state.doc;
+    const last = doc.lastChild;
+    if (last?.type.name === "paragraph" && last.childCount === 0) {
+      editor.chain().focus().setTextSelection(doc.content.size - 1).run();
+    } else {
+      editor.chain().focus().insertContentAt(doc.content.size, { type: "paragraph" }).setTextSelection(editor.state.doc.content.size + 1).run();
+    }
   }
 
   return (
@@ -261,7 +276,11 @@ export function Editor({
         onInsertDatabase={insertDatabase}
         onInsertImage={insertImage}
       />
-      <div className="editor-content" ref={contentRef} onClick={focusEmptyArea}>
+      <div className="editor-content" ref={contentRef} onMouseDown={(e) => {
+          // Keep the caret where clickEmptyArea puts it.
+          if (e.target === e.currentTarget) e.preventDefault();
+        }}
+        onClick={clickEmptyArea}>
         <EditorContent editor={editor} />
         <TableControls editor={editor} containerRef={contentRef} />
         {/* Tippy moves the bubble's element to <body>. Its own wrapper keeps that

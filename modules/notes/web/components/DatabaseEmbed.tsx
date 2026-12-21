@@ -9,11 +9,11 @@ import { useEmbed } from "@cortex/core";
  * imports Lists. Node name and attributes are unchanged from when lists
  * lived in Notes, so existing pages keep working.
  */
-function EmbedView({ node, updateAttributes, deleteNode }: NodeViewProps) {
+function EmbedView({ node, updateAttributes, deleteNode, selected }: NodeViewProps) {
   const embed = useEmbed("lists.list");
   return (
     <NodeViewWrapper
-      className="db-embed"
+      className={`db-embed nx-embed${selected ? " is-selected" : ""}`}
       contentEditable={false}
       // Keep all interaction inside the embed: don't let ProseMirror handle
       // these events (which would steal focus from inputs and hijack typing).
@@ -36,7 +36,9 @@ export const DatabaseEmbed = Node.create({
   name: "databaseEmbed",
   group: "block",
   atom: true,
-  selectable: false,
+  // Selectable so arrow keys, Backspace and the block handle can reach it;
+  // clicks inside never select it (see stopEvent below).
+  selectable: true,
   draggable: false,
 
   addAttributes() {
@@ -65,6 +67,7 @@ export const DatabaseEmbed = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(EmbedView);
+    // Everything inside belongs to the list: ProseMirror never sees it.
+    return ReactNodeViewRenderer(EmbedView, { stopEvent: () => true });
   },
 });
