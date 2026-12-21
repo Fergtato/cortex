@@ -68,8 +68,12 @@ const ctx: ServerContext = {
     const u = (await db.selectFrom("user").select(["role", "email"]).where("id", "=", uid).executeTakeFirst()) as { role?: string | null; email?: string } | undefined;
     return policyScope.run(policyFor(uid, u?.role ?? "user", u?.email), fn);
   },
-  events: createEventBus(),
+  events: createEventBus(db),
   automation: createAutomationCatalog(SERVER_MODULES, () => ctx),
+  isDemo: async (uid) => {
+    const u = (await db.selectFrom("user").select("email").where("id", "=", uid).executeTakeFirst()) as { email?: string } | undefined;
+    return isDemoEmail(u?.email);
+  },
 };
 const auth = createAuth(db, dialect);
 
@@ -109,6 +113,29 @@ app.get("/api/instance", async (c) => {
 });
 
 app.get("/api/health", (c) => c.json({ ok: true }));
+
+// ---- public webhooks (`CortexServerModule.hooks`): before the Origin and
+// session checks, so the module authenticates each request itself (a long
+// secret in the path). Small bodies, and a per-address rate limit.
+const hookHits = new Map<string, number[]>();
+const HOOK_LIMIT = { max: 60, windowMs: 60_000 };
+for (const mod of SERVER_MODULES) {
+  if (!mod.hooks) continue;
+  const base = `/api/${mod.id}/hook`;
+  app.use(`${base}/*`, bodyLimit({ maxSize: 64 * 1024, onError: tooLarge }));
+  app.use(`${base}/*`, async (c, next) => {
+    const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming;
+    const ip = (config.trustedIpHeader && c.req.header(config.trustedIpHeader)) || incoming?.socket?.remoteAddress || "unknown";
+    const now = Date.now();
+    const hits = (hookHits.get(ip) ?? []).filter((t) => now - t < HOOK_LIMIT.windowMs);
+    if (hits.length >= HOOK_LIMIT.max) return c.json({ error: "Too many requests" }, 429);
+    hits.push(now);
+    hookHits.set(ip, hits);
+    if (hookHits.size > 10_000) hookHits.delete(hookHits.keys().next().value!);
+    return next();
+  });
+  app.route(base, mod.hooks(ctx));
+}
 
 // ---- everything else under /api needs a session ----
 app.use("/api/*", originCheck());
@@ -178,6 +205,7 @@ if (config.webDist) {
 }
 
 const stopJobs = startJobs(ctx, SERVER_MODULES);
+const stopModules = SERVER_MODULES.map((m) => m.start?.(ctx)).filter((f): f is () => void => typeof f === "function");
 startTrashPurge(db);
 startDemoReset(ctx);
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
@@ -186,6 +214,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
 
 const shutdown = () => {
   stopJobs();
+  stopModules.forEach((f) => f());
   server.close();
   void db.destroy().finally(() => process.exit(0));
 };
