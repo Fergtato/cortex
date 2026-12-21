@@ -1,4 +1,4 @@
-import type { CastMember, CrewCredit, Episode, Genre, MediaDetails, MediaSummary, MediaType, NextEpisode, Paged, PersonDetails, Provider, SeasonSummary, WatchProviders } from "../shared/types";
+import type { CastMember, CollectionDetails, CollectionRef, CrewCredit, Episode, Genre, Keyword, MediaDetails, MediaSummary, MediaType, NextEpisode, Paged, PersonDetails, Provider, ReleaseInfo, SeasonSummary, Video, WatchProviders } from "../shared/types";
 
 /*
  * TMDB client for the Watchlist server. The key never reaches the browser:
@@ -138,8 +138,8 @@ export function toDetails(r: Raw, mediaType: MediaType): MediaDetails {
     profilePath: c.profile_path ?? null,
     ...(c.total_episode_count ? { episodeCount: c.total_episode_count } : {}),
   }));
-  const videos = ((r.videos?.results ?? []) as Raw[]).filter((v) => v.site === "YouTube");
-  const trailer = videos.find((v) => v.type === "Trailer" && v.official) ?? videos.find((v) => v.type === "Trailer") ?? videos[0];
+  const videos = toVideos(r.videos);
+  const trailer = bestTrailer(videos);
   const runtime = mediaType === "movie" ? (r.runtime ?? 0) : (r.episode_run_time?.[0] ?? r.last_episode_to_air?.runtime ?? 0);
   return {
     ...base,
@@ -150,12 +150,67 @@ export function toDetails(r: Raw, mediaType: MediaType): MediaDetails {
     imdbId: r.imdb_id ?? r.external_ids?.imdb_id ?? null,
     cast,
     trailerKey: trailer?.key ?? null,
+    videos,
+    keywords: ((r.keywords?.keywords ?? r.keywords?.results ?? []) as Raw[]).filter((k) => k && typeof k.name === "string").map((k): Keyword => ({ id: k.id, name: k.name })),
+    collection: mediaType === "movie" ? toCollectionRef(r.belongs_to_collection) : null,
     recommendations: toPaged(r.recommendations ?? {}, mediaType).results.slice(0, 18),
     seasons: mediaType === "tv" ? ((r.seasons ?? []) as Raw[]).map(toSeason) : [],
     numberOfEpisodes: mediaType === "tv" ? (r.number_of_episodes ?? null) : null,
     lastAiredEpisode: r.last_episode_to_air ? { seasonNumber: r.last_episode_to_air.season_number, episodeNumber: r.last_episode_to_air.episode_number } : null,
     nextEpisode: toNext(r.next_episode_to_air),
   };
+}
+
+/* ---------------------------------------------- videos and collections */
+
+const VIDEO_RANK: Record<string, number> = { Trailer: 0, Teaser: 1, Clip: 2, Featurette: 3 };
+
+/** YouTube videos only (the embed plays those), trailers first, then newest first. */
+export function toVideos(raw: Raw | undefined): Video[] {
+  return ((raw?.results ?? []) as Raw[])
+    .filter((v) => v.site === "YouTube" && typeof v.key === "string" && /^[\w-]{6,20}$/.test(v.key))
+    .map((v): Video => ({ key: v.key, name: v.name ?? "Video", type: v.type ?? "", official: !!v.official, publishedAt: v.published_at ?? null }))
+    .sort((a, b) => (VIDEO_RANK[a.type] ?? 9) - (VIDEO_RANK[b.type] ?? 9) || Number(b.official) - Number(a.official) || (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
+}
+
+/** The trailer to play: an official trailer, else any trailer, else a teaser. */
+export function bestTrailer(videos: Video[]): Video | undefined {
+  return videos.find((v) => v.type === "Trailer" && v.official) ?? videos.find((v) => v.type === "Trailer") ?? videos.find((v) => v.type === "Teaser") ?? videos[0];
+}
+
+export function toCollectionRef(c: Raw | null | undefined): CollectionRef | null {
+  return c && typeof c.id === "number" ? { id: c.id, name: c.name ?? "Collection", posterPath: c.poster_path ?? null, backdropPath: c.backdrop_path ?? null } : null;
+}
+
+export function toCollection(r: Raw): CollectionDetails {
+  const parts = ((r.parts ?? []) as Raw[])
+    .map((p) => toSummary(p, "movie"))
+    .filter((p): p is MediaSummary => !!p)
+    // Release order; undated (announced) films last.
+    .sort((a, b) => (a.releaseDate || "9999").localeCompare(b.releaseDate || "9999"));
+  return { ...toCollectionRef(r)!, overview: r.overview ?? "", parts };
+}
+
+/** Movie release dates (theatrical, digital, physical) and the age rating in one region; TV gets its rating. */
+export function toReleaseInfo(r: Raw, mediaType: MediaType, region: string): ReleaseInfo {
+  const out: ReleaseInfo = { region, theatrical: null, digital: null, physical: null, certification: null };
+  if (mediaType === "tv") {
+    const hit = ((r.content_ratings?.results ?? []) as Raw[]).find((x) => x.iso_3166_1 === region);
+    out.certification = hit?.rating || null;
+    return out;
+  }
+  const hit = ((r.release_dates?.results ?? []) as Raw[]).find((x) => x.iso_3166_1 === region);
+  const dates = ((hit?.release_dates ?? []) as Raw[]).filter((d) => typeof d.release_date === "string");
+  const first = (types: number[]) =>
+    dates
+      .filter((d) => types.includes(d.type))
+      .map((d) => String(d.release_date).slice(0, 10))
+      .sort()[0] ?? null;
+  out.theatrical = first([3, 2]);
+  out.digital = first([4]);
+  out.physical = first([5]);
+  out.certification = dates.map((d) => d.certification).find((c) => typeof c === "string" && c.trim()) ?? null;
+  return out;
 }
 
 /** Episodes aired so far, specials (season 0) excluded. */

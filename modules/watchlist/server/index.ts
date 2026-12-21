@@ -7,6 +7,7 @@ import { isAnime, MOVIE_TO_TV, TV_TO_MOVIE } from "../shared/types";
 import type { SearchHit } from "@cortex/core/server";
 import { similarity, variants } from "./fuzzy";
 import { plexBase, PlexError, plexPin, plexPinToken, plexReach, plexSections, plexServers, plexWatched, type PlexIds, type PlexSection } from "./plex";
+import { extraRoutes } from "./extras";
 import { airedEpisodeCount, TMDB_IMAGE_BASE, TmdbError, tmdbGet, toDetails, toEpisode, toPaged, toPerson, toProviders, TTL } from "./tmdb";
 
 /*
@@ -145,10 +146,12 @@ async function tmdb<T>(ctx: ServerContext, path: string, params: Record<string, 
   return tmdbGet<T>(key, path, { language: "en-GB", ...params }, ttl);
 }
 
-/** One cached TMDB call per title serves details and where to watch. */
+/** One cached TMDB call per title serves details, where to watch, release dates and streaming status. */
 function rawDetails(ctx: ServerContext, type: MediaType, id: number): Promise<any> {
-  const append = type === "tv" ? "aggregate_credits,videos,recommendations,external_ids,watch/providers" : "credits,videos,recommendations,watch/providers";
-  return tmdb(ctx, `/${type}/${id}`, { append_to_response: append }, TTL.details);
+  const append =
+    type === "tv" ? "aggregate_credits,videos,recommendations,external_ids,watch/providers,keywords,content_ratings" : "credits,videos,recommendations,watch/providers,keywords,release_dates";
+  // Videos follow `language`; also take untagged ones (many trailers have no language set).
+  return tmdb(ctx, `/${type}/${id}`, { append_to_response: append, include_video_language: "en,null" }, TTL.details);
 }
 
 async function details(ctx: ServerContext, type: MediaType, id: number): Promise<MediaDetails> {
@@ -178,9 +181,13 @@ async function regionOf(ctx: ServerContext, c: Context): Promise<string> {
 async function feedPage(ctx: ServerContext, path: string, params: Record<string, string | number | undefined>, page: number, type: MediaType | undefined, filter: ((m: MediaSummary) => boolean) | undefined, langs: Set<string> | null): Promise<Paged<MediaSummary>> {
   if (!langs) return toPaged(await tmdb<any>(ctx, path, { ...params, page }, TTL.list), type, filter);
   const keep = (m: MediaSummary) => langs.has(m.originalLanguage) && (!filter || filter(m));
-  const first = await tmdb<any>(ctx, path, { ...params, page: page * 2 - 1 }, TTL.list);
+  // Both pages at once: a page past the end just comes back empty (or fails, and is ignored).
+  const [first, maybeSecond] = await Promise.all([
+    tmdb<any>(ctx, path, { ...params, page: page * 2 - 1 }, TTL.list),
+    page * 2 <= 500 ? tmdb<any>(ctx, path, { ...params, page: page * 2 }, TTL.list).catch(() => null) : Promise.resolve(null),
+  ]);
   const total = Math.min(first.total_pages ?? 1, 500);
-  const second = total >= page * 2 ? await tmdb<any>(ctx, path, { ...params, page: page * 2 }, TTL.list).catch(() => null) : null;
+  const second = total >= page * 2 ? maybeSecond : null;
   const results = [...toPaged(first, type, keep).results, ...(second ? toPaged(second, type, keep).results : [])];
   return { page, totalPages: Math.max(1, Math.ceil(total / 2)), totalResults: first.total_results ?? results.length, results };
 }
@@ -388,8 +395,10 @@ function routes(ctx: ServerContext) {
       [type === "movie" ? "primary_release_year" : "first_air_date_year"]: q.year || undefined,
       [type === "movie" ? "primary_release_date.lte" : "first_air_date.lte"]: q.sort === "newest" ? today() : undefined,
       with_status: anime && q.airing === "1" ? "0" : undefined,
+      with_keywords: /^\d{1,9}$/.test(q.keyword ?? "") ? q.keyword : undefined,
     };
-    return { params, langs: anime || oneLang ? null : langs, filter: anime ? undefined : noAnime };
+    // A keyword page shows every title with it, anime included.
+    return { params, langs: anime || oneLang ? null : langs, filter: anime || params.with_keywords ? undefined : noAnime };
   };
 
   /** Discover with filters. `anime=1` restricts to Japanese animation; otherwise anime is left out. */
@@ -500,6 +509,15 @@ function routes(ctx: ServerContext) {
       return c.json(toProviders(raw["watch/providers"], await regionOf(ctx, c)));
     }),
   );
+
+  // ---- collections, keywords, release dates, streaming status, new trailers (server/extras.ts)
+  extraRoutes(app, {
+    tmdb: (path, params, ttl) => tmdb(ctx, path, params, ttl),
+    rawDetails: (type, id) => rawDetails(ctx, type, id),
+    guard,
+    regionOf: (c) => regionOf(ctx, c),
+    langsOf,
+  });
 
   // ---- library
   app.get("/library", async (c) => {
