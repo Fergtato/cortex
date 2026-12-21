@@ -28,7 +28,7 @@ export function orderModules(order: string[] | undefined): CortexModule[] {
   return MODULES.map((m, i) => ({ m, i })).sort((a, b) => (rank.get(a.m.id) ?? 1e6 + a.i) - (rank.get(b.m.id) ?? 1e6 + b.i)).map((x) => x.m);
 }
 
-const WIDGETS = MODULES.flatMap((m) => m.widgets ?? []);
+const WIDGETS = MODULES.flatMap((m) => (m.widgets ?? []).map((w) => ({ ...w, app: w.app ?? { id: m.id, name: m.name, icon: m.icon } })));
 const EMBEDS = MODULES.flatMap((m) => m.embeds ?? []);
 const ACTIONS = MODULES.flatMap((m) => m.actions ?? []);
 

@@ -1,143 +1,144 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
-import type { Dashboard, Widget } from "../types";
-import type { DashStore as Store } from "../store";
-import { newId, useDialog, useWidgetDefs, type DashboardHandle } from "@cortex/core";
-import { WidgetFrame } from "./WidgetFrame";
-import { WidgetPicker } from "./WidgetPicker";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useWidgetDefs, type DashboardHandle } from "@cortex/core";
+import { GAP_PX, type Dashboard, type Widget } from "../types";
+import { clampSize, collides, inside, MAX_ROWS, type Rect } from "../layout";
+import { WidgetFrame, type ResizeEdges } from "./WidgetFrame";
 
-/** Gap between grid cells, px. Must match the CSS `--dash-gap`. */
-const GAP = 8;
-
-
-interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-function overlaps(a: Rect, b: Rect): boolean {
-  return !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
-}
-
-function collides(rect: Rect, widgets: Widget[], ignoreId: string | null): boolean {
-  return widgets.some((w) => w.id !== ignoreId && overlaps(rect, w));
-}
+/** Pointer travel (px) before a press on a widget becomes a drag. */
+const DRAG_SLOP = 4;
 
 interface Drag {
   mode: "move" | "resize";
-  widgetId: string;
-  /** Pointer's cell offset from the widget origin (move only). */
-  offX: number;
-  offY: number;
-  /** Which edges a resize drags. */
-  edges: { e: boolean; s: boolean };
+  id: string;
+  startX: number;
+  startY: number;
+  orig: Rect;
+  /** The widget's box relative to the grid when the drag began. */
+  box: { left: number; top: number; width: number; height: number };
+  pitchX: number;
+  pitchY: number;
+  edges: ResizeEdges;
+  active: boolean;
+  dx: number;
+  dy: number;
   ghost: Rect;
   valid: boolean;
-  /** Whether the pointer actually moved the ghost off the original rect. */
-  moved: boolean;
+  /** Last valid resize target: the widget live-resizes to it. */
+  lastValid: Rect;
 }
 
-interface Props {
+export interface GridProps {
   dash: Dashboard;
-  store: Store;
+  handle: DashboardHandle;
   editing: boolean;
+  selectedId: string | null;
+  /** Phones stack widgets in one column; arranging needs a wider screen. */
+  stacked: boolean;
+  onSelect: (id: string | null) => void;
+  onAddAt: (cell: { x: number; y: number }) => void;
+  /** A tracked layout change (undo history). */
+  onCommit: (fn: (d: Dashboard) => Dashboard) => void;
+  onRemove: (id: string) => void;
+  onDuplicate: (id: string) => void;
+  onKeyDown: (e: ReactKeyboardEvent, widget: Widget) => void;
 }
+
+const area = (r: Rect) =>
+  ({
+    gridColumn: `${r.x + 1} / span ${r.w}`,
+    gridRow: `${r.y + 1} / span ${r.h}`,
+    // --dash-h / --dash-order drive the single-column phone layout (home.css).
+    "--dash-h": r.h,
+    "--dash-order": r.y * 100 + r.x,
+  }) as CSSProperties;
 
 /**
- * The bento grid. A fixed columns×rows CSS grid; widgets span rectangular
- * blocks. In edit mode: drag a widget's header to move it, drag its edge
- * handles to resize, click an empty cell to add, × to remove. All commits go
- * through store.updateDashboard (immutable, snap-to-cell, no overlaps).
+ * The bento grid: a columns × rows CSS grid where widgets span whole cells.
+ * Editing shows every cell; press and drag a widget to move it (it lifts and
+ * follows the pointer while a ghost shows where it will land), drag an edge
+ * or the corner to resize (the widget reflows live), click an empty cell to
+ * add there. Every change goes through `onCommit`, so it can be undone.
  */
-export function DashboardGrid({ dash, store, editing }: Props) {
-  const dialog = useDialog();
+export function DashboardGrid({ dash, handle, editing, selectedId, stacked, onSelect, onAddAt, onCommit, onRemove, onDuplicate, onKeyDown }: GridProps) {
   const defs = useWidgetDefs();
-  // What widgets may do to this dashboard (see DashboardHandle in @cortex/core).
-  const handle: DashboardHandle = {
-    id: dash.id,
-    columns: dash.columns,
-    rows: dash.rows,
-    widgets: dash.widgets,
-    patchWidget: (widgetId, patch) =>
-      store.updateDashboard(dash.id, (d) => ({
-        ...d,
-        widgets: d.widgets.map((w) => (w.id === widgetId ? { ...w, config: { ...w.config, ...patch } } : w)),
-      })),
-    setWidgets: (fn) => store.updateDashboard(dash.id, (d) => ({ ...d, widgets: fn(d.widgets) })),
-  };
   const gridRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
-  const [picker, setPicker] = useState<{ x: number; y: number } | null>(null);
+  const dashRef = useRef(dash);
+  dashRef.current = dash;
 
   const { columns: cols, rows, rowHeight, sizing } = dash;
   const fit = sizing === "fit";
+  const gap = GAP_PX[dash.gap ?? "m"];
 
-  /** Grid cell under a pointer position, clamped to the grid. */
-  const cellAt = useCallback(
-    (clientX: number, clientY: number) => {
-      const el = gridRef.current!;
-      const rect = el.getBoundingClientRect();
-      const cellW = (rect.width - GAP * (cols - 1)) / cols;
-      const cellH = fit ? (rect.height - GAP * (rows - 1)) / rows : rowHeight;
-      const col = Math.floor((clientX - rect.left) / (cellW + GAP));
-      const row = Math.floor((clientY - rect.top + el.scrollTop) / (cellH + GAP));
-      return {
-        col: Math.max(0, Math.min(col, cols - 1)),
-        row: Math.max(0, Math.min(row, rows - 1)),
+  const begin = useCallback(
+    (widget: Widget, e: ReactPointerEvent, mode: Drag["mode"], edges: ResizeEdges) => {
+      if (e.button !== 0 || stacked) return;
+      const grid = gridRef.current;
+      const el = (e.currentTarget as HTMLElement).closest<HTMLElement>(".dash-widget");
+      if (!grid || !el) return;
+      if (mode === "resize") {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      const g = grid.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      const cellW = (g.width - gap * (cols - 1)) / cols;
+      const cellH = fit ? (g.height - gap * (rows - 1)) / rows : rowHeight;
+      const rect = { x: widget.x, y: widget.y, w: widget.w, h: widget.h };
+      const d: Drag = {
+        mode,
+        id: widget.id,
+        startX: e.clientX,
+        startY: e.clientY,
+        orig: rect,
+        box: { left: b.left - g.left, top: b.top - g.top, width: b.width, height: b.height },
+        pitchX: cellW + gap,
+        pitchY: cellH + gap,
+        edges,
+        active: mode === "resize",
+        dx: 0,
+        dy: 0,
+        ghost: rect,
+        valid: true,
+        lastValid: rect,
       };
+      dragRef.current = d;
+      setDrag(d);
     },
-    [cols, rows, rowHeight, fit]
+    [stacked, gap, cols, rows, fit, rowHeight],
   );
 
-  // Window-level pointer tracking while a drag is active. dragRef mirrors the
-  // React state so the handlers always see the latest ghost.
   useEffect(() => {
     if (!drag) return;
-    dragRef.current = drag;
+    const maxRows = fit ? rows : MAX_ROWS;
 
     function onMove(e: PointerEvent) {
       const d = dragRef.current;
       if (!d) return;
-      const widget = dash.widgets.find((w) => w.id === d.widgetId);
-      if (!widget) return;
-      const { col, row } = cellAt(e.clientX, e.clientY);
+      const dx = e.clientX - d.startX;
+      const dy = e.clientY - d.startY;
+      if (!d.active && Math.hypot(dx, dy) < DRAG_SLOP) return;
+      const others = dashRef.current.widgets;
+      const def = defs[others.find((w) => w.id === d.id)?.type ?? ""];
       let ghost: Rect;
       if (d.mode === "move") {
         ghost = {
-          x: Math.max(0, Math.min(col - d.offX, cols - widget.w)),
-          y: Math.max(0, Math.min(row - d.offY, rows - widget.h)),
-          w: widget.w,
-          h: widget.h,
+          ...d.orig,
+          x: Math.max(0, Math.min(cols - d.orig.w, Math.round((d.box.left + dx) / d.pitchX))),
+          y: Math.max(0, Math.min(maxRows - d.orig.h, Math.round((d.box.top + dy) / d.pitchY))),
         };
       } else {
-        ghost = {
-          x: widget.x,
-          y: widget.y,
-          w: d.edges.e ? Math.max(1, Math.min(col - widget.x + 1, cols - widget.x)) : widget.w,
-          h: d.edges.s ? Math.max(1, Math.min(row - widget.y + 1, rows - widget.y)) : widget.h,
+        // A box of n cells is n pitches minus one gap wide.
+        const want = {
+          w: d.edges.e ? Math.max(1, Math.round((d.box.width + dx + gap) / d.pitchX)) : d.orig.w,
+          h: d.edges.s ? Math.max(1, Math.round((d.box.height + dy + gap) / d.pitchY)) : d.orig.h,
         };
+        const size = clampSize(want, def, cols - d.orig.x, maxRows - d.orig.y);
+        ghost = { ...d.orig, ...size };
       }
-      const moved =
-        d.moved ||
-        ghost.x !== widget.x ||
-        ghost.y !== widget.y ||
-        ghost.w !== widget.w ||
-        ghost.h !== widget.h;
-      const next: Drag = {
-        ...d,
-        ghost,
-        valid: !collides(ghost, dash.widgets, d.widgetId),
-        moved,
-      };
+      const valid = inside(ghost, cols, maxRows) && !collides(ghost, others, d.id);
+      const next: Drag = { ...d, active: true, dx, dy, ghost, valid, lastValid: valid ? ghost : d.lastValid };
       dragRef.current = next;
       setDrag(next);
     }
@@ -146,165 +147,108 @@ export function DashboardGrid({ dash, store, editing }: Props) {
       const d = dragRef.current;
       dragRef.current = null;
       setDrag(null);
-      if (!d || !d.moved || !d.valid) return; // snap back on invalid drops
-      store.updateDashboard(dash.id, (cur) => ({
+      if (!d) return;
+      if (!d.active) {
+        if (d.mode === "move") onSelect(d.id);
+        return;
+      }
+      const target = d.mode === "resize" ? d.lastValid : d.valid ? d.ghost : null;
+      if (!target) return;
+      const same = target.x === d.orig.x && target.y === d.orig.y && target.w === d.orig.w && target.h === d.orig.h;
+      if (same) return;
+      onCommit((cur) => ({
         ...cur,
-        widgets: cur.widgets.map((w) => (w.id === d.widgetId ? { ...w, ...d.ghost } : w)),
+        rows: Math.max(cur.rows, target.y + target.h),
+        widgets: cur.widgets.map((w) => (w.id === d.id ? { ...w, ...target } : w)),
       }));
+    }
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      dragRef.current = null;
+      setDrag(null);
     }
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("keydown", onKey, true);
     };
-    // Intentionally keyed on drag "session", not every ghost update.
+    // One listener set per drag session; the handlers read the latest drag from the ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drag?.widgetId, drag?.mode, dash, cellAt, store]);
+  }, [drag?.id, drag?.mode, drag ? 1 : 0]);
 
-  function startMove(widget: Widget, e: ReactPointerEvent) {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const { col, row } = cellAt(e.clientX, e.clientY);
-    setDrag({
-      mode: "move",
-      widgetId: widget.id,
-      offX: col - widget.x,
-      offY: row - widget.y,
-      edges: { e: false, s: false },
-      ghost: { x: widget.x, y: widget.y, w: widget.w, h: widget.h },
-      valid: true,
-      moved: false,
-    });
-  }
+  // In scroll mode a drag below the last row adds rows, so show them while dragging.
+  const shownRows = drag?.active && !fit ? Math.max(rows, drag.ghost.y + drag.ghost.h) : rows;
 
-  function startResize(widget: Widget, e: ReactPointerEvent, edges: { e: boolean; s: boolean }) {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setDrag({
-      mode: "resize",
-      widgetId: widget.id,
-      offX: 0,
-      offY: 0,
-      edges,
-      ghost: { x: widget.x, y: widget.y, w: widget.w, h: widget.h },
-      valid: true,
-      moved: false,
-    });
-  }
-
-  function addWidget(type: string, at: { x: number; y: number }) {
-    const def = defs[type];
-    if (!def) return;
-    // Default size clamped to the grid; shrink toward 1×1 until it fits.
-    let rect: Rect = {
-      x: at.x,
-      y: at.y,
-      w: Math.min(def.defaultSize.w, cols - at.x),
-      h: Math.min(def.defaultSize.h, rows - at.y),
-    };
-    while (collides(rect, dash.widgets, null) && (rect.w > 1 || rect.h > 1)) {
-      rect = { ...rect, w: Math.max(1, rect.w - 1), h: Math.max(1, rect.h - 1) };
-    }
-    if (collides(rect, dash.widgets, null)) return; // clicked cell occupied
-    const widget: Widget = { id: newId(), type, ...rect, config: { ...def.defaultConfig } };
-    store.updateDashboard(dash.id, (cur) => ({ ...cur, widgets: [...cur.widgets, widget] }));
-  }
-
-  async function removeWidget(widget: Widget) {
-    const label = defs[widget.type]?.label ?? "unknown";
-    const ok = await dialog.confirm(`Remove this ${label.toLowerCase()} widget?`, {
-      confirmLabel: "Remove",
-      danger: true,
-    });
-    if (ok) {
-      store.updateDashboard(dash.id, (cur) => ({
-        ...cur,
-        widgets: cur.widgets.filter((w) => w.id !== widget.id),
-      }));
+  const cells: { x: number; y: number; free: boolean }[] = [];
+  if (editing && !stacked) {
+    for (let y = 0; y < shownRows; y++) {
+      for (let x = 0; x < cols; x++) cells.push({ x, y, free: !collides({ x, y, w: 1, h: 1 }, dash.widgets) });
     }
   }
 
-  // --dash-h / --dash-order drive the single-column phone layout (home.css).
-  const area = (r: Rect) =>
-    ({
-      gridColumn: `${r.x + 1} / span ${r.w}`,
-      gridRow: `${r.y + 1} / span ${r.h}`,
-      "--dash-h": r.h,
-      "--dash-order": r.y * 100 + r.x,
-    }) as CSSProperties;
-
-  // Cells not covered by a widget (edit mode's "+ add" affordances).
-  const emptyCells: { x: number; y: number }[] = [];
-  if (editing) {
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
-        if (!collides({ x, y, w: 1, h: 1 }, dash.widgets, null)) emptyCells.push({ x, y });
-      }
-    }
-  }
+  const look = dash.widgetStyle ?? "panel";
 
   return (
     <div
       ref={gridRef}
-      className={`dash-grid${editing ? " editing" : ""} dash-${sizing}`}
+      className={`dash-grid dash-${sizing}${editing ? " editing" : ""}${drag?.active ? " is-dragging" : ""}`}
       style={{
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-        gridTemplateRows: fit
-          ? `repeat(${rows}, minmax(0, 1fr))`
-          : `repeat(${rows}, ${rowHeight}px)`,
-        gap: GAP,
+        gridTemplateRows: fit ? `repeat(${shownRows}, minmax(0, 1fr))` : `repeat(${shownRows}, ${rowHeight}px)`,
+        gap,
+        ["--dash-gap" as string]: `${gap}px`,
+        ["--dash-row" as string]: `${rowHeight}px`,
+      }}
+      onPointerDown={(e) => {
+        if (editing && e.target === e.currentTarget) onSelect(null);
       }}
     >
-      {editing &&
-        emptyCells.map((c) => (
-          <div key={`${c.x}:${c.y}`} className="dash-cell" style={area({ ...c, w: 1, h: 1 })}>
-            <button
-              className="dash-cell-add"
-              title="Add widget"
-              onClick={() => setPicker(c)}
-            >
-              <span aria-hidden>+</span>
+      {cells.map((c) => (
+        <div key={`${c.x}:${c.y}`} className={`dash-cell${c.free ? " is-free" : ""}`} style={area({ ...c, w: 1, h: 1 })}>
+          {c.free && (
+            <button type="button" className="dash-cell-add" title="Add a widget here" aria-label={`Add a widget at column ${c.x + 1}, row ${c.y + 1}`} onClick={() => onAddAt(c)} tabIndex={-1}>
+              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
+                <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" fill="none" />
+              </svg>
             </button>
-            {picker && picker.x === c.x && picker.y === c.y && (
-              <WidgetPicker
-                onPick={(type) => {
-                  setPicker(null);
-                  addWidget(type, c);
-                }}
-                onClose={() => setPicker(null)}
-              />
-            )}
-          </div>
-        ))}
-
-      {dash.widgets.map((w) => (
-        <WidgetFrame
-          key={w.id}
-          widget={w}
-          def={defs[w.type]}
-          dash={handle}
-          editing={editing}
-          dragging={drag?.widgetId === w.id}
-          style={area(w)}
-          onMoveStart={(e) => startMove(w, e)}
-          onResizeStart={(e, edges) => startResize(w, e, edges)}
-          onRemove={() => removeWidget(w)}
-        />
+          )}
+        </div>
       ))}
 
-      {drag && drag.moved && (
-        <div
-          className={`dash-ghost${drag.valid ? "" : " invalid"}`}
-          style={area(drag.ghost)}
-        />
-      )}
+      {dash.widgets.map((w) => {
+        const mine = drag?.id === w.id && drag.active ? drag : null;
+        const rect = mine?.mode === "resize" ? mine.lastValid : w;
+        return (
+          <WidgetFrame
+            key={w.id}
+            widget={w}
+            def={defs[w.type]}
+            dash={handle}
+            editing={editing}
+            selected={editing && selectedId === w.id}
+            defaultStyle={look}
+            lift={mine?.mode === "move" ? { dx: mine.dx, dy: mine.dy } : null}
+            resizing={mine?.mode === "resize"}
+            style={area(rect)}
+            onPointerDown={(e) => begin(w, e, "move", { e: false, s: false })}
+            onResizeStart={(e, edges) => begin(w, e, "resize", edges)}
+            onSettings={() => onSelect(w.id)}
+            onDuplicate={() => onDuplicate(w.id)}
+            onRemove={() => onRemove(w.id)}
+            onKeyDown={(e) => onKeyDown(e, w)}
+          />
+        );
+      })}
 
-      {editing && dash.widgets.length === 0 && emptyCells.length === 0 && (
-        <div className="dash-grid-hint">The grid is full. Add rows or columns.</div>
-      )}
+      {drag?.active && <div className={`dash-ghost${drag.valid ? "" : " invalid"}`} style={area(drag.ghost)} aria-hidden />}
     </div>
   );
 }
