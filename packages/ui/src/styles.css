@@ -60,6 +60,19 @@
   --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-full: 9999px;
+  /* Larger surfaces (cards, popovers, modals) round a little more than controls. */
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  /* Depth is for floating layers only (menus, popovers, modals, toasts); pages and cards stay flat. */
+  --shadow-pop: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.22), 0 12px 32px -8px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 8px 20px rgba(0, 0, 0, 0.25), 0 32px 72px -16px rgba(0, 0, 0, 0.6);
+  --blur-pop: saturate(150%) blur(18px);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 260ms;
   --rail-w: 64px;
   --sidebar-w: 248px;
   --header-h: 56px;
@@ -189,9 +202,9 @@ button { font: inherit; color: inherit; }
    Colour themes come from tokens.json ([data-theme]). Shape, font and icon style are
    independent switches set on <html> (or a ThemeScope) and only re-declare tokens. */
 .cx-theme { background: var(--bg-200); color: var(--ink-100); }
-[data-shape="square"] { --radius-xs: 0px; --radius-sm: 0px; }
-[data-shape="machined"] { --radius-xs: 2px; --radius-sm: 4px; }
-[data-shape="soft"] { --radius-xs: 6px; --radius-sm: 10px; }
+[data-shape="square"] { --radius-xs: 0px; --radius-sm: 0px; --radius-md: 0px; --radius-lg: 0px; }
+[data-shape="machined"] { --radius-xs: 2px; --radius-sm: 4px; --radius-md: 6px; --radius-lg: 10px; }
+[data-shape="soft"] { --radius-xs: 6px; --radius-sm: 10px; --radius-md: 12px; --radius-lg: 16px; }
 [data-font="plex"] {
   --font-sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
