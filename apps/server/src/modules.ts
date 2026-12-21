@@ -1,4 +1,5 @@
 import type { CortexServerModule } from "@cortex/core/server";
+import { bookmarksServer } from "@cortex/module-bookmarks/server";
 import { booksServer } from "@cortex/module-books/server";
 import { calendarServer } from "@cortex/module-calendar/server";
 import { canvasServer } from "@cortex/module-canvas/server";
@@ -14,4 +15,4 @@ import { watchlistServer } from "@cortex/module-watchlist/server";
  * one import + one entry here (its web half goes in apps/web/src/modules.ts).
  * Order matters only for migrations: a module's tables exist before later ones'.
  */
-export const SERVER_MODULES: CortexServerModule[] = [notesServer, listsServer, homeServer, financeServer, watchlistServer, recipesServer, canvasServer, calendarServer, booksServer];
+export const SERVER_MODULES: CortexServerModule[] = [notesServer, listsServer, homeServer, financeServer, watchlistServer, recipesServer, canvasServer, calendarServer, booksServer, bookmarksServer];

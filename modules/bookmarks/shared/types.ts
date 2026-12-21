@@ -160,9 +160,9 @@ export const onDomain = (host: string, domain: string) => host === domain || hos
  * arbitrary page or a private address.
  */
 export const VIDEO_HOSTS: { domains: string[]; extractors: string[] }[] = [
-  { domains: ["youtube.com", "youtu.be", "youtube-nocookie.com"], extractors: ["youtube", "YoutubeYtBe", "youtube:shorts:pivot:audio"] },
-  { domains: ["tiktok.com"], extractors: ["TikTok", "vm.tiktok", "TikTokVM"] },
-  { domains: ["instagram.com"], extractors: ["Instagram", "InstagramIOS"] },
+  { domains: ["youtube.com", "youtu.be", "youtube-nocookie.com"], extractors: ["youtube", "YoutubeYtBe"] },
+  { domains: ["tiktok.com"], extractors: ["TikTok", "vm\\.tiktok"] },
+  { domains: ["instagram.com"], extractors: ["Instagram"] },
   { domains: ["pinterest.com", "pinterest.co.uk", "pinterest.ca", "pinterest.com.au", "pinterest.de", "pinterest.fr", "pinterest.es", "pinterest.it", "pinterest.jp", "pinterest.nz", "pinterest.ie", "pin.it"], extractors: ["Pinterest"] },
   { domains: ["vimeo.com"], extractors: ["vimeo"] },
   { domains: ["x.com", "twitter.com"], extractors: ["twitter"] },

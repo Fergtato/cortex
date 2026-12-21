@@ -239,7 +239,7 @@ export async function unfurl(ctx: ServerContext, url: string): Promise<UnfurlRes
 
   if (!out.isImage) {
     const endpoint = knownOembed(url) ?? meta?.oembed ?? null;
-    const needs = !out.title || !out.imageUrl || ["tiktok.com", "x.com", "twitter.com"].some((d) => onDomain(host, d));
+    const needs = !out.title || !out.imageUrl || (!out.author && !!knownOembed(url)) || ["tiktok.com", "x.com", "twitter.com"].some((d) => onDomain(host, d));
     if (endpoint && needs) {
       const o = await oembed(ctx, endpoint);
       if (o) {
@@ -276,9 +276,13 @@ function pickIcon(meta: PageMeta, url: string): string | null {
 }
 
 /** Downloads a picture through the guard and checks its bytes. Null when it isn't one we keep. */
-export async function fetchImage(ctx: ServerContext, url: string, referer?: string): Promise<{ bytes: Uint8Array; info: ImageInfo } | null> {
+export async function fetchImage(ctx: ServerContext, url: string, referer?: string, retry = true): Promise<{ bytes: Uint8Array; info: ImageInfo } | null> {
   try {
     const res = await get(ctx, url, { "user-agent": BROWSER_UA, accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", ...(referer ? { referer } : {}) }, 15_000);
+    if ((res.status === 429 || res.status >= 500) && retry) {
+      await new Promise((r) => setTimeout(r, 900));
+      return fetchImage(ctx, url, referer, false);
+    }
     if (res.status >= 400) return null;
     let bytes = res.bytes();
     const png = pngFromIco(bytes);
@@ -286,8 +290,10 @@ export async function fetchImage(ctx: ServerContext, url: string, referer?: stri
     const info = sniffImage(bytes);
     return info ? { bytes, info } : null;
   } catch (e) {
-    if (e instanceof BlockedError) return null;
-    return null;
+    if (e instanceof BlockedError || !retry) return null;
+    // a dropped connection or timeout: one more go
+    await new Promise((r) => setTimeout(r, 900));
+    return fetchImage(ctx, url, referer, false);
   }
 }
 
