@@ -12,6 +12,7 @@
   "dependencies": {
     "@cortex/core": "*",
     "@cortex/module-finance": "*",
+    "@cortex/module-flows": "*",
     "@cortex/module-home": "*",
     "@cortex/module-lists": "*",
     "@cortex/module-notes": "*",

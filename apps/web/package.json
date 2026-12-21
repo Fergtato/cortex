@@ -15,6 +15,7 @@
     "@cortex/module-calendar": "*",
     "@cortex/module-canvas": "*",
     "@cortex/module-finance": "*",
+    "@cortex/module-flows": "*",
     "@cortex/module-home": "*",
     "@cortex/module-lists": "*",
     "@cortex/module-notes": "*",
