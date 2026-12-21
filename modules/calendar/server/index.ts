@@ -8,6 +8,7 @@ import { calendarCreate, calendarPatch, DAY, eventCreate, eventPatch, ID, scopeS
 import { CALENDAR_SOURCES } from "../shared/types";
 import { MAX_ICS_BYTES } from "../shared/ics";
 import { CalendarError, calendarService, T } from "./service";
+import { calendarActions } from "./automation";
 
 /*
  * Calendar: calendars (local, or read-only .ics subscriptions refreshed by a
@@ -223,4 +224,5 @@ export const calendarServer: CortexServerModule = {
   routes,
   search,
   jobs: [{ id: "refresh", everyMinutes: 15, run: (ctx) => refreshDue(ctx).then(() => undefined) }],
+  automationActions: calendarActions,
 };
