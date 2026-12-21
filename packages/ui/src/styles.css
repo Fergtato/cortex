@@ -375,6 +375,9 @@ button { font: inherit; color: inherit; }
 }
 .cx-select option, select.cx-input option { background: var(--bg-300); color: var(--ink-100); }
 select.cx-input:focus-visible, textarea.cx-input:focus-visible { outline: none; border-color: var(--focus); box-shadow: var(--focus-ring); }
+input.cx-input { color: var(--ink-100); font: inherit; font-size: 13px; min-width: 0; }
+input.cx-input:focus-visible { outline: none; border-color: var(--focus); box-shadow: var(--focus-ring); }
+input.cx-input::placeholder { color: var(--ink-300); }
 textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(--ink-100); font: inherit; font-size: 13px; line-height: 20px; }
 .cx-textarea { height: auto; min-height: 80px; padding: 8px 10px; color: var(--ink-100); font: inherit; font-size: 13px; line-height: 20px; resize: vertical; }
 
