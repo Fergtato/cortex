@@ -18,6 +18,8 @@ import { boundsOf, type Box } from "./geometry";
  */
 
 const PAD = 40;
+/** A transparent pixel for any picture that still can't be read. */
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /** Keep the canvas inside what browsers will allocate. */
 const MAX_PX = 8000;
 const UI = ".cv-selbox, .cv-handle, .cv-anchor, .cv-bend, .cv-guide, .cv-marquee, .cv-edge__hit, .cv-edge__halo, .cv-end, .cv-edge--draft, .cv-pen-draft";
@@ -37,6 +39,55 @@ function inlineSvgPaint(root: Element): () => void {
     for (const p of SVG_PAINT) if (!el.style.getPropertyValue(p)) el.style.setProperty(p, cs.getPropertyValue(p));
   });
   return () => saved.forEach(([el, style]) => (style === null ? el.removeAttribute("style") : el.setAttribute("style", style)));
+}
+
+const toDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new Error("Couldn't read a picture"));
+    r.readAsDataURL(blob);
+  });
+
+/**
+ * The page may only fetch its own origin (CSP connect-src), so html-to-image
+ * can't read pictures from other sites (pasted image links, video posters).
+ * Fetch those through the server and swap them in as data URLs for the
+ * export; returns the undo. A picture that still fails is left for the
+ * placeholder.
+ */
+async function inlineForeignImages(root: Element): Promise<() => void> {
+  const saved: [HTMLImageElement, string, string][] = [];
+  const imgs = [...root.querySelectorAll<HTMLImageElement>("img")].filter((img) => {
+    const src = img.currentSrc || img.src;
+    if (!/^https?:/i.test(src)) return false;
+    try {
+      return new URL(src).origin !== location.origin;
+    } catch {
+      return false;
+    }
+  });
+  await Promise.all(
+    imgs.map(async (img) => {
+      const src = img.currentSrc || img.src;
+      try {
+        const res = await fetch(`/api/canvas/image?url=${encodeURIComponent(src)}`, { credentials: "same-origin" });
+        if (!res.ok) return;
+        const data = await toDataUrl(await res.blob());
+        saved.push([img, img.getAttribute("src") ?? "", img.getAttribute("srcset") ?? ""]);
+        img.removeAttribute("srcset");
+        img.src = data;
+        await img.decode().catch(() => {});
+      } catch {
+        /* left to the placeholder */
+      }
+    }),
+  );
+  return () =>
+    saved.forEach(([img, src, srcset]) => {
+      img.setAttribute("src", src);
+      if (srcset) img.setAttribute("srcset", srcset);
+    });
 }
 
 /**
@@ -76,7 +127,9 @@ export async function exportBoard(stage: HTMLElement, boxes: Box[], format: "png
   const z = world.style.getPropertyValue("--z");
   world.style.setProperty("--z", "1");
   const restorePaint = inlineSvgPaint(world);
+  let restoreImages = () => {};
   try {
+    restoreImages = await inlineForeignImages(world);
     const opts = {
       width,
       height,
@@ -85,6 +138,9 @@ export async function exportBoard(stage: HTMLElement, boxes: Box[], format: "png
       pixelRatio: Math.max(1, Math.floor(Math.min(2, MAX_PX / Math.max(width, height)) * 2) / 2),
       style: { transform: `translate(${PAD - b.x}px, ${PAD - b.y}px)`, willChange: "auto" },
       filter: (n: HTMLElement) => !(n instanceof Element && n.matches(UI)),
+      // A picture that can't be read becomes blank instead of failing the export.
+      imagePlaceholder: BLANK,
+      onImageErrorHandler: () => undefined,
     };
     const url = format === "png" ? await toPng(world, opts) : withBackground(await toSvg(world, { ...opts, backgroundColor: undefined }), background);
     const a = document.createElement("a");
@@ -93,7 +149,11 @@ export async function exportBoard(stage: HTMLElement, boxes: Box[], format: "png
     document.body.appendChild(a);
     a.click();
     a.remove();
+  } catch (e) {
+    // html-to-image can reject with a bare DOM Event, which has no message.
+    throw e instanceof Error ? e : new Error("Part of the board couldn't be drawn.");
   } finally {
+    restoreImages();
     restorePaint();
     world.style.setProperty("--z", z);
   }

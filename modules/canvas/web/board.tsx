@@ -772,7 +772,7 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
                 const { exportBoard } = await import("./editor/export");
                 await exportBoard(stage, items, format, title);
               } catch (e) {
-                await dialog.confirm(`Couldn't export: ${(e as Error).message}`, { confirmLabel: "OK" });
+                await dialog.confirm(`Couldn't export: ${e instanceof Error && e.message ? e.message : "something on the board couldn't be drawn."}`, { confirmLabel: "OK" });
               }
             }}
             hasSelection={state.sel.some((id) => state.data.items.some((i) => i.id === id))}
