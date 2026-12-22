@@ -232,6 +232,12 @@ function Info({ item, onClose }: { item: Bookmark; onClose: () => void }) {
               <Icon name="arrow-up-right" size={16} />
               <span className="cx-btn__label">Open</span>
             </a>
+            {item.originUrl && (
+              <a className="cx-btn cx-btn--secondary cx-btn--md" href={item.originUrl} target="_blank" rel="noopener noreferrer" title={item.originUrl}>
+                <Icon name="link" size={16} />
+                <span className="cx-btn__label">Source</span>
+              </a>
+            )}
             <Segmented
               size="sm"
               aria-label="Where it sits"

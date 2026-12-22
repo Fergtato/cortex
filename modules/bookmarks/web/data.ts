@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, useModulePrefs, useOnRestored } from "@cortex/core";
-import type { Bookmark, Capabilities, Category, CopyMode, Unfurled } from "../shared/types";
+import type { Bookmark, Capabilities, Category, CopyMode, DownloadPace, DownloadPlan, PinterestBoard, PinterestState, StorageUse, Unfurled } from "../shared/types";
 
 /* Bookmarks data: TanStack queries under ["bookmarks", …]. The whole library loads at once; filters run here. */
 
@@ -14,7 +14,7 @@ export interface Library {
   categories: Category[];
 }
 
-const busy = (lib: Library | undefined) => !!lib?.items.some((i) => i.copy && (i.copy.status === "queued" || i.copy.status === "saving"));
+const inFlight = (lib: Library | undefined) => lib?.items.filter((i) => i.copy && (i.copy.status === "queued" || i.copy.status === "saving")).length ?? 0;
 
 export function useLibrary() {
   const qc = useQueryClient();
@@ -22,8 +22,12 @@ export function useLibrary() {
   return useQuery({
     queryKey: [...KEY, "library"],
     queryFn: () => api<Library>(`${B}/library`),
-    // poll while a copy is on its way, so progress and "done" show up by themselves
-    refetchInterval: (q) => (busy(q.state.data) ? 1500 : false),
+    // poll while a copy is on its way, so progress and "done" show up by themselves;
+    // a scheduled batch runs for minutes, so it polls gently (the library can be thousands of items)
+    refetchInterval: (q) => {
+      const n = inFlight(q.state.data);
+      return n === 0 ? false : n > 3 ? 20_000 : 1500;
+    },
   });
 }
 
@@ -119,7 +123,7 @@ export function useActions() {
       qc.setQueryData<Library>(libKey, (d) => (d ? { ...d, categories: [...d.categories, cat] } : d));
       return cat;
     },
-    patchCategory: async (id: string, patch: Partial<Pick<Category, "name" | "parentId" | "icon" | "color" | "position">>) => {
+    patchCategory: async (id: string, patch: Partial<Pick<Category, "name" | "parentId" | "icon" | "color" | "position" | "download">>) => {
       qc.setQueryData<Library>(libKey, (d) => (d ? { ...d, categories: d.categories.map((c) => (c.id === id ? { ...c, ...patch } : c)) } : d));
       try {
         await api(`${B}/categories/${id}`, { method: "PATCH", json: patch });
@@ -148,4 +152,79 @@ export function useActions() {
 
 export function useContent(id: string, enabled: boolean) {
   return useQuery({ queryKey: [...KEY, "content", id], queryFn: () => api<{ html: string; words: number; createdAt: string }>(`${B}/items/${id}/content`), enabled, staleTime: 60_000, retry: false });
+}
+
+/* ------------------------------------------------------- pinterest */
+
+const PIN = [...KEY, "pinterest"];
+
+export function usePinterest() {
+  return useQuery({
+    queryKey: PIN,
+    queryFn: () => api<PinterestState>(`${B}/pinterest`),
+    refetchInterval: (q) => (q.state.data?.sync.status === "running" ? 2000 : q.state.data?.sync.status === "waiting" ? 60_000 : false),
+  });
+}
+
+export function usePinterestBoards(enabled: boolean) {
+  return useQuery({ queryKey: [...PIN, "boards"], queryFn: () => api<PinterestBoard[]>(`${B}/pinterest/boards`), enabled });
+}
+
+export function usePinterestActions() {
+  const qc = useQueryClient();
+  const setState = (s: PinterestState) => qc.setQueryData(PIN, s);
+  const after = () => {
+    void qc.invalidateQueries({ queryKey: PIN });
+    void qc.invalidateQueries({ queryKey: [...KEY, "library"] });
+  };
+  return {
+    saveApp: async (clientId: string, clientSecret: string) => setState(await api<PinterestState>(`${B}/pinterest/app`, { method: "PUT", json: { clientId, clientSecret } })),
+    removeApp: async () => setState(await api<PinterestState>(`${B}/pinterest/app`, { method: "DELETE" })),
+    connect: async () => {
+      const { url } = await api<{ url: string }>(`${B}/pinterest/connect`, { method: "POST" });
+      window.location.assign(url);
+    },
+    disconnect: async () => setState(await api<PinterestState>(`${B}/pinterest/disconnect`, { method: "POST" })),
+    refreshBoards: async () => qc.setQueryData([...PIN, "boards"], await api<PinterestBoard[]>(`${B}/pinterest/boards/refresh`, { method: "POST" })),
+    sync: async (boardIds?: string[]) => {
+      setState(await api<PinterestState>(`${B}/pinterest/sync`, { method: "POST", json: boardIds ? { boardIds } : {} }));
+      void qc.invalidateQueries({ queryKey: [...PIN, "boards"] });
+    },
+    cancel: async () => {
+      setState(await api<PinterestState>(`${B}/pinterest/sync/cancel`, { method: "POST" }));
+      after();
+    },
+    after,
+  };
+}
+
+/* ------------------------------------------------- downloads, storage */
+
+export function useDownloads() {
+  return useQuery({ queryKey: [...KEY, "downloads"], queryFn: () => api<DownloadPlan>(`${B}/downloads`), refetchInterval: (q) => (q.state.data?.inFlight ? 10_000 : q.state.data?.enabled ? 60_000 : false) });
+}
+
+export function useDownloadActions() {
+  const qc = useQueryClient();
+  const set = (p: DownloadPlan) => qc.setQueryData([...KEY, "downloads"], p);
+  const lib = () => qc.invalidateQueries({ queryKey: [...KEY, "library"] });
+  return {
+    setPlan: async (enabled: boolean, pace: DownloadPace) => set(await api<DownloadPlan>(`${B}/downloads`, { method: "PUT", json: { enabled, pace } })),
+    runNow: async () => {
+      const r = await api<{ queued: number; plan: DownloadPlan }>(`${B}/downloads/run`, { method: "POST" });
+      set(r.plan);
+      void lib();
+      return r.queued;
+    },
+    retry: async () => {
+      const r = await api<{ reset: number; plan: DownloadPlan }>(`${B}/downloads/retry`, { method: "POST" });
+      set(r.plan);
+      void lib();
+      return r.reset;
+    },
+  };
+}
+
+export function useStorage() {
+  return useQuery({ queryKey: [...KEY, "storage"], queryFn: () => api<StorageUse>(`${B}/storage`), staleTime: 60_000, refetchInterval: 5 * 60_000 });
 }

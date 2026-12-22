@@ -97,7 +97,6 @@ export const COMING_SOON: ComingSoon[] = [
   { id: "pushover", name: "Pushover", category: "notify", icon: "bell", description: "Flows notifications through Pushover." },
 
   // Social and inspiration
-  { id: "pinterest", name: "Pinterest", category: "social", icon: "pin", description: "Your boards and pins in Bookmarks, Canvas and Outfits." },
   { id: "youtube", name: "YouTube", category: "social", icon: "play", description: "Watch later and subscriptions in Bookmarks." },
   { id: "reddit", name: "Reddit", category: "social", icon: "bookmark", description: "Saved posts into Bookmarks." },
 ];

@@ -58,12 +58,31 @@ export function createCopier(ctx: ServerContext) {
       else if (r.copy_mode === "image") result = await saveImage(uid, r);
       else result = await savePage(uid, r);
       // the item may have been deleted while it saved
-      if (await itemRow(ctx.db, uid, id)) await setCopy(ctx.db, uid, id, { status: "done", file: result.file, size: result.size, progress: 1, error: null, at: new Date().toISOString() });
+      if (await itemRow(ctx.db, uid, id)) {
+        await setCopy(ctx.db, uid, id, { status: "done", file: result.file, size: result.size, progress: 1, error: null, at: new Date().toISOString() });
+        await localisePreview(uid, r, result.file).catch(() => {});
+      }
     } catch (e) {
       const msg = e instanceof VideoError || e instanceof CopyError ? e.message : /quota|demo/i.test(String((e as Error)?.message)) ? String((e as Error).message) : "Couldn't save a copy.";
       if (!(e instanceof VideoError || e instanceof CopyError)) console.error(`[bookmarks] copy ${id}:`, e);
       await setCopy(ctx.db, uid, id, { status: "failed", error: msg.slice(0, 300), progress: null }).catch(() => {});
     }
+  }
+
+  /**
+   * Imported pins show a preview from Pinterest's servers; once there's a
+   * local copy the preview becomes local too (the copied picture itself, or
+   * the cover kept alongside a video), so the library survives the pin going.
+   */
+  async function localisePreview(uid: string, r: any, file: string | null) {
+    if (!r.image || !/^https?:\/\//.test(r.image)) return;
+    let ref: string | null = r.copy_mode === "image" && file ? file : null;
+    if (!ref) {
+      const got = await fetchImage(ctx, r.image, r.url || undefined);
+      if (!got) return;
+      ref = `cortex-file:${await ctx.files.save(uid, got.bytes, `preview.${EXT[got.info.type]}`, got.info.type)}`;
+    }
+    await forUser(ctx.db, uid).updateTable(T.items).set({ image: ref }).where("id", "=", r.id).execute();
   }
 
   async function saveVideo(uid: string, r: any) {
@@ -85,7 +104,7 @@ export function createCopier(ctx: ServerContext) {
   }
 
   async function saveImage(uid: string, r: any) {
-    const candidates = r.source_image ? largerImage(r.source_image) : [];
+    const candidates = [...(r.source_image ? largerImage(r.source_image) : []), ...(r.image && /^https?:\/\//.test(r.image) ? [r.image as string] : [])];
     for (const u of candidates) {
       const got = await fetchImage(ctx, u, r.url || undefined);
       if (!got) continue;
@@ -93,7 +112,7 @@ export function createCopier(ctx: ServerContext) {
       return { file: `cortex-file:${id}`, size: got.bytes.byteLength };
     }
     // the preview is already a stored copy of the picture
-    if (r.image) return { file: r.image as string, size: 0 };
+    if (r.image?.startsWith("cortex-file:")) return { file: r.image as string, size: 0 };
     throw new CopyError("Couldn't download the picture.");
   }
 

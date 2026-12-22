@@ -82,6 +82,7 @@ export const categoryPatch = z
     icon: ICON,
     color: COLOR,
     position: z.number().finite(),
+    download: z.boolean(),
   })
   .partial();
 

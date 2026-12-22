@@ -2,9 +2,11 @@ import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { forUser, snippetOf, textMatch, type AppEnv, type CortexServerModule, type SearchHit, type ServerContext } from "@cortex/core/server";
-import { KIND_LABELS, type Bookmark, type Capabilities } from "../shared/types";
+import { DOWNLOAD_PACES, KIND_LABELS, type Bookmark, type Capabilities } from "../shared/types";
 import { bulkPatch, categoryCreate, categoryPatch, copyRequest, ID, itemCreate, itemPatch, tagRename, URL_SCHEMA } from "../shared/schema";
 import { createCopier, type Copier } from "./copies";
+import * as dl from "./downloads";
+import * as pin from "./pinterest";
 import * as svc from "./service";
 import { T } from "./service";
 import { BlockedError } from "./unfurl";
@@ -99,6 +101,78 @@ const migrations = {
         .execute();
     },
   },
+  "0002_pinterest_downloads": {
+    async up(db: Kysely<any>) {
+      // where a pin points (the pin's own link is the bookmark's url)
+      await db.schema.alterTable(T.items).addColumn("origin_url", "text").execute();
+      // collections the download schedule works through
+      await db.schema.alterTable(T.categories).addColumn("download", "integer", (c) => c.notNull().defaultTo(0)).execute();
+      await db.schema
+        .createTable(T.downloads)
+        .addColumn("user_id", "text", (c) => c.primaryKey())
+        .addColumn("enabled", "integer", (c) => c.notNull().defaultTo(0))
+        .addColumn("batch", "integer", (c) => c.notNull())
+        .addColumn("every_minutes", "integer", (c) => c.notNull())
+        .addColumn("last_run_at", "text")
+        .addColumn("updated_at", "text", (c) => c.notNull())
+        .execute();
+      await db.schema
+        .createTable(T.pinterest)
+        .addColumn("user_id", "text", (c) => c.primaryKey())
+        .addColumn("client_id", "text", (c) => c.notNull())
+        .addColumn("client_secret", "text", (c) => c.notNull())
+        .addColumn("access_token", "text")
+        .addColumn("refresh_token", "text")
+        .addColumn("expires_at", "text")
+        .addColumn("refresh_expires_at", "text")
+        .addColumn("username", "text")
+        .addColumn("account_type", "text")
+        .addColumn("connected_at", "text")
+        .addColumn("sync_status", "text", (c) => c.notNull())
+        .addColumn("sync_error", "text")
+        .addColumn("sync_queue", "text")
+        .addColumn("sync_cursor", "text")
+        .addColumn("sync_seen", "integer")
+        .addColumn("sync_added", "integer")
+        .addColumn("sync_total", "integer")
+        .addColumn("resume_at", "text")
+        .addColumn("last_sync_at", "text")
+        .addColumn("last_sync_added", "integer")
+        .addColumn("boards_at", "text")
+        .addColumn("calls_day", "text")
+        .addColumn("calls", "integer")
+        .addColumn("created_at", "text", (c) => c.notNull())
+        .addColumn("updated_at", "text", (c) => c.notNull())
+        .execute();
+      await db.schema
+        .createTable(T.pinBoards)
+        .addColumn("user_id", "text", (c) => c.notNull())
+        .addColumn("board_id", "text", (c) => c.notNull())
+        .addColumn("name", "text", (c) => c.notNull())
+        .addColumn("description", "text", (c) => c.notNull())
+        .addColumn("privacy", "text", (c) => c.notNull())
+        .addColumn("pin_count", "integer", (c) => c.notNull())
+        .addColumn("cover", "text")
+        .addColumn("selected", "integer", (c) => c.notNull().defaultTo(0))
+        .addColumn("category_id", "text")
+        .addColumn("imported", "integer", (c) => c.notNull().defaultTo(0))
+        .addColumn("last_synced_at", "text")
+        .addColumn("first_seen_at", "text", (c) => c.notNull())
+        .addColumn("gone", "integer", (c) => c.notNull().defaultTo(0))
+        .addPrimaryKeyConstraint("bookmarks_pinterest_boards_pk", ["user_id", "board_id"])
+        .execute();
+      await db.schema
+        .createTable(T.pins)
+        .addColumn("user_id", "text", (c) => c.notNull())
+        .addColumn("pin_id", "text", (c) => c.notNull())
+        .addColumn("board_id", "text", (c) => c.notNull())
+        .addColumn("item_id", "text", (c) => c.notNull())
+        .addColumn("created_at", "text", (c) => c.notNull())
+        .addPrimaryKeyConstraint("bookmarks_pinterest_pins_pk", ["user_id", "pin_id"])
+        .execute();
+      await db.schema.createIndex("bookmarks_pinterest_pins_board").on(T.pins).columns(["user_id", "board_id"]).execute();
+    },
+  },
 };
 
 /* One copier per server; created with the routes (ctx is ready then). */
@@ -107,9 +181,14 @@ function getCopier(ctx: ServerContext): Copier {
   if (!copier) {
     copier = createCopier(ctx);
     void copier.resume().catch((e) => console.error("[bookmarks] resume copies:", e));
+    // Pinterest imports that were running when the server stopped carry on
+    void pin.resumeDue(ctx).catch((e) => console.error("[bookmarks] resume pinterest:", e));
   }
   return copier;
 }
+
+const CALLBACK = "/api/bookmarks/pinterest/callback";
+const PIN_PAGE = "/settings/connections/bookmarks.pinterest";
 
 async function capabilities(isDemo: boolean): Promise<Capabilities> {
   const t = await findTools();
@@ -145,7 +224,7 @@ function routes(ctx: ServerContext) {
 
   app.onError((err, c) => {
     if (err instanceof svc.NotFound) return c.json({ error: err.message }, 404);
-    if (err instanceof svc.Invalid || err instanceof BlockedError) return c.json({ error: err.message }, 400);
+    if (err instanceof svc.Invalid || err instanceof BlockedError || err instanceof pin.PinterestError) return c.json({ error: err.message }, 400);
     console.error("[bookmarks]", err);
     return c.json({ error: "Something went wrong" }, 500);
   });
@@ -256,6 +335,79 @@ function routes(ctx: ServerContext) {
     return c.body(null, 204);
   });
 
+  // ---- Pinterest import (Settings → Connections → Pinterest)
+  const noDemo = async (c: Context<AppEnv>, next: () => Promise<void>) => {
+    if (c.get("isDemo")) return c.json({ error: "Pinterest isn't available on the demo account." }, 403);
+    await next();
+  };
+  app.use("/pinterest/*", noDemo);
+  app.use("/pinterest", noDemo);
+  app.get("/pinterest", async (c) => c.json(await pin.state(ctx, uid(c))));
+  app.put("/pinterest/app", async (c) => {
+    const b = await body(c, z.object({ clientId: z.string().trim().regex(/^\w{1,64}$/, "The app ID is a number from your Pinterest app's page."), clientSecret: z.string().trim().max(200).default("") }));
+    await pin.saveApp(ctx, uid(c), b.clientId, b.clientSecret);
+    return c.json(await pin.state(ctx, uid(c)));
+  });
+  app.delete("/pinterest/app", async (c) => {
+    await pin.removeApp(ctx, uid(c));
+    return c.json(await pin.state(ctx, uid(c)));
+  });
+  app.post("/pinterest/connect", async (c) => {
+    // the address Pinterest sends the browser back to: this site, as the browser sees it
+    const origin = c.req.header("origin");
+    if (!origin || !/^https?:\/\/[^/\s]+$/.test(origin)) return bad(c, "Couldn't tell this site's address.");
+    return c.json({ url: await pin.authorizeUrl(ctx, uid(c), `${origin}${CALLBACK}`) });
+  });
+  app.get("/pinterest/callback", async (c) => {
+    const code = c.req.query("code") ?? "";
+    const st = c.req.query("state") ?? "";
+    if (!code || !st) return c.redirect(`${PIN_PAGE}?pinterest=${encodeURIComponent(c.req.query("error") ? "declined" : "failed")}`);
+    try {
+      await pin.finishSignIn(ctx, uid(c), code.slice(0, 500), st.slice(0, 200));
+      return c.redirect(`${PIN_PAGE}?pinterest=connected`);
+    } catch (e) {
+      const msg = e instanceof pin.PinterestError ? e.message : "Couldn't finish signing in to Pinterest.";
+      if (!(e instanceof pin.PinterestError)) console.error("[bookmarks] pinterest sign-in:", e);
+      return c.redirect(`${PIN_PAGE}?pinterest=failed&reason=${encodeURIComponent(msg)}`);
+    }
+  });
+  app.post("/pinterest/disconnect", async (c) => {
+    await pin.disconnect(ctx, uid(c));
+    return c.json(await pin.state(ctx, uid(c)));
+  });
+  app.get("/pinterest/boards", async (c) => c.json(await pin.listBoards(ctx.db, uid(c))));
+  app.post("/pinterest/boards/refresh", async (c) => {
+    await pin.refreshBoards(ctx, uid(c));
+    return c.json(await pin.listBoards(ctx.db, uid(c)));
+  });
+  app.post("/pinterest/sync", async (c) => {
+    const b = await body(c, z.object({ boardIds: z.array(z.string().regex(/^[\w-]{1,64}$/)).max(2000).optional() }));
+    await pin.startSync(ctx, uid(c), b.boardIds);
+    return c.json(await pin.state(ctx, uid(c)), 202);
+  });
+  app.post("/pinterest/sync/cancel", async (c) => {
+    await pin.cancelSync(ctx, uid(c));
+    return c.json(await pin.state(ctx, uid(c)));
+  });
+
+  // ---- scheduled downloads and storage
+  const videoOk = async (c: Context<AppEnv>) => (await capabilities(c.get("isDemo"))).video;
+  app.get("/downloads", async (c) => c.json(await dl.getPlan(ctx.db, uid(c), await videoOk(c))));
+  app.put("/downloads", async (c) => {
+    const b = await body(c, z.object({ enabled: z.boolean(), pace: z.enum(DOWNLOAD_PACES.map((p) => p.id) as [string, ...string[]]) }));
+    await dl.setPlan(ctx.db, uid(c), b.enabled, b.pace as (typeof DOWNLOAD_PACES)[number]["id"]);
+    return c.json(await dl.getPlan(ctx.db, uid(c), await videoOk(c)));
+  });
+  app.post("/downloads/run", async (c) => {
+    const queued = await dl.runBatch(ctx, uid(c), await videoOk(c), (u) => cp.kick(u));
+    return c.json({ queued, plan: await dl.getPlan(ctx.db, uid(c), await videoOk(c)) });
+  });
+  app.post("/downloads/retry", async (c) => {
+    const reset = await dl.retryFailed(ctx.db, uid(c));
+    return c.json({ reset, plan: await dl.getPlan(ctx.db, uid(c), await videoOk(c)) });
+  });
+  app.get("/storage", async (c) => c.json(await dl.storage(ctx, uid(c))));
+
   // ---- backup (Settings → Backup)
   app.get("/backup", async (c) => c.json(await svc.exportAll(ctx.db, uid(c))));
   app.post("/backup", async (c) => {
@@ -302,6 +454,25 @@ export const bookmarksServer: CortexServerModule = {
   routes,
   search,
   jobs: [
+    {
+      // Pinterest imports waiting out a rate limit, and keeping sign-ins fresh
+      id: "pinterest",
+      everyMinutes: 5,
+      run: async (ctx) => {
+        getCopier(ctx);
+        await pin.resumeDue(ctx);
+      },
+    },
+    {
+      // the download schedule: a batch for whoever is due
+      id: "downloads",
+      everyMinutes: 5,
+      run: async (ctx) => {
+        const cp = getCopier(ctx);
+        const caps = await capabilities(false);
+        await dl.runDue(ctx, async (u) => caps.video && !(await ctx.isDemo(u)), (u) => cp.kick(u));
+      },
+    },
     {
       // a safety net: anything still queued (say a kick was lost) gets picked up
       id: "copies",

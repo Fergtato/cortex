@@ -19,6 +19,10 @@ export const T = {
   itemCategories: "bookmarks_item_categories",
   itemTags: "bookmarks_item_tags",
   content: "bookmarks_content",
+  downloads: "bookmarks_downloads",
+  pinterest: "bookmarks_pinterest",
+  pinBoards: "bookmarks_pinterest_boards",
+  pins: "bookmarks_pinterest_pins",
 } as const;
 
 const now = () => new Date().toISOString();
@@ -38,6 +42,7 @@ function toItem(r: any, tags: string[], categoryIds: string[]): Bookmark {
   return {
     id: r.id,
     url: r.url ?? "",
+    originUrl: r.origin_url ?? null,
     title: r.title ?? "",
     description: r.description ?? "",
     kind: r.kind,
@@ -60,7 +65,7 @@ function toItem(r: any, tags: string[], categoryIds: string[]): Bookmark {
 }
 
 function toCategory(r: any): Category {
-  return { id: r.id, name: r.name, parentId: r.parent_id ?? null, icon: r.icon ?? "", color: r.color ?? "", position: Number(r.position ?? 0), createdAt: r.created_at };
+  return { id: r.id, name: r.name, parentId: r.parent_id ?? null, icon: r.icon ?? "", color: r.color ?? "", position: Number(r.position ?? 0), download: !!Number(r.download ?? 0), createdAt: r.created_at };
 }
 
 async function linksFor(db: Kysely<any>, uid: string, ids: string[] | null) {
@@ -163,7 +168,7 @@ async function storePicture(ctx: ServerContext, uid: string, imageUrl: string | 
 }
 
 /** The site's icon: reuse one already stored for the same host, else fetch it. */
-async function storeIcon(ctx: ServerContext, uid: string, host: string, iconUrl: string | null, referer: string): Promise<string | null> {
+export async function storeIcon(ctx: ServerContext, uid: string, host: string, iconUrl: string | null, referer: string): Promise<string | null> {
   if (!host) return null;
   const known: any = await forUser(ctx.db, uid).selectFrom(T.items).select("favicon").where("host", "=", host).where("favicon", "is not", null).executeTakeFirst();
   if (known?.favicon) return known.favicon;
@@ -457,6 +462,7 @@ export async function patchCategory(db: Kysely<any>, uid: string, id: string, b:
   if (b.icon !== undefined) set.icon = b.icon;
   if (b.color !== undefined) set.color = b.color;
   if (b.position !== undefined) set.position = b.position;
+  if (b.download !== undefined) set.download = b.download ? 1 : 0;
   if (b.parentId !== undefined) set.parent_id = await validParent(db, uid, b.parentId, id);
   await u.updateTable(T.categories).set(set).where("id", "=", id).execute();
   return toCategory(await u.selectFrom(T.categories).selectAll().where("id", "=", id).executeTakeFirst());
@@ -537,8 +543,8 @@ export async function exportAll(db: Kysely<any>, uid: string) {
   return { items: strip(items), categories: strip(categories), itemTags: strip(itemTags), itemCategories: strip(itemCategories), content: strip(content) };
 }
 
-const ITEM_COLS = ["id", "url", "url_key", "title", "description", "kind", "site", "host", "image", "image_ratio", "source_image", "favicon", "author", "published_at", "note", "favourite", "status", "copy_mode", "copy_status", "copy_file", "copy_error", "copy_progress", "copy_size", "copy_at", "created_at", "updated_at"];
-const CAT_COLS = ["id", "name", "parent_id", "icon", "color", "position", "created_at", "updated_at"];
+const ITEM_COLS = ["id", "url", "url_key", "title", "description", "kind", "site", "host", "image", "image_ratio", "source_image", "favicon", "author", "published_at", "origin_url", "note", "favourite", "status", "copy_mode", "copy_status", "copy_file", "copy_error", "copy_progress", "copy_size", "copy_at", "created_at", "updated_at"];
+const CAT_COLS = ["id", "name", "parent_id", "icon", "color", "position", "download", "created_at", "updated_at"];
 const pick = (r: any, cols: string[]) => Object.fromEntries(cols.map((c) => [c, r[c] ?? null]));
 const ID_RE = /^[\w-]{1,64}$/;
 
@@ -554,7 +560,7 @@ export async function importAll(db: Kysely<any>, uid: string, data: any, mode: "
     if (mode === "replace") for (const t of [T.itemTags, T.itemCategories, T.content, T.items, T.categories]) await u.deleteFrom(t).execute();
     for (const r of cats) {
       await u.deleteFrom(T.categories).where("id", "=", r.id).execute();
-      await u.insertInto(T.categories, { ...pick(r, CAT_COLS), icon: r.icon ?? "", color: r.color ?? "", position: Number(r.position ?? 0), updated_at: r.updated_at ?? r.created_at ?? now(), created_at: r.created_at ?? now() }).execute();
+      await u.insertInto(T.categories, { ...pick(r, CAT_COLS), icon: r.icon ?? "", color: r.color ?? "", position: Number(r.position ?? 0), download: Number(r.download) ? 1 : 0, updated_at: r.updated_at ?? r.created_at ?? now(), created_at: r.created_at ?? now() }).execute();
     }
     for (const r of items) {
       const row = pick(r, ITEM_COLS);

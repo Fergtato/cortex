@@ -443,6 +443,28 @@ its last commit if you need to look something up.
   installs `yt-dlp-core` and `ffmpeg` (~207 MB; `--build-arg
   VIDEO_TOOLS=false` leaves them out; `YTDLP_PATH`, `FFMPEG_PATH`).
   `/bookmarks/add?url=` (`popup=1`) is the bookmarklet's target.
+  Pinterest import (`server/pinterest.ts`, Settings → Connections →
+  Pinterest): each person's own Pinterest app (ID plus AES-GCM secret) and
+  OAuth tokens in `bookmarks_pinterest`, write-only, refused for demo
+  accounts; the callback goes to `<Origin>/api/bookmarks/pinterest/callback`.
+  An import is a resumable job whose state is that row (`sync_queue` of
+  boards, page cursor); calls through `ctx.outbound` inside `ctx.asUser`,
+  about one a second, page size 250. A 429 parks it as `waiting` until the
+  reset; the `pinterest` job and boot carry on. Each board gets a collection
+  (`bookmarks_pinterest_boards.category_id`); `bookmarks_pinterest_pins`
+  maps pin → bookmark, so a re-import adds only new pins and a deleted pin
+  stays deleted. Pins are inserted directly (no unfurl): remote https
+  preview, `source_image` for the download, `origin_url` the pin's own link
+  (http/https only). 403 `PINNER_DATA_ACCESS_DENIED` gets the
+  business-account message. Fake via `PINTEREST_API_BASE` /
+  `PINTEREST_OAUTH_URL`. Scheduled downloads (`server/downloads.ts`):
+  collections with `download` (sub-collections included) get copies a batch
+  at a time (`DOWNLOAD_PACES`, ≤5 videos a batch, next batch only when the
+  last is done), from the `downloads` job; a finished copy replaces a remote
+  preview with a local one (`localisePreview`). `GET /storage` sums the
+  `files` rows Bookmarks points at. Cards: `cardStyle` overlay (details on
+  hover, default) or footer; the library draws 150 at a time
+  (`useProgressive`), because Masonry isn't virtual.
 - **Health** (`modules/health`): every read and write through
   `server/service.ts`, zod in `shared/schema.ts`, tables `health_*` with
   `user_id` (lists as JSON text columns). Weights are stored in kg; lb is

@@ -6,10 +6,10 @@ import { Button, Icon, Input, Segmented } from "@cortex/ui";
 import "./bookmarks.css";
 import { KIND_LABELS, KINDS, searchText, type Bookmark, type Category, type Kind } from "../shared/types";
 import { AddDialog } from "./add";
-import { CatIcon, colorVar, CollectionPicker, KIND_ICON, MenuButton, Modal, Popover, treeOf } from "./components";
+import { bytes, CatIcon, colorVar, CollectionPicker, KIND_ICON, MenuButton, Modal, Popover, treeOf } from "./components";
 import { DetailModal } from "./detail";
 import { Card, DRAG_TYPE, Masonry, Row, useProgressive } from "./grid";
-import { BASE, useActions, useIndex, usePrefs } from "./data";
+import { BASE, useActions, useIndex, usePrefs, useStorage } from "./data";
 import { ReaderPage } from "./reader";
 
 /* Bookmarks: sidebar (library, collections, tags) and the pages under /bookmarks. */
@@ -124,6 +124,7 @@ export function BookmarksSidebar({ subpath }: ModuleViewProps) {
                   <button type="button" className="cx-nav" style={{ paddingLeft: depth ? 30 : undefined }} aria-current={subpath === `/c/${cat.id}` ? "page" : undefined} onClick={() => go(`/c/${cat.id}`)}>
                     <CatIcon cat={cat} size={16} />
                     <span className="cx-nav__label">{cat.name}</span>
+                    {cat.download && <Icon name="download" size={12} className="bm-side__dl" label="Downloads on a schedule" />}
                     <span className="cx-nav__count">{count(cat.id)}</span>
                   </button>
                   <MenuButton
@@ -132,6 +133,7 @@ export function BookmarksSidebar({ subpath }: ModuleViewProps) {
                     items={[
                       { label: "Edit", icon: "pencil", onSelect: () => setEditing({ cat }) },
                       isTop(cat) && { label: "New sub-collection", icon: "folder-plus", onSelect: () => setEditing({ parentId: cat.id }) },
+                      { label: cat.download ? "Stop scheduled downloads" : "Download on a schedule", icon: "download", onSelect: () => void act.patchCategory(cat.id, { download: !cat.download }) },
                       {
                         label: "Delete",
                         icon: "trash",
@@ -185,9 +187,24 @@ export function BookmarksSidebar({ subpath }: ModuleViewProps) {
             )}
           </div>
         )}
+        <StorageLine />
       </div>
       {editing && <CategoryDialog cat={editing.cat} parentId={editing.parentId ?? null} onClose={() => setEditing(null)} onCreated={(c) => go(`/c/${c.id}`)} />}
     </aside>
+  );
+}
+
+/** How much Bookmarks keeps on disk, at the foot of the sidebar. */
+function StorageLine() {
+  const s = useStorage().data;
+  const { navigate } = useRouter();
+  if (!s) return null;
+  return (
+    <button type="button" className="bm-sidebar__storage" title="Storage and downloads" onClick={() => navigate("/settings/bookmarks/general")}>
+      <Icon name="archive" size={12} />
+      {bytes(s.total) || "0 KB"} stored
+      {s.copiesCount > 0 && ` · ${s.copiesCount.toLocaleString()} ${s.copiesCount === 1 ? "copy" : "copies"}`}
+    </button>
   );
 }
 

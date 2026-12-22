@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, PageFrame, type CortexModule, type ModuleBackup, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
-import { useLibrary } from "./data";
+import { api, PageFrame, type ConnectionDef, type ConnectionStatus, type CortexModule, type ModuleBackup, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
+import { useLibrary, usePinterest } from "./data";
 
 /*
  * Bookmarks: save and organise everything from other apps and websites.
@@ -15,6 +15,7 @@ const views = () => import("./views");
 const LazySidebar = lazy(() => views().then((m) => ({ default: m.BookmarksSidebar })));
 const LazyPage = lazy(() => views().then((m) => ({ default: m.BookmarksPage })));
 const LazySettings = lazy(() => import("./settings").then((m) => ({ default: m.BookmarksSettings })));
+const LazyPinterest = lazy(() => import("./pinterest").then((m) => ({ default: m.PinterestConnection })));
 
 function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode = null) {
   return (props: P) => (
@@ -57,6 +58,29 @@ const backup: ModuleBackup = {
   },
 };
 
+function usePinterestStatus(): ConnectionStatus | undefined {
+  const s = usePinterest().data;
+  if (!s) return undefined;
+  if (!s.connected) return { connected: false, detail: s.configured ? "App saved, not signed in" : undefined };
+  const sync = s.sync;
+  if (sync.status === "failed") return { connected: true, detail: sync.error ?? "The last import failed", problem: true };
+  const detail = sync.status === "running" ? `Importing · ${sync.added.toLocaleString()} new` : sync.status === "waiting" ? "Import waiting for Pinterest's rate limit" : s.username ? `@${s.username}` : "Connected";
+  return { connected: true, detail };
+}
+
+const connections: ConnectionDef[] = [
+  {
+    id: "bookmarks.pinterest",
+    name: "Pinterest",
+    category: "social",
+    icon: "pin",
+    description: "Import your boards and pins into Bookmarks, a collection per board.",
+    keywords: ["pins", "boards", "import", "bookmarks"],
+    useStatus: usePinterestStatus,
+    Component: withSuspense(LazyPinterest, null),
+  },
+];
+
 export const bookmarksModule: CortexModule = {
   id: "bookmarks",
   name: "Bookmarks",
@@ -65,5 +89,6 @@ export const bookmarksModule: CortexModule = {
   Page: withSuspense<ModuleViewProps>(LazyPage, <PageFrame crumbs={["Bookmarks"]} />),
   widgets,
   backup,
+  connections,
   settings: [{ id: "general", label: "Bookmarks", icon: "bookmark", Component: withSuspense(LazySettings, <PageFrame crumbs={["Settings", "Bookmarks"]} />) }],
 };

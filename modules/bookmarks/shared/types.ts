@@ -48,6 +48,8 @@ export interface Bookmark {
   id: string;
   /** Empty for an uploaded picture that came from nowhere in particular. */
   url: string;
+  /** Where a pin points (its own page is `url`), or null. */
+  originUrl: string | null;
   title: string;
   description: string;
   kind: Kind;
@@ -82,6 +84,8 @@ export interface Category {
   /** A palette colour name (SELECT_COLORS), or empty. */
   color: string;
   position: number;
+  /** The download schedule saves local copies of what's in it. */
+  download: boolean;
   createdAt: string;
 }
 
@@ -238,5 +242,88 @@ export function vimeoId(raw: string): string | null {
 
 /** Plain text of everything searchable on an item (the web app filters with it). */
 export function searchText(b: Bookmark, categoryNames: string[] = []): string {
-  return [b.title, b.description, b.url, b.site, b.author, b.note, ...b.tags, ...categoryNames].join(" ").toLowerCase();
+  return [b.title, b.description, b.url, b.originUrl ?? "", b.site, b.author, b.note, ...b.tags, ...categoryNames].join(" ").toLowerCase();
+}
+
+/* ------------------------------------------------------------ pinterest */
+
+export interface PinterestBoard {
+  id: string;
+  name: string;
+  description: string;
+  privacy: string;
+  pinCount: number;
+  cover: string | null;
+  selected: boolean;
+  /** Pins from this board already in Bookmarks. */
+  imported: number;
+  collectionId: string | null;
+  collectionName: string | null;
+  lastSyncedAt: string | null;
+  firstSeenAt: string;
+}
+
+export interface PinterestState {
+  /** An app (ID and secret) is saved. */
+  configured: boolean;
+  clientId: string;
+  connected: boolean;
+  username: string | null;
+  accountType: string | null;
+  connectedAt: string | null;
+  boardsAt: string | null;
+  callsToday: number;
+  sync: {
+    status: "idle" | "running" | "waiting" | "failed";
+    error: string | null;
+    /** The board being read. */
+    board: string | null;
+    boardsLeft: number;
+    seen: number;
+    added: number;
+    total: number;
+    resumeAt: string | null;
+  };
+  lastSyncAt: string | null;
+  lastSyncAdded: number | null;
+}
+
+/* ------------------------------------------------------------ downloads */
+
+/** Presets for the download schedule: how many copies a batch queues, and how often. */
+export const DOWNLOAD_PACES = [
+  { id: "gentle", label: "Gentle", batch: 30, everyMinutes: 30 },
+  { id: "steady", label: "Steady", batch: 60, everyMinutes: 15 },
+  { id: "quick", label: "Quick", batch: 120, everyMinutes: 10 },
+] as const;
+export type DownloadPace = (typeof DOWNLOAD_PACES)[number]["id"];
+/** Videos are heavier on the site: at most this many per batch. */
+export const VIDEOS_PER_BATCH = 5;
+
+export interface DownloadPlan {
+  enabled: boolean;
+  pace: DownloadPace;
+  batch: number;
+  everyMinutes: number;
+  lastRunAt: string | null;
+  nextRunAt: string | null;
+  /** In collections marked for download. */
+  total: number;
+  done: number;
+  waiting: number;
+  inFlight: number;
+  failed: number;
+}
+
+export interface StorageUse {
+  /** Preview pictures and site icons. */
+  previews: number;
+  /** Downloaded pictures, videos and saved pages. */
+  copies: number;
+  total: number;
+  copiesCount: number;
+  /** Everything this person has stored in Cortex (all apps). */
+  account: number;
+  /** Free space on the server's data disk, when it can tell. */
+  diskFree: number | null;
 }
