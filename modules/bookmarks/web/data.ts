@@ -51,8 +51,10 @@ export interface Prefs extends Record<string, unknown> {
   size: "s" | "m" | "l";
   autoCopy: boolean;
   showDesc: boolean;
+  /** Grid cards: details on the picture when you hover (overlay), or below it (footer). */
+  cardStyle: "overlay" | "footer";
 }
-export const DEFAULT_PREFS: Prefs = { view: "grid", size: "m", autoCopy: false, showDesc: true };
+export const DEFAULT_PREFS: Prefs = { view: "grid", size: "m", autoCopy: false, showDesc: true, cardStyle: "overlay" };
 export const usePrefs = () => useModulePrefs<Prefs>("bookmarks", DEFAULT_PREFS);
 
 export type ItemPatch = Partial<Pick<Bookmark, "title" | "description" | "kind" | "note" | "favourite" | "status" | "tags" | "categoryIds" | "url">>;

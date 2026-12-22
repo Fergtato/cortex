@@ -66,6 +66,13 @@ export function BookmarksSettings() {
               </span>
               <Segmented size="sm" aria-label="Card size" value={prefs.size} onChange={(v) => loaded && setPrefs({ size: v as "s" | "m" | "l" })} options={[{ value: "s", label: "S" }, { value: "m", label: "M" }, { value: "l", label: "L" }]} />
             </div>
+            <div className="bm-set__row">
+              <span className="bm-set__text">
+                <span>Card details</span>
+                <span className="settings-muted">On the picture when you hover, or always below it.</span>
+              </span>
+              <Segmented size="sm" aria-label="Card details" value={prefs.cardStyle} onChange={(v) => loaded && setPrefs({ cardStyle: v as "overlay" | "footer" })} options={[{ value: "overlay", label: "On hover" }, { value: "footer", label: "Below" }]} />
+            </div>
             <Toggle checked={prefs.showDesc} disabled={!loaded} onChange={(v) => setPrefs({ showDesc: v })} label="Show descriptions on cards" />
             <Toggle checked={prefs.autoCopy} disabled={!loaded} onChange={(v) => setPrefs({ autoCopy: v })} label="Save a copy of new bookmarks" />
             <p className="settings-muted">Pictures keep the picture, articles keep their text, videos download (when the server can).</p>

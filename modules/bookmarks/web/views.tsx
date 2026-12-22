@@ -8,7 +8,7 @@ import { KIND_LABELS, KINDS, searchText, type Bookmark, type Category, type Kind
 import { AddDialog } from "./add";
 import { CatIcon, colorVar, CollectionPicker, KIND_ICON, MenuButton, Modal, Popover, treeOf } from "./components";
 import { DetailModal } from "./detail";
-import { Card, DRAG_TYPE, Masonry, Row } from "./grid";
+import { Card, DRAG_TYPE, Masonry, Row, useProgressive } from "./grid";
 import { BASE, useActions, useIndex, usePrefs } from "./data";
 import { ReaderPage } from "./reader";
 
@@ -285,6 +285,7 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
   }, [scoped, q, kind, tag, site, sort, names]);
   const kindsHere = useMemo(() => KINDS.filter((k) => scoped.some((i) => i.kind === k)), [scoped]);
   const order = useMemo(() => visible.map((i) => i.id), [visible]);
+  const page = useProgressive(visible, `${path}?${q}|${kind}|${tag}|${site}|${sort}`);
   const selecting = selectMode || selected.size > 0;
   const filtered = !!(q || kind || tag || site);
 
@@ -452,10 +453,11 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
               <Segmented
                 size="sm"
                 aria-label="Layout"
-                value={prefs.view}
-                onChange={(v) => prefsLoaded && setPrefs({ view: v as "grid" | "list" })}
+                value={prefs.view === "list" ? "list" : prefs.cardStyle}
+                onChange={(v) => prefsLoaded && setPrefs(v === "list" ? { view: "list" } : { view: "grid", cardStyle: v as "overlay" | "footer" })}
                 options={[
-                  { value: "grid", label: <Icon name="grid" size={14} label="Grid" /> },
+                  { value: "overlay", label: <Icon name="image" size={14} label="Grid, details on hover" /> },
+                  { value: "footer", label: <Icon name="grid" size={14} label="Grid, details below" /> },
                   { value: "list", label: <Icon name="list" size={14} label="List" /> },
                 ]}
               />
@@ -510,13 +512,14 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
           )
         ) : prefs.view === "list" ? (
           <div className="bm-list">
-            {visible.map((item) => (
+            {page.shown.map((item) => (
               <Row key={item.id} item={item} selected={selected.has(item.id)} selecting={selecting} onOpen={openItem} onSelect={pick} onFavourite={fav} dragIds={dragIds} categories={idx.catById} />
             ))}
           </div>
         ) : (
-          <Masonry items={visible} size={prefs.size} render={(item, i) => <Card key={item.id} item={item} index={i} selected={selected.has(item.id)} selecting={selecting} showDesc={prefs.showDesc} onOpen={openItem} onSelect={pick} onFavourite={fav} dragIds={dragIds} />} />
+          <Masonry items={page.shown} size={prefs.size} overlay={prefs.cardStyle === "overlay"} render={(item, i) => <Card key={item.id} item={item} index={i} selected={selected.has(item.id)} selecting={selecting} showDesc={prefs.showDesc} overlay={prefs.cardStyle === "overlay"} onOpen={openItem} onSelect={pick} onFavourite={fav} dragIds={dragIds} />} />
         )}
+        {idx.loaded && page.more && <div ref={page.sentinel} className="bm-more" aria-hidden />}
 
         {dropping && (
           <div className="bm-drop" aria-hidden>

@@ -16,6 +16,8 @@ export interface CardProps {
   selected: boolean;
   selecting: boolean;
   showDesc: boolean;
+  /** Details sit on the picture and show on hover, instead of below it. */
+  overlay?: boolean;
   index: number;
   onOpen: (item: Bookmark, e: MouseEvent) => void;
   onSelect: (item: Bookmark, e: MouseEvent) => void;
@@ -40,14 +42,14 @@ function CopyMark({ item }: { item: Bookmark }) {
   return <span className="bm-copymark is-busy" title="Saving a copy" aria-label="Saving a copy"><Icon name="download" size={12} /></span>;
 }
 
-export const Card = memo(function Card({ item, selected, selecting, showDesc, index, onOpen, onSelect, onFavourite, dragIds }: CardProps) {
+export const Card = memo(function Card({ item, selected, selecting, showDesc, overlay, index, onOpen, onSelect, onFavourite, dragIds }: CardProps) {
   const [broken, setBroken] = useState(false);
   const img = !broken ? storedSrc(item.image) : undefined;
   const isVideo = VIDEO_KINDS.has(item.kind);
   const text = item.description || item.note;
   return (
     <article
-      className={`bm-card${selected ? " is-selected" : ""}${selecting ? " is-selecting" : ""}${img ? "" : " bm-card--text"}`}
+      className={`bm-card${selected ? " is-selected" : ""}${selecting ? " is-selecting" : ""}${img ? (overlay ? " bm-card--overlay" : "") : " bm-card--text"}`}
       style={{ animationDelay: `${Math.min(index, 14) * 22}ms` }}
       draggable
       onDragStart={(e) => onDragStart(e, dragIds(item), item)}
@@ -108,7 +110,7 @@ export const Card = memo(function Card({ item, selected, selecting, showDesc, in
 });
 
 /** Shortest-column masonry: cards keep reading order left to right, and heights come from the stored picture shape, so nothing jumps as pictures load. */
-export function Masonry({ items, size, render }: { items: Bookmark[]; size: "s" | "m" | "l"; render: (item: Bookmark, index: number) => ReactNode }) {
+export function Masonry({ items, size, overlay, render }: { items: Bookmark[]; size: "s" | "m" | "l"; overlay?: boolean; render: (item: Bookmark, index: number) => ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -128,14 +130,15 @@ export function Masonry({ items, size, render }: { items: Bookmark[]; size: "s" 
     const heights = new Array(cols).fill(0);
     const out: { item: Bookmark; index: number }[][] = Array.from({ length: cols }, () => []);
     items.forEach((item, index) => {
-      const h = (item.image ? colW / clampRatio(item.imageRatio) : 150) + 64 + (item.tags.length ? 18 : 0);
+      // overlay cards are just the picture; text-only cards always keep their footer
+      const h = item.image && overlay ? colW / clampRatio(item.imageRatio) : (item.image ? colW / clampRatio(item.imageRatio) : 150) + 64 + (item.tags.length ? 18 : 0);
       let c = 0;
       for (let i = 1; i < cols; i++) if (heights[i] < heights[c] - 1) c = i;
       heights[c] += h + gap;
       out[c].push({ item, index });
     });
     return out;
-  }, [items, cols, width, gap]);
+  }, [items, cols, width, gap, overlay]);
   return (
     <div ref={ref} className="bm-masonry" style={{ gap }}>
       {columns.map((col, i) => (
@@ -190,3 +193,30 @@ export const Row = memo(function Row({ item, selected, selecting, onOpen, onSele
     </div>
   );
 });
+
+/**
+ * Draws a long library a page at a time: the first `step` items, then more
+ * as the end comes into view. Starts again when `scope` (the filters) changes.
+ */
+export function useProgressive<T>(items: T[], scope: string, step = 150): { shown: T[]; more: boolean; sentinel: (el: HTMLElement | null) => void } {
+  const [limit, setLimit] = useState(step);
+  const [seen, setSeen] = useState(scope);
+  if (seen !== scope) {
+    setSeen(scope);
+    setLimit(step);
+  }
+  const io = useRef<IntersectionObserver | null>(null);
+  const more = items.length > limit;
+  const sentinel = useMemo(
+    () => (el: HTMLElement | null) => {
+      io.current?.disconnect();
+      if (!el) return;
+      io.current = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) setLimit((l) => l + step);
+      }, { rootMargin: "1200px 0px" });
+      io.current.observe(el);
+    },
+    [step],
+  );
+  return { shown: more ? items.slice(0, limit) : items, more, sentinel };
+}

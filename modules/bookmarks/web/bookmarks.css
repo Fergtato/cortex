@@ -528,3 +528,21 @@ button.bm-chip:hover { border-color: var(--line-300); color: var(--ink-100); }
 /* links styled as buttons (open, download, original) */
 a.cx-btn { text-decoration: none; }
 @media (hover: none) { .bm-add__foot .cx-kbd { display: none; } }
+
+/* ---------- overlay cards (the default): the picture alone, details on hover ---------- */
+.bm-card--overlay .bm-card__body {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none;
+  padding: var(--space-8) 12px 10px;
+  background: linear-gradient(to top, color-mix(in srgb, var(--bg-000) 92%, transparent) 0%, color-mix(in srgb, var(--bg-000) 70%, transparent) 55%, transparent 100%);
+  opacity: 0; transform: translateY(4px);
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+.bm-card--overlay .bm-card__meta, .bm-card--overlay .bm-card__tags, .bm-card--overlay .bm-card__desc { color: var(--ink-200); }
+.bm-card--overlay .bm-card__kind { transition: opacity var(--dur-1) var(--ease-out); }
+.bm-card--overlay:hover .bm-card__body, .bm-card--overlay:focus-within .bm-card__body { opacity: 1; transform: none; }
+.bm-card--overlay:hover .bm-card__kind, .bm-card--overlay:focus-within .bm-card__kind { opacity: 0; }
+.bm-more { height: 1px; }
+@media (prefers-reduced-motion: reduce) {
+  .bm-card--overlay .bm-card__body { transform: none; transition: none; }
+}
+
