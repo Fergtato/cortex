@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Icon, Toggle } from "@cortex/ui";
+import { DateInput, Button, Icon, Toggle } from "@cortex/ui";
 import { useDialog } from "@cortex/core";
 import { describeRule, formatRule, parseRule, weekOfMonth, DAY_NAMES, ORD, type Rule } from "../shared/rrule";
 import { addDaysW, addMinutes, isDate, minutesBetween } from "../shared/time";
@@ -224,20 +224,12 @@ export function EventPanel({ draft, calendars, onClose }: { draft: Draft; calend
             <Toggle checked={allDay} disabled={readOnly} onChange={toggleAllDay} label="All day" />
             <div className="cal-field__row">
               <span className="cal-field__lbl">Starts</span>
-              <input className="cx-input" type="date" aria-label="Start date" value={sDay} disabled={readOnly} onChange={(e) => e.target.value && setStartKeep(allDay ? e.target.value : `${e.target.value}T${sTime}`)} />
+              <DateInput className="cx-input" aria-label="Start date" value={sDay} disabled={readOnly} required onChange={(v) => v && setStartKeep(allDay ? v : `${v}T${sTime}`)} />
               {!allDay && <input className="cx-input" type="time" aria-label="Start time" value={sTime} disabled={readOnly} onChange={(e) => e.target.value && setStartKeep(`${sDay}T${e.target.value}`)} />}
             </div>
             <div className="cal-field__row">
               <span className="cal-field__lbl">Ends</span>
-              <input
-                className="cx-input"
-                type="date"
-                aria-label="End date"
-                value={eDay}
-                min={sDay}
-                disabled={readOnly}
-                onChange={(e) => e.target.value && setEnd(allDay ? addDaysW(e.target.value, 1) : `${e.target.value}T${eTime}`)}
-              />
+              <DateInput className="cx-input" aria-label="End date" value={eDay} min={sDay} disabled={readOnly} required onChange={(v) => v && setEnd(allDay ? addDaysW(v, 1) : `${v}T${eTime}`)} />
               {!allDay && <input className="cx-input" type="time" aria-label="End time" value={eTime} disabled={readOnly} onChange={(e) => e.target.value && setEnd(`${eDay}T${e.target.value}`)} />}
             </div>
           </div>
@@ -294,7 +286,7 @@ export function EventPanel({ draft, calendars, onClose }: { draft: Draft; calend
                     <option value="on">On a date</option>
                     <option value="after">After a number of times</option>
                   </select>
-                  {rep.ends === "on" && <input className="cx-input" type="date" aria-label="Until" value={rep.until} min={sDay} onChange={(e) => setRep({ ...rep, until: e.target.value })} />}
+                  {rep.ends === "on" && <DateInput className="cx-input" aria-label="Until" value={rep.until} min={sDay} onChange={(until) => setRep({ ...rep, until })} />}
                   {rep.ends === "after" && <input className="cx-input cal-repeat__n" type="number" min={1} max={9999} aria-label="Times" value={rep.count} onChange={(e) => setRep({ ...rep, count: Math.max(1, Number(e.target.value) || 1) })} />}
                 </div>
               </div>

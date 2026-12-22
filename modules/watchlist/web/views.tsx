@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api, PageFrame, useRouter, type Crumb, type ModuleViewProps } from "@cortex/core";
-import { Button, Grid, Icon, Input, Panel, Sidebar } from "@cortex/ui";
+import { dateLocale, Button, Grid, Icon, Input, Panel, Sidebar } from "@cortex/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import "./watchlist.css";
 import { isContinuing, LANGUAGES, STATUS_LABELS, type MediaSummary } from "../shared/types";
@@ -493,7 +493,7 @@ export function UpcomingCard({ item }: { item: { tmdbId: number; title: string; 
   const { navigate } = useRouter();
   const img = useImg();
   const days = Math.round((Date.parse(`${item.next.airDate}T00:00:00`) - new Date(new Date().toDateString()).getTime()) / 86_400_000);
-  const when = days <= 0 ? "Today" : days === 1 ? "Tomorrow" : days < 7 ? new Date(`${item.next.airDate}T00:00:00`).toLocaleDateString(undefined, { weekday: "long" }) : new Date(`${item.next.airDate}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const when = days <= 0 ? "Today" : days === 1 ? "Tomorrow" : days < 7 ? new Date(`${item.next.airDate}T00:00:00`).toLocaleDateString(dateLocale(), { weekday: "long" }) : new Date(`${item.next.airDate}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
   const src = img(item.backdropPath, "w780") ?? img(item.posterPath, "w342");
   return (
     <button type="button" className="wl-upcard" onClick={() => navigate(`${BASE}/tv/${item.tmdbId}`)}>

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useDialog } from "@cortex/core";
-import { Button, Icon, Modal as UiModal } from "@cortex/ui";
+import { dateLocale, Button, Icon, Modal as UiModal } from "@cortex/ui";
 import type { Account, Category, FinanceState, Transaction } from "../shared/types";
 import { currencyDigits, formatMoney, parseMoney } from "../shared/money";
 import { financeApi, useFinanceMutation } from "./data";
@@ -202,7 +202,7 @@ export function TransactionTable({
               const other = t.transferAccountId ? accounts.get(t.transferAccountId) : undefined;
               return (
                 <tr key={t.id}>
-                  <td className="fin-date">{new Date(`${t.date}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</td>
+                  <td className="fin-date">{new Date(`${t.date}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}</td>
                   <td className="fin-payee">
                     <span>{t.payee || "—"}</span>
                     {t.notes && <span className="fin-notes">{t.notes}</span>}

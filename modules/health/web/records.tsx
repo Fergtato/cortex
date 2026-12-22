@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PageFrame, storedSrc, uploadFile, useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Icon, Input, type IconName } from "@cortex/ui";
+import { DateInput, Badge, Button, Icon, Input, type IconName } from "@cortex/ui";
 import { RECORD_KINDS, type Attachment, type HealthRecord, type RecordKind } from "../shared/types";
 import { Chip, dayLabel, Empty, Field, Modal, SectionHead, Select } from "./components";
 import { BASE, today, useRecords, useWrite } from "./data";
@@ -205,7 +205,7 @@ function RecordDialog({ record, kind: initialKind, onClose }: { record?: HealthR
         <Input label="Title" autoFocus={!record} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "allergy" ? "Penicillin" : kind === "vaccination" ? "Tetanus booster" : kind === "test" ? "Blood test" : ""} maxLength={300} />
         <div className="hl-form__grid">
           <Field label="Date">
-            <input type="date" className="hl-in" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput className="hl-in" value={date} onChange={setDate} />
           </Field>
           {hasStatus && (
             <Field label="Status">

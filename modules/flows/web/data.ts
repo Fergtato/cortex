@@ -4,6 +4,7 @@ import { api, useSettings } from "@cortex/core";
 import type { ActionInfo, AutomationOption, TriggerInfo } from "@cortex/core/server";
 import type { Phrases } from "../shared/describe";
 import type { Flow, FlowGraph, FlowKind, Notification, Run, StepLog } from "../shared/types";
+import { dateLocale } from "@cortex/ui";
 
 /* Flows data: TanStack queries under ["flows", …]. */
 
@@ -165,7 +166,7 @@ export function ago(iso: string | null | undefined, nowMs = Date.now()): string 
   if (h < 24) return `${h} h ago`;
   const d = Math.round(h / 24);
   if (d < 30) return `${d} d ago`;
-  return new Date(iso).toLocaleDateString();
+  return new Date(iso).toLocaleDateString(dateLocale());
 }
 
 export function until(iso: string, nowMs = Date.now()): string {

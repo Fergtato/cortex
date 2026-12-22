@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Icon, Segmented } from "@cortex/ui";
+import { DateInput, dateLocale, Button, Icon, Segmented } from "@cortex/ui";
 import { SELECT_COLORS } from "@cortex/icons/colors";
 import { newId, useDialog } from "@cortex/core";
 import { describeRepeat, WEEKDAY_NAMES, type ListItem, type Priority, type Repeat } from "../../shared/types";
@@ -106,7 +106,7 @@ export function ItemDetail({ item, today, onClose }: { item: ListItem; today: st
           <div className="ls-field">
             <span className="cx-label">Date</span>
             <div className="ls-field__row">
-              <input className="cx-input" type="date" aria-label="Date" value={item.dueDate ?? ""} onChange={(e) => set({ dueDate: e.target.value || null })} />
+              <DateInput className="cx-input" aria-label="Date" value={item.dueDate ?? ""} onChange={(v) => set({ dueDate: v || null })} />
               <input
                 className="cx-input"
                 type="time"
@@ -321,7 +321,7 @@ export function ItemDetail({ item, today, onClose }: { item: ListItem; today: st
         </div>
 
         <footer className="ls-detail__foot">
-          <span className="ls-hint">Added {new Date(item.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
+          <span className="ls-hint">Added {new Date(item.createdAt).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}</span>
           <Button
             size="sm"
             variant="danger"

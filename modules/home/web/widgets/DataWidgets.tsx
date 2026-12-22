@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, boolConf, ConnectionSelect, getPath, numConf, SettingNumber, SettingRow, SettingText, SettingToggle, strConf, useApiPoll, useFitCount, useWidgetTitle, WidgetEmpty, WidgetHeader, WidgetSkeleton, type WidgetProps } from "@cortex/core";
+import { dateLocale } from "@cortex/ui";
 
 /* ================================================================== RSS */
 
@@ -15,7 +16,7 @@ function ago(iso: string | null): string {
   if (m < 60) return `${m}m`;
   if (m < 48 * 60) return `${Math.round(m / 60)}h`;
   if (m < 60 * 24 * 30) return `${Math.round(m / 1440)}d`;
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 }
 
 /** Headlines from an RSS or Atom feed, fetched by the server; as many as fit. */

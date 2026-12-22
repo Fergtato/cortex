@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "@cortex/core";
-import { Badge, Button, Icon, Segmented } from "@cortex/ui";
+import { dateLocale, Badge, Button, Icon, Segmented } from "@cortex/ui";
 import { STATUS_LABELS, type CrewCredit, type MediaSummary, type PersonCredit } from "../shared/types";
 import { MediaRow, titlePath, useImg, year } from "./components";
 import { useEntryMap, usePerson } from "./data";
@@ -11,7 +11,7 @@ import { Frame } from "./views";
  * known for, and their full filmography (acting, then behind the camera).
  */
 
-const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "long", year: "numeric" });
 const ageBetween = (from: string, to?: string | null) => Math.floor(((to ? Date.parse(to) : Date.now()) - Date.parse(from)) / (365.25 * 86_400_000));
 const GENDER = ["", "Female", "Male", "Non-binary"];
 const SOCIAL_LABEL = { instagram: "Instagram", x: "X", tiktok: "TikTok", facebook: "Facebook", youtube: "YouTube" } as const;

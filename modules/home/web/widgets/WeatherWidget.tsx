@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, oneOf, SettingRow, SettingSegmented, useWidgetSize, useWidgetTitle, WidgetEmpty, WidgetSkeleton, type WidgetProps } from "@cortex/core";
-import { Icon } from "@cortex/ui";
+import { dateLocale, Icon } from "@cortex/ui";
 import { formatClock } from "@cortex/core";
 
 interface Place {
@@ -141,7 +141,7 @@ export function WeatherWidget({ widget }: WidgetProps) {
             const span = rangeOf(w);
             return (
               <li key={d.date}>
-                <span className="hw-weather__d">{new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" })}</span>
+                <span className="hw-weather__d">{new Date(`${d.date}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
                 <SkyIcon sky={describe(d.code).sky} size={18} />
                 <span className="hw-weather__lo">{deg(d.min)}</span>
                 <span className="hw-weather__bar">

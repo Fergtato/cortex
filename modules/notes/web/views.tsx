@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, InlineRename, Sidebar } from "@cortex/ui";
+import { uses12Hour, PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
+import { dateLocale, Button, InlineRename, Sidebar } from "@cortex/ui";
 import "./notes.css";
 import "./editor.css";
 import { useStoreContext } from "./context";
@@ -304,7 +304,7 @@ function SmartPage({ id }: { id: SmartId }) {
                 {isIconName(p.icon) ? <Icon name={p.icon} size={18} color={p.iconColor} /> : <Icon name="file-text" size={18} />}
                 <span className="notes-smart__title">{p.title || "Untitled"}</span>
                 {trail(p) && <span className="notes-smart__trail">{trail(p)}</span>}
-                <span className="notes-smart__when">{new Date(p.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
+                <span className="notes-smart__when">{new Date(p.updatedAt).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}</span>
               </button>
             </li>
           ))}
@@ -528,7 +528,7 @@ function PageView({ page }: { page: Page }) {
         </div>
 
         <div className="page-meta">
-          <span>Edited {new Date(page.updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
+          <span>Edited {new Date(page.updatedAt).toLocaleString(dateLocale(), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: uses12Hour() })}</span>
           {stats && stats.words > 0 && (
             <span className="nx-stats" title={`${stats.chars.toLocaleString()} characters`}>
               {stats.words.toLocaleString()} {stats.words === 1 ? "word" : "words"} · {Math.max(1, Math.round(stats.words / 230))} min read

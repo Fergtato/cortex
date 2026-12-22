@@ -713,6 +713,49 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
 @keyframes cx-pop-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes cx-pop-in-up { from { opacity: 0; transform: translateY(4px) scale(.97); } to { opacity: 1; transform: none; } }
 
+/* Date field (DateInput): typed text in the date order plus a calendar popover. */
+.cx-date { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; padding-right: 2px; }
+.cx-date > input {
+  flex: 1; min-width: 0; width: 11ch; height: 100%;
+  background: none; border: 0; outline: 0; padding: 0;
+  color: var(--ink-100); font: inherit; font-variant-numeric: tabular-nums;
+}
+.cx-date > input::placeholder { color: var(--ink-300); }
+.cx-date:not(.cx-input):focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.cx-date.is-invalid { border-color: var(--negative); }
+.cx-date.is-disabled { opacity: .55; }
+.cx-date__btn {
+  display: grid; place-items: center; flex: none; width: 24px; height: 24px;
+  margin-left: auto; padding: 0; border: 0; border-radius: var(--radius-xs, 2px);
+  background: none; color: var(--ink-300); cursor: pointer;
+}
+.cx-date__btn:hover:not(:disabled) { color: var(--ink-100); background: var(--fill-hover); }
+.cx-cal { width: 264px; padding: var(--space-2); }
+.cx-cal__head { display: flex; align-items: center; gap: var(--space-1); padding-bottom: var(--space-2); }
+.cx-cal__month { flex: 1; text-align: center; font-size: 13px; font-weight: 600; color: var(--ink-100); }
+.cx-cal__nav {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: var(--control-radius); background: none; color: var(--ink-200); cursor: pointer;
+}
+.cx-cal__nav:hover { background: var(--fill-hover); color: var(--ink-100); }
+.cx-cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cx-cal__wd { display: grid; place-items: center; height: 24px; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; color: var(--ink-300); }
+.cx-cal__day {
+  display: grid; place-items: center; height: 32px; padding: 0;
+  border: 1px solid transparent; border-radius: var(--control-radius);
+  background: none; color: var(--ink-100); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.cx-cal__day:hover:not(:disabled) { background: var(--fill-hover); }
+.cx-cal__day:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+.cx-cal__day.is-out { color: var(--ink-300); }
+.cx-cal__day.is-today { border-color: var(--line-300); font-weight: 600; }
+.cx-cal__day.is-on { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+.cx-cal__day:disabled { color: var(--ink-300); opacity: .4; cursor: default; }
+.cx-cal__foot { display: flex; justify-content: space-between; gap: var(--space-2); padding-top: var(--space-2); margin-top: var(--space-2); border-top: 1px solid var(--line-100); }
+.cx-cal__link { padding: 4px 6px; border: 0; border-radius: var(--control-radius); background: none; color: var(--ink-200); font: inherit; font-size: 12px; cursor: pointer; }
+.cx-cal__link:hover:not(:disabled) { background: var(--fill-hover); color: var(--ink-100); }
+.cx-cal__link:disabled { opacity: .4; cursor: default; }
+
 /* Menu (inside a popover). */
 .cx-menu { display: flex; flex-direction: column; gap: 1px; min-width: 180px; padding: 4px; }
 .cx-menu__item {

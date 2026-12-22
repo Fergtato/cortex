@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Icon } from "@cortex/ui";
+import { dateLocale, Button, Icon } from "@cortex/ui";
 import type { FinanceState, TransferSuggestion } from "../shared/types";
 import { formatMoney } from "../shared/money";
 import { Modal } from "./components";
@@ -79,7 +79,7 @@ export function TransferReview({ state, onClose }: { state: FinanceState; onClos
             {items.map((p) => (
               <li key={p.outId} className="fin-xfer">
                 <span className="fin-xfer__date">
-                  {new Date(`${p.out.date}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+                  {new Date(`${p.out.date}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}
                   {p.exchange && <span className="fin-xfer__tag">Exchange</span>}
                 </span>
                 {side(p.out)}

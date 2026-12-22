@@ -18,7 +18,7 @@ import {
   useWidgetTitle,
   type WidgetProps,
 } from "@cortex/core";
-import { Button } from "@cortex/ui";
+import { dateLocale, Button } from "@cortex/ui";
 import "./watchlist.css";
 import "./widgets.css";
 import { isContinuing, type LibraryEntry } from "../shared/types";
@@ -209,8 +209,8 @@ function airLabel(date: string): string {
   const days = Math.round((d.getTime() - today.getTime()) / 86_400_000);
   if (days === 0) return "Today";
   if (days === 1) return "Tomorrow";
-  if (days > 1 && days < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  if (days > 1 && days < 7) return d.toLocaleDateString(dateLocale(), { weekday: "long" });
+  return d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 }
 
 export function UpcomingWidget({ widget }: WidgetProps) {

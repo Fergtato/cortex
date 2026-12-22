@@ -1,4 +1,5 @@
 import type { MediaType } from "../shared/types";
+import { dateLocale } from "@cortex/ui";
 
 /* Date and length formatting shared by Watchlist's pages. Dates are TMDB's YYYY-MM-DD. */
 
@@ -7,12 +8,12 @@ export const todayIso = () => new Date().toISOString().slice(0, 10);
 const asDate = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00`);
 
 /** "3 Mar 2024". */
-export const fmtDate = (d: string | null | undefined) => (d ? asDate(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "TBA");
+export const fmtDate = (d: string | null | undefined) => (d ? asDate(d).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" }) : "TBA");
 
 /** "3 Mar" this year, "3 Mar 2024" otherwise. */
 export const fmtDateShort = (d: string) => {
   const date = asDate(d);
-  return date.toLocaleDateString(undefined, date.getFullYear() === new Date().getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+  return date.toLocaleDateString(dateLocale(), date.getFullYear() === new Date().getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
 };
 
 /** "1h 47m", "45m". */

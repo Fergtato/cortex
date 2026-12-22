@@ -10,6 +10,8 @@ export { BarChart, RankedBars, type Bar } from "./components/charts";
 export { LogoMark } from "./components/Logo";
 export { CountUp, TypeText } from "./components/motion";
 export { InlineRename } from "./components/InlineRename";
+export { DateField, DateInput, type DateInputProps } from "./components/DateInput";
+export * from "./dates";
 export {
   Popover,
   usePopover,

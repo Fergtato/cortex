@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatClock, PageFrame, StoredImg, useDialog, useRouter } from "@cortex/core";
-import { Button, Checkbox, Icon, Segmented } from "@cortex/ui";
+import { dateLocale, Button, Checkbox, Icon, Segmented } from "@cortex/ui";
 import { formatIngredientAmount, formatMinutes, schedule, totalMinutes, type Recipe, type ScheduledStep } from "../shared/types";
 import { hasPhoto, Hero } from "./hero";
 import { FavButton } from "./components";
@@ -56,7 +56,7 @@ export function RecipePage({ recipe }: { recipe: Recipe }) {
   ].filter(([, v]) => v) as [string, string][];
 
   const cookedLine = recipe.cookCount
-    ? `Cooked ${recipe.cookCount === 1 ? "once" : `${recipe.cookCount} times`}${recipe.lastCooked ? ` · last ${new Date(`${recipe.lastCooked}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}`
+    ? `Cooked ${recipe.cookCount === 1 ? "once" : `${recipe.cookCount} times`}${recipe.lastCooked ? ` · last ${new Date(`${recipe.lastCooked}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}` : ""}`
     : "Not cooked yet";
 
   return (

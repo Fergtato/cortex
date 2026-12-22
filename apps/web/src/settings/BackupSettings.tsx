@@ -1,15 +1,13 @@
 import { useRef, useState } from "react";
-import {
-  buildBackupFile,
+import { uses12Hour, buildBackupFile,
   PageFrame,
   parseBackupFile,
   prepareImport,
   scanImages,
   useDialog,
   type CortexModule,
-  type SupabaseSource,
-} from "@cortex/core";
-import { Badge, Button, Grid, Input, Meter, Panel, Segmented } from "@cortex/ui";
+  type SupabaseSource, } from "@cortex/core";
+import { dateLocale, Badge, Button, Grid, Input, Meter, Panel, Segmented } from "@cortex/ui";
 import { MODULES } from "../modules";
 
 const BACKUP_MODULES = MODULES.filter((m): m is CortexModule & { backup: NonNullable<CortexModule["backup"]> } => !!m.backup);
@@ -153,7 +151,7 @@ export function BackupSettings() {
               <>
                 <p className="settings-muted">
                   <strong>{phase.p.file}</strong> · Cortex {phase.p.version === 1 ? "v0" : "v2"} backup
-                  {phase.p.exportedAt && ` from ${new Date(phase.p.exportedAt).toLocaleString()}`}
+                  {phase.p.exportedAt && ` from ${new Date(phase.p.exportedAt).toLocaleString(dateLocale(), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: uses12Hour() })}`}
                 </p>
                 <div className="backup-counts">
                   {hooks

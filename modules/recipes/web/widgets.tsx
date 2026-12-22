@@ -6,6 +6,7 @@ import { formatMinutes, totalMinutes, type Recipe } from "../shared/types";
 import { Hero } from "./hero";
 import { recipePath } from "./components";
 import { addDays, today, usePlan, useRecipeMap, useRecipes, weekStart } from "./data";
+import { dateLocale } from "@cortex/ui";
 
 /* Recipes widgets for Home dashboards: tonight's meal and the week's plan. */
 
@@ -39,7 +40,7 @@ export function WeekWidget({ widget }: WidgetProps) {
           const items = plan.data.filter((e) => e.date === d).sort((a, b) => a.sort - b.sort);
           return (
             <li key={d} className={d === now ? "is-today" : d < now ? "is-past" : undefined}>
-              <span className="rcw-week__day">{new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "short" })}</span>
+              <span className="rcw-week__day">{new Date(`${d}T00:00:00`).toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
               <span className="rcw-week__meals">
                 {items.length ? (
                   items.map((e) => {

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { PageFrame, useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Icon, Input } from "@cortex/ui";
+import { uses12Hour, PageFrame, useDialog, useRouter } from "@cortex/core";
+import { DateInput, dateLocale, Badge, Button, Icon, Input } from "@cortex/ui";
 import { ACTIVITY_TYPES, clockTime, formatDuration, formatVolume, formatWeight, type Session, type SessionSummary } from "../shared/types";
 import { dayLabel, Empty, ExerciseThumb, Field, Figures, Modal, NumberInput, Select } from "./components";
 import { BASE, today, useExercises, usePrefs, useSession, useSessions, useWrite } from "./data";
@@ -8,7 +8,7 @@ import { FEELS } from "./player";
 
 /* The log: every finished workout and logged activity, and one session's sets. */
 
-const monthLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+const monthLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
 
 export function SessionRow({ s, t }: { s: SessionSummary; t: string }) {
   const { navigate } = useRouter();
@@ -138,7 +138,7 @@ export function LogActivityDialog({ onClose }: { onClose: () => void }) {
         <Input label="Name" placeholder={kind} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
         <div className="hl-form__grid">
           <Field label="Date">
-            <input type="date" className="hl-in" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)} />
+            <DateInput className="hl-in" value={date} max={today()} required onChange={(v) => v && setDate(v)} />
           </Field>
           <Field label="Minutes">
             <NumberInput value={minutes} onChange={setMinutes} label="Minutes" max={2880} />
@@ -204,8 +204,8 @@ export function SessionPage({ id }: { id: string }) {
           <span className="cx-label">{s.kind === "workout" ? "Workout" : s.kind}</span>
           <h1>{s.name}</h1>
           <p className="hl-muted">
-            {new Date(`${s.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-            {s.startedAt ? ` · started ${new Date(s.startedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : ""}
+            {new Date(`${s.date}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+            {s.startedAt ? ` · started ${new Date(s.startedAt).toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit", hour12: uses12Hour() })}` : ""}
           </p>
           <Figures
             items={[

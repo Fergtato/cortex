@@ -1,3 +1,5 @@
+import { dateLocale } from "@cortex/ui/dates";
+
 /** Number of minor-unit digits for a currency (GBP 2, JPY 0, BHD 3). */
 export function currencyDigits(currency: string): number {
   try {
@@ -55,7 +57,7 @@ export function parseMoney(input: string, currency: string, decimalComma = false
 /** "2026-11" → "Nov 2026". */
 export function monthLabel(month: string, style: "short" | "long" = "short"): string {
   const [y, m] = month.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: style, year: "numeric" });
+  return new Date(y, m - 1, 1).toLocaleDateString(dateLocale(), { month: style, year: "numeric" });
 }
 
 export function currentMonth(d = new Date()): string {

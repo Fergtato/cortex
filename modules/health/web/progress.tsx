@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { PageFrame, useRouter } from "@cortex/core";
-import { BarChart, Button } from "@cortex/ui";
+import { dateLocale, BarChart, Button } from "@cortex/ui";
 import { habit } from "../shared/habit";
 import { addDays, formatWeight, weekStartOf } from "../shared/types";
 import { dayLabel, Empty, NumberInput, SectionHead } from "./components";
@@ -9,7 +9,7 @@ import { dayMap, Heatmap, WeekDots } from "./heatmap";
 
 /* Progress: the workout habit (target days a week, streaks, heatmap), weekly charts and your records. */
 
-const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 
 export function useHabit() {
   const { prefs } = usePrefs();

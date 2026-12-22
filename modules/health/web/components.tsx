@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button, Icon, type IconName } from "@cortex/ui";
+import { dateLocale, Button, Icon, type IconName } from "@cortex/ui";
 import { WEEKDAYS_LETTER, WEEKDAYS_SHORT, type Exercise } from "../shared/types";
 import { exercisePhoto } from "./data";
 
@@ -256,7 +256,7 @@ export function dayLabel(d: string, today: string, opts: { weekday?: boolean } =
   const diff = Math.round((x.getTime() - t.getTime()) / 86_400_000);
   if (diff === -1) return "Yesterday";
   if (diff === 1) return "Tomorrow";
-  return x.toLocaleDateString(undefined, { weekday: opts.weekday === false ? undefined : "short", day: "numeric", month: "short", year: x.getFullYear() === t.getFullYear() ? undefined : "numeric" });
+  return x.toLocaleDateString(dateLocale(), { weekday: opts.weekday === false ? undefined : "short", day: "numeric", month: "short", year: x.getFullYear() === t.getFullYear() ? undefined : "numeric" });
 }
 
 export const formatKcal = (n: number) => Math.round(n).toLocaleString();

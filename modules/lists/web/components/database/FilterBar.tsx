@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Icon } from "@cortex/ui";
+import { DateInput, Icon } from "@cortex/ui";
 import { Popover } from "../Popover";
 import type { Database, DbSort, FilterCondition, FilterOp } from "../../types";
 import {
@@ -246,12 +246,7 @@ function FilterChip({
                 />
               )}
               {kind === "date" && (
-                <input
-                  type="date"
-                  className="filter-pop-input filter-pop-date"
-                  value={cond.value ?? ""}
-                  onChange={(e) => onChangeValue(e.target.value)}
-                />
+                <DateInput className="filter-pop-input filter-pop-date" aria-label="Date" value={cond.value ?? ""} onChange={onChangeValue} />
               )}
               {kind === "select" && (
                 <div className="filter-options">

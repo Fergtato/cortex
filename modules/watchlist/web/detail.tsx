@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Icon, Meter, Segmented } from "@cortex/ui";
+import { dateLocale, Badge, Button, Icon, Meter, Segmented } from "@cortex/ui";
 import { REGIONS, STATUS_LABELS, type Episode, type MediaDetails, type MediaType, type Provider, type SeasonSummary, type TrackStatus, type Video } from "../shared/types";
 import { StreamBadge } from "./availability";
 import { collectionPath, genrePath, keywordPath, MediaRow, personPath, Poster, ProviderLogos, QuickAddMenu, regionalDates, useGridColumns, useImg, year } from "./components";
@@ -362,7 +362,7 @@ function MovieWatches({ d }: { d: MediaDetails }) {
         <ul className="wl-history">
           {list.map((e, i) => (
             <li key={e.id}>
-              <span>{new Date(e.watchedAt).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</span>
+              <span>{new Date(e.watchedAt).toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</span>
               <span className="wl-muted">{i === list.length - 1 ? "First watch" : "Rewatch"}</span>
               <Button size="sm" variant="ghost" icon="x" aria-label="Delete this watch" onClick={() => del.mutate(e.id)} />
             </li>

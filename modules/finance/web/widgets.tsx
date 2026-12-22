@@ -20,7 +20,7 @@ import {
   WidgetStat,
   type WidgetProps,
 } from "@cortex/core";
-import { BarChart, Button } from "@cortex/ui";
+import { dateLocale, BarChart, Button } from "@cortex/ui";
 import "./finance.css";
 import "./widgets.css";
 import { convertMinor, currentMonth, formatMoney, monthLabel, shiftMonth } from "../shared/money";
@@ -305,7 +305,7 @@ export function CategoriesConfig({ widget, dash }: WidgetProps) {
 
 /* -------------------------------------------------------------- Recent */
 
-const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 
 export function RecentWidget({ widget }: WidgetProps) {
   const fit = useFitCount(32, 36, { fallback: 6 });
@@ -366,7 +366,7 @@ function dueLabel(date: string, today: string): string {
   const days = Math.round((new Date(`${date}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / 86_400_000);
   if (days === 0) return "Today";
   if (days === 1) return "Tomorrow";
-  if (days < 7) return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { weekday: "short" });
+  if (days < 7) return new Date(`${date}T00:00:00`).toLocaleDateString(dateLocale(), { weekday: "short" });
   return fmtDate(date);
 }
 

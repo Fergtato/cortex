@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { boolConf, oneOf, SettingSegmented, SettingSelect, SettingText, SettingToggle, strConf, useFitRows, useWidgetChrome, useWidgetSize, WidgetEmpty, WidgetHeader, WidgetSkeleton, type WidgetProps } from "@cortex/core";
+import { uses12Hour, boolConf, oneOf, SettingSegmented, SettingSelect, SettingText, SettingToggle, strConf, useFitRows, useWidgetChrome, useWidgetSize, WidgetEmpty, WidgetHeader, WidgetSkeleton, type WidgetProps } from "@cortex/core";
 import { LazyIcon } from "@cortex/icons/lazy";
-import { Button } from "@cortex/ui";
+import { dateLocale, Button } from "@cortex/ui";
 import "./widgets.css";
 import { useNav, useStoreContext } from "./context";
 import type { Page } from "./types";
@@ -34,7 +34,7 @@ function ago(ms: number): string {
   if (min < 60) return `${min}m`;
   if (min < 1440) return `${Math.round(min / 60)}h`;
   if (min < 10_080) return `${Math.round(min / 1440)}d`;
-  return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return new Date(ms).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 }
 
 const SOURCES = ["recent", "favourites", "created"] as const;
@@ -127,7 +127,7 @@ export function CaptureWidget({ widget }: WidgetProps) {
     const body = text.trim();
     if (!body || preview) return;
     if (page) {
-      const when = stamp ? `<p><strong>${esc(new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</strong></p>` : "";
+      const when = stamp ? `<p><strong>${esc(new Date().toLocaleString(dateLocale(), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: uses12Hour() }))}</strong></p>` : "";
       store.updatePage(page.id, { content: `${page.content}${when}${toHtml(body)}` });
       setSaved(page.id);
     } else {

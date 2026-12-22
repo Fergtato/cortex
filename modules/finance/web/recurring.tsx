@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, PageFrame, useRouter, type WidgetProps } from "@cortex/core";
-import { Badge, Button, Grid, Panel, Stat } from "@cortex/ui";
+import { dateLocale, Badge, Button, Grid, Panel, Stat } from "@cortex/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import "./finance.css";
 import { convertMinor, formatMoney } from "../shared/money";
@@ -19,7 +19,7 @@ const localToday = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const CAD_LABEL = Object.fromEntries(CADENCES.map((c) => [c.id, c.label]));
-const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric" });
+const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: d.slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric" });
 
 export function useRecurring() {
   const today = localToday();

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDialog } from "@cortex/core";
-import { Button, Input, Segmented, Toggle } from "@cortex/ui";
+import { DateField, Button, Input, Segmented, Toggle } from "@cortex/ui";
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type Account, type AccountType, type FinanceState, type Transaction } from "../shared/types";
 import { todayIso } from "../shared/money";
 import { AccountSelect, CategorySelect, Modal, MoneyInput } from "./components";
@@ -111,7 +111,7 @@ export function TransactionForm({ state, tx, defaultAccountId, onClose }: { stat
           {kind === "transfer" && !tx && toCurrency !== currency && (
             <MoneyInput label="Amount received" value={toAmount} currency={toCurrency} onChange={setToAmount} />
           )}
-          <Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+          <DateField label="Date" value={date} onChange={setDate} required />
         </div>
         <Input label={kind === "transfer" ? "Description" : "Payee"} value={payee} onChange={(e) => setPayee(e.target.value)} placeholder={kind === "transfer" ? "Transfer" : "Who was it?"} />
         {tx && !editingTransfer && accounts.length > 1 && (

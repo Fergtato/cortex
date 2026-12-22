@@ -126,8 +126,9 @@ export function Popover({ anchor, onClose, children, className, placement = "bot
       const anchor = anchorEl();
       const t = e.target as Node;
       if (ref.current?.contains(t) || anchor?.contains(t)) return;
-      // Dialogs opened from inside the popover (confirm, prompt) are outside it, but not "away" from it.
-      if ((t as Element).closest?.(".cx-dialog, .cx-dialog-scrim")) return;
+      // Dialogs and shared popovers opened from inside it (confirm, a date field's calendar)
+      // are outside it in the DOM, but not "away" from it.
+      if ((t as Element).closest?.(".cx-dialog, .cx-dialog-scrim, .cx-pop")) return;
       closeRef.current();
     };
     const onKey = (e: KeyboardEvent) => {

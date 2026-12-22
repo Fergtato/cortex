@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { formatClock } from "@cortex/core";
-import { Button, Icon, Segmented, Toggle, type IconName } from "@cortex/ui";
+import { uses12Hour, formatClock } from "@cortex/core";
+import { DateInput, dateLocale, Button, Icon, Segmented, Toggle, type IconName } from "@cortex/ui";
 import { describeSchedule, nextRun } from "../shared/schedule";
 import { waitPhrase } from "../shared/describe";
 import { DEFAULT_SCHEDULE, HTTP, MANUAL, OPS, SCHEDULE, WEBHOOK, type ConditionOp, type FlowGraph, type FlowNode, type NodeKind, type ScheduleSpec } from "../shared/types";
@@ -356,7 +356,7 @@ export function ScheduleSettings({ spec, tz, onChange }: { spec: ScheduleSpec; t
       {spec.mode === "once" && (
         <label className="fl-field">
           <span className="fl-field__label">Date</span>
-          <input className="fl-native" type="date" value={spec.date} onChange={(e) => set({ date: e.target.value })} />
+          <DateInput className="fl-native" value={spec.date} required onChange={(date) => set({ date })} />
         </label>
       )}
       {spec.mode !== "interval" ? (
@@ -376,7 +376,7 @@ export function ScheduleSettings({ spec, tz, onChange }: { spec: ScheduleSpec; t
       )}
       <p className="fl-help fl-help--meta">
         <Icon name="clock" size={12} />
-        {next ? `Next ${new Date(next).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "No upcoming time"} · {tz.replace(/_/g, " ")}
+        {next ? `Next ${new Date(next).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: uses12Hour() })}` : "No upcoming time"} · {tz.replace(/_/g, " ")}
       </p>
     </div>
   );

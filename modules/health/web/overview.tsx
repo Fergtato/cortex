@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { PageFrame, useRouter } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { dateLocale, Button, Icon } from "@cortex/ui";
 import { estimateSeconds } from "../shared/plan";
 import { entryTotals, formatDuration, weekday, type Workout } from "../shared/types";
 import { formatKcal, Ring } from "./components";
@@ -211,7 +211,7 @@ export function Overview() {
   const recent = useSessions({ limit: 6 });
   const [food, setFood] = useState(false);
   const [activity, setActivity] = useState(false);
-  const date = new Date(`${t}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const date = new Date(`${t}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" });
   return (
     <PageFrame
       crumbs={["Health"]}

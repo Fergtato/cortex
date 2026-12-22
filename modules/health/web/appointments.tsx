@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { formatClock, PageFrame, useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Icon, Input } from "@cortex/ui";
+import { DateInput, dateLocale, Badge, Button, Icon, Input } from "@cortex/ui";
 import type { Appointment, Doctor } from "../shared/types";
 import { dayLabel, Empty, Field, Modal, NumberInput, SectionHead, Select } from "./components";
 import { BASE, today, useAppointments, useDoctors, useWrite } from "./data";
@@ -11,7 +11,7 @@ function DateTile({ date }: { date: string }) {
   const d = new Date(`${date}T12:00:00`);
   return (
     <span className="hl-datetile" aria-hidden>
-      <span className="hl-datetile__m">{d.toLocaleDateString(undefined, { month: "short" })}</span>
+      <span className="hl-datetile__m">{d.toLocaleDateString(dateLocale(), { month: "short" })}</span>
       <span className="hl-datetile__d">{d.getDate()}</span>
     </span>
   );
@@ -202,7 +202,7 @@ function ApptDialog({ appt, doctors, onClose, onNewDoctor }: { appt?: Appointmen
         </Field>
         <div className="hl-form__grid hl-form__grid--3">
           <Field label="Date">
-            <input type="date" className="hl-in" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+            <DateInput className="hl-in" value={date} required onChange={(v) => v && setDate(v)} />
           </Field>
           <Field label="Time">
             <input type="time" className="hl-in" value={time} onChange={(e) => setTime(e.target.value)} />

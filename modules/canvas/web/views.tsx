@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { PageFrame, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, Icon, Input, Sidebar } from "@cortex/ui";
+import { dateLocale, Button, Icon, Input, Sidebar } from "@cortex/ui";
 import "./canvas.css";
 import type { BoardSummary } from "../shared/types";
 import { BASE, boardPath, canvasApi, useBoards, useBoardsMutation } from "./data";
@@ -54,7 +54,7 @@ const ago = (iso: string) => {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
   if (s < 7 * 86_400) return `${Math.floor(s / 86_400)} d ago`;
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: s > 300 * 86_400 ? "numeric" : undefined });
+  return new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: s > 300 * 86_400 ? "numeric" : undefined });
 };
 
 const STARTER_ICON = { blank: "plus", mindmap: "canvas", flowchart: "diamond", retro: "frame" } as const;

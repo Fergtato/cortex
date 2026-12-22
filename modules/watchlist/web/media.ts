@@ -3,6 +3,7 @@ import { api, ApiError } from "@cortex/core";
 import type { IntegrationsState, SeerrState } from "../shared/integrations";
 import type { MediaType } from "../shared/types";
 import { useEntryMap } from "./data";
+import { dateLocale } from "@cortex/ui";
 
 /*
  * Watchlist's media-server connections on the client: the overview
@@ -69,5 +70,5 @@ export function ago(iso: string | null): string {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
   if (s < 7 * 86_400) return `${Math.floor(s / 86_400)} d ago`;
-  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" });
 }

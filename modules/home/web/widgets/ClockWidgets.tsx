@@ -1,7 +1,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, boolConf, oneOf, SettingRow, SettingSegmented, SettingSelect, SettingText, SettingToggle, strConf, useFitCount, useWidgetSize, useWidgetTitle, WidgetEmpty, WidgetHeader, type WidgetProps } from "@cortex/core";
-import { Icon } from "@cortex/ui";
+import { DateInput, dateLocale, Icon } from "@cortex/ui";
 import { allZones, cityOf, is12, localZone, offsetLabel, offsetMinutes, timeParts, useNow, zoned, type ClockFormat } from "./time";
 
 /* --------------------------------------------------------------- clock */
@@ -36,7 +36,7 @@ export function ClockWidget({ widget }: WidgetProps) {
   const label = useWidgetTitle(tz ? cityOf(tz) : "");
   const { width } = useWidgetSize();
   const long = width === 0 || width >= 240;
-  const dateText = new Date(Date.UTC(z.y, z.mo - 1, z.d, 12)).toLocaleDateString(undefined, { weekday: long ? "long" : "short", day: "numeric", month: long ? "long" : "short", timeZone: "UTC" });
+  const dateText = new Date(Date.UTC(z.y, z.mo - 1, z.d, 12)).toLocaleDateString(dateLocale(), { weekday: long ? "long" : "short", day: "numeric", month: long ? "long" : "short", timeZone: "UTC" });
 
   if (analog) {
     const sec = z.s * 6;
@@ -219,7 +219,7 @@ export function GreetingWidget({ widget }: WidgetProps) {
   const name = strConf(c, "name").trim() || own;
   const hello = `${partOfDay(now.getHours())}${boolConf(c, "showName", true) && name ? `, ${name}` : ""}`;
   const note = strConf(c, "note").trim();
-  const date = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const date = now.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" });
   return (
     <div className={`hw-greet hw-greet--${oneOf(c, "align", ["left", "center"] as const)}`}>
       {boolConf(c, "showDate", true) && <span className="hw-greet__date">{date}</span>}
@@ -269,7 +269,7 @@ export function CountdownWidget({ widget }: WidgetProps) {
   else if (ms > 0) [figure, unit] = [days ? `${days * 24 + hours}h ${mins}m` : `${hours}h ${mins}m`, "to go"];
   else if (sameDay) [figure, unit] = ["Today", ""];
   else [figure, unit] = [String(Math.max(1, days)), days === 1 ? "day ago" : "days ago"];
-  const when = target.toLocaleDateString(undefined, { day: "numeric", month: "short", year: target.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  const when = target.toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: target.getFullYear() === now.getFullYear() ? undefined : "numeric" });
   return (
     <div className="hw-count" style={{ "--chars": figure.length } as CSSProperties}>
       {shown && <span className="hw-count__title">{shown}</span>}
@@ -289,7 +289,7 @@ export function CountdownConfig({ widget, dash }: WidgetProps) {
     <>
       <SettingText label="What's happening" value={strConf(c, "title")} placeholder="New year" maxLength={60} onChange={(title) => set({ title })} />
       <SettingRow label="Date">
-        <input type="date" className="ws-input" value={strConf(c, "date") || nextNewYear()} onChange={(e) => set({ date: e.target.value })} />
+        <DateInput className="ws-input" aria-label="Date" value={strConf(c, "date") || nextNewYear()} onChange={(date) => set({ date })} required />
       </SettingRow>
       <SettingRow label="Time" hint="Leave empty for the start of the day.">
         <input type="time" className="ws-input" value={strConf(c, "time")} onChange={(e) => set({ time: e.target.value })} />

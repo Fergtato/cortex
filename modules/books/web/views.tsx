@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PageFrame, useDialog, useRouter, type Crumb, type ModuleViewProps } from "@cortex/core";
-import { Badge, Button, Grid, Icon, Input, Panel, Segmented, Sidebar, Stat } from "@cortex/ui";
+import { DateInput, Badge, Button, Grid, Icon, Input, Panel, Segmented, Sidebar, Stat } from "@cortex/ui";
 import "./books.css";
 import { coverUrl, readShare, STATUS_LABELS, STATUSES, type BookStatus, type BookSummary, type LibraryBook } from "../shared/types";
 import { localToday, useBookActions, useDetails, useLibrary, useLibraryMap, useSearch, useTrending } from "./data";
@@ -348,7 +348,7 @@ function Tracking({ b }: { b: LibraryBook }) {
   const date = (label: string, value: string | null, key: "startedAt" | "finishedAt") => (
     <label className="bk-field">
       <span className="cx-label">{label}</span>
-      <input className="cx-input" type="date" value={value ?? ""} max={localToday()} onChange={(e) => void act.update(b.key, { [key]: e.target.value || null })} />
+      <DateInput className="cx-input" value={value ?? ""} max={localToday()} onChange={(v) => void act.update(b.key, { [key]: v || null })} />
     </label>
   );
   return (

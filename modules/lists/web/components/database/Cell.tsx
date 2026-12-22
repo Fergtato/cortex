@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { CellValue, DatabaseRow, PropertyDef } from "../../types";
 import type { Store } from "../../store";
 import { ImagePicker } from "../ImagePicker";
-import { Icon } from "@cortex/ui";
+import { DateInput, Icon } from "@cortex/ui";
 import { computedCellValue, formatComputed } from "../../lib/formula";
 import { SelectCell } from "./SelectCell";
 import { StoredImg } from "@cortex/core";
@@ -120,12 +120,7 @@ export function Cell({ dbId, prop, value, store, onChange, row, autoFocus }: Pro
 
     case "date":
       return (
-        <input
-          type="date"
-          className="cell-input cell-date"
-          value={typeof value === "string" ? value : ""}
-          onChange={(e) => onChange(e.target.value || null)}
-        />
+        <DateInput className="cell-input cell-date" aria-label={prop.name} value={typeof value === "string" ? value : ""} onChange={(v) => onChange(v || null)} />
       );
 
     case "url":

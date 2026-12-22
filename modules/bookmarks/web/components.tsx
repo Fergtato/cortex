@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { storedSrc } from "@cortex/core";
 import { LazyIcon } from "@cortex/icons/lazy";
 import { SELECT_COLORS, type SelectColor } from "@cortex/icons/colors";
-import { Icon, type IconName } from "@cortex/ui";
+import { dateLocale, Icon, type IconName } from "@cortex/ui";
 import { KIND_LABELS, normTag, type Category, type Kind } from "../shared/types";
 
 /* Small pieces shared by the Bookmarks views: kind icons, popovers, menus, the tag and collection pickers. */
@@ -60,13 +60,13 @@ export function ago(iso: string | null | undefined): string {
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   if (s < 7 * 86400) return `${Math.floor(s / 86400)}d`;
   const d = new Date(t);
-  return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+  return d.toLocaleDateString(dateLocale(), d.getFullYear() === new Date().getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function longDate(iso: string | null | undefined): string {
   if (!iso) return "";
   const t = Date.parse(iso);
-  return Number.isNaN(t) ? "" : new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  return Number.isNaN(t) ? "" : new Date(t).toLocaleDateString(dateLocale(), { day: "numeric", month: "long", year: "numeric" });
 }
 
 export function bytes(n: number | null | undefined): string {

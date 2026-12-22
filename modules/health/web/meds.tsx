@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatClock, PageFrame, useDialog } from "@cortex/core";
-import { Badge, Button, Icon, Input, Toggle } from "@cortex/ui";
+import { DateInput, dateLocale, Badge, Button, Icon, Input, Toggle } from "@cortex/ui";
 import { addDays, describeSchedule, scheduledOn, WEEKDAYS_SHORT, weekday, type DoseLog, type Medication } from "../shared/types";
 import { Empty, Field, Modal, SectionHead, WeekdayPicker } from "./components";
 import { today, useDoses, useMeds, usePrefs, useWrite } from "./data";
@@ -190,7 +190,7 @@ function MedCard({ m, doses, t, onEdit }: { m: Medication; doses: DoseLog[]; t: 
             {m.dose && <span className="hl-muted"> {m.dose}</span>}
           </strong>
           <span className="hl-muted">{describeSchedule(m, formatClock)}</span>
-          {m.endDate && <span className="hl-muted hl-small">Until {new Date(`${m.endDate}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>}
+          {m.endDate && <span className="hl-muted hl-small">Until {new Date(`${m.endDate}T12:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}</span>}
         </span>
         {a !== null && (
           <span className="hl-medcard__adh" title="Doses taken in the last 30 days">
@@ -301,10 +301,10 @@ function MedDialog({ med, onClose }: { med?: Medication; onClose: () => void }) 
         )}
         <div className="hl-form__grid">
           <Field label="Start (optional)">
-            <input type="date" className="hl-in" value={startDate} onChange={(e) => setStart(e.target.value)} />
+            <DateInput className="hl-in" value={startDate} onChange={setStart} />
           </Field>
           <Field label="End (optional)">
-            <input type="date" className="hl-in" value={endDate} onChange={(e) => setEnd(e.target.value)} />
+            <DateInput className="hl-in" value={endDate} min={startDate || undefined} onChange={setEnd} />
           </Field>
         </div>
         <Field label="Notes">

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, useRouter, type InstanceInfo } from "@cortex/core";
-import { BarChart, Button, Grid, Icon, Panel, RankedBars, Segmented, Stat } from "@cortex/ui";
+import { dateLocale, BarChart, Button, Grid, Icon, Panel, RankedBars, Segmented, Stat } from "@cortex/ui";
 import { isAnime, isCaughtUp, LIBRARY_SORTS, STATUS_LABELS, type LibraryEntry, type MediaType, type TrackStatus, type TypeStats } from "../shared/types";
 import { BASE, entryToMedia, MediaGrid, titlePath } from "./components";
 import { useGenreNames, useLibrary, usePrefs, useStats, useUpcoming } from "./data";
@@ -8,7 +8,7 @@ import { GridSizePref, SortSelect, StreamFilterSelect, useStreaming, type Stream
 import { Frame, UpcomingCard } from "./views";
 
 const hours = (min: number) => (min >= 600 ? `${Math.round(min / 60)}` : (Math.round(min / 6) / 10).toString());
-const monthShort = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString(undefined, { month: "short" });
+const monthShort = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString(dateLocale(), { month: "short" });
 
 type Period = { count: number; minutes: number };
 
@@ -125,7 +125,7 @@ export function StatsPage() {
                     {e.title}
                   </button>
                   <span className="wl-muted">{e.season !== null ? `S${e.season} E${e.episode}` : "Movie"}</span>
-                  <span className="wl-muted wl-small">{new Date(e.watchedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
+                  <span className="wl-muted wl-small">{new Date(e.watchedAt).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}</span>
                 </li>
               ))}
             </ul>

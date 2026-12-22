@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { boolConf, numConf, oneOf, SettingSegmented, SettingSelect, SettingToggle, useFitRows, useRouter, useWidgetChrome, useWidgetSize, useWidgetTitle, WidgetEmpty, WidgetHeader, WidgetSkeleton, type WidgetProps } from "@cortex/core";
-import { Button } from "@cortex/ui";
+import { dateLocale, Button } from "@cortex/ui";
 import "./canvas.css";
 import "./widgets.css";
 import { boardPath, useBoards } from "./data";
@@ -14,7 +14,7 @@ const ago = (iso: string) => {
   if (min < 60) return `${min}m`;
   if (min < 1440) return `${Math.round(min / 60)}h`;
   if (min < 43_200) return `${Math.round(min / 1440)}d`;
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 };
 
 export function RecentBoardsWidget({ widget }: WidgetProps) {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, PageFrame, useDialog } from "@cortex/core";
-import { Badge, Button, Grid, Input, Panel, Segmented } from "@cortex/ui";
+import { uses12Hour, api, PageFrame, useDialog } from "@cortex/core";
+import { dateLocale, Badge, Button, Grid, Input, Panel, Segmented } from "@cortex/ui";
 import { authClient } from "../auth";
 
 interface AdminUser {
@@ -112,7 +112,7 @@ interface DemoAccount {
   lastReset: string | null;
 }
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Never");
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(dateLocale(), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: uses12Hour() }) : "Never");
 
 /** Demo accounts (DEMO_EMAILS): save the data they reset to each night, or reset now. Hidden when none are set. */
 function DemoPanel() {

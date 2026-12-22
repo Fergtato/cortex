@@ -1,4 +1,6 @@
 import type { CellValue, Database, DatabaseRow, PropertyDef } from "../types";
+import { dateLocale } from "@cortex/ui";
+import { uses12Hour } from "@cortex/core";
 
 /**
  * Tiny, safe formula language for computed columns. No eval — a hand-rolled
@@ -397,12 +399,13 @@ function toFormulaValue(
 export function formatComputed(prop: PropertyDef, value: CellValue): string {
   if (value === null || value === undefined) return "";
   if (prop.type === "created_time" || prop.type === "last_edited_time") {
-    return new Date(Number(value)).toLocaleString(undefined, {
+    return new Date(Number(value)).toLocaleString(dateLocale(), {
       year: "numeric",
       month: "short",
       day: "numeric",
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
+      hour12: uses12Hour(),
     });
   }
   if (prop.type === "auto_id") return String(value);

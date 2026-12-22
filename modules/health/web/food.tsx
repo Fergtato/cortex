@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { PageFrame, useRouter } from "@cortex/core";
-import { BarChart, Button, Checkbox, Icon, Input, Segmented } from "@cortex/ui";
+import { dateLocale, BarChart, Button, Checkbox, Icon, Input, Segmented } from "@cortex/ui";
 import { addDays, entryTotals, MEALS, type FoodHit, type MealEntry, type MealId } from "../shared/types";
 import { dayLabel, Field, formatKcal, Modal, NumberInput, Ring, SectionHead } from "./components";
 import { BASE, today, useFoods, useFoodSearch, useMeals, useMealTotals, usePrefs, useRecentFoods, useWrite } from "./data";
@@ -11,7 +11,7 @@ import { BASE, today, useFoods, useFoodSearch, useMeals, useMealTotals, usePrefs
  * from your saved and recent foods, or from Open Food Facts.
  */
 
-const shortDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" });
+const shortDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: "short" });
 
 function MacroBar({ label, value, target, unit = "g" }: { label: string; value: number; target: number | null; unit?: string }) {
   const pct = target ? Math.min(100, (value / target) * 100) : 0;

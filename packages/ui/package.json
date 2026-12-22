@@ -8,7 +8,8 @@
     "./styles.css": "./src/styles.css",
     "./themes/*": "./themes/*",
     "./compat.css": "./src/compat.css",
-    "./tree.css": "./src/tree.css"
+    "./tree.css": "./src/tree.css",
+    "./dates": "./src/dates.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."

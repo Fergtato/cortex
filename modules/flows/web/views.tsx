@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
-import { formatClock, PageFrame, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Badge, Button, Icon, Segmented, Sidebar, Toggle, type IconName } from "@cortex/ui";
+import { uses12Hour, formatClock, PageFrame, useRouter, type ModuleViewProps } from "@cortex/core";
+import { dateLocale, Badge, Button, Icon, Segmented, Sidebar, Toggle, type IconName } from "@cortex/ui";
 import "./flows.css";
 import { sentence, walkOrder } from "../shared/describe";
 import type { Flow, Run, RunStatus } from "../shared/types";
@@ -282,7 +282,7 @@ export function RunList({ runs, loading, empty, compact }: { runs: Run[] | undef
                 <span>{r.error ?? `${t.label}${r.status === "waiting" ? " · waiting" : ""}`}</span>
               </span>
               {!compact && <span className="fl-run__dur">{duration(r.durationMs)}</span>}
-              <span className="fl-run__when" title={new Date(r.startedAt).toLocaleString()}>
+              <span className="fl-run__when" title={new Date(r.startedAt).toLocaleString(dateLocale(), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: uses12Hour() })}>
                 {ago(r.startedAt)}
               </span>
             </button>
@@ -317,7 +317,7 @@ function RunPage({ id }: { id: string }) {
               {STATUS_TEXT[r.status]}
             </Badge>
             <span className="fl-muted">
-              {new Date(r.startedAt).toLocaleString()} · {duration(r.durationMs)}
+              {new Date(r.startedAt).toLocaleString(dateLocale(), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: uses12Hour() })} · {duration(r.durationMs)}
             </span>
           </span>
         </div>

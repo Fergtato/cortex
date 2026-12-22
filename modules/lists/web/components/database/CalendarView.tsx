@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Database, DatabaseRow, DatabaseView } from "../../types";
 import type { Store } from "../../store";
+import { dateLocale } from "@cortex/ui";
 
 interface Props {
   db: Database;
@@ -72,7 +73,7 @@ export function CalendarView({ db, store, rows, view, lockSchema, minimal }: Pro
     byDate.set(key, [...(byDate.get(key) ?? []), row]);
   }
 
-  const monthLabel = first.toLocaleDateString(undefined, {
+  const monthLabel = first.toLocaleDateString(dateLocale(), {
     month: "long",
     year: "numeric",
   });

@@ -1,5 +1,6 @@
 import { currencyDigits } from "../shared/money";
 import type { Account, ImportBalance, ImportRow } from "../shared/types";
+import { dateLocale } from "@cortex/ui";
 
 /*
  * CSV import logic, kept apart from the UI: parse the file, recognise known
@@ -422,7 +423,7 @@ export function applyMapping(rows: string[][], m: Mapping, accounts: Account[], 
 
 const monthName = (month: string) => {
   const [y, mo] = month.split("-").map(Number);
-  return new Date(y, mo - 1, 1).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  return new Date(y, mo - 1, 1).toLocaleDateString(dateLocale(), { month: "short", year: "numeric" });
 };
 
 /**
