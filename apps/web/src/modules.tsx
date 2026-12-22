@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ActionRegistryProvider, EmbedRegistryProvider, WidgetRegistryProvider, type CortexModule } from "@cortex/core";
+import { bookmarksModule } from "@cortex/module-bookmarks/web";
 import { booksModule } from "@cortex/module-books/web";
 import { calendarModule } from "@cortex/module-calendar/web";
 import { canvasModule } from "@cortex/module-canvas/web";
@@ -17,7 +18,7 @@ import { PLACEHOLDER_MODULES } from "./placeholders";
  * entry here (its server half goes in apps/server/src/modules.ts).
  * Apps not built yet are placeholders (`placeholders.tsx`) at the end.
  */
-export const MODULES: CortexModule[] = [homeModule, notesModule, listsModule, calendarModule, financeModule, watchlistModule, booksModule, recipesModule, canvasModule, ...PLACEHOLDER_MODULES];
+export const MODULES: CortexModule[] = [homeModule, notesModule, listsModule, calendarModule, financeModule, watchlistModule, booksModule, recipesModule, canvasModule, bookmarksModule, ...PLACEHOLDER_MODULES];
 
 export const HOME_ID = homeModule.id;
 
