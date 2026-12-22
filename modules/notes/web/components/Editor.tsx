@@ -26,6 +26,10 @@ import { Tabs, Tab } from "./editor/Tabs";
 import { TableControls } from "./editor/TableControls";
 import { Structure } from "./editor/Structure";
 import { BlockHandle } from "./editor/BlockHandle";
+import { CodeBlock } from "./editor/CodeBlock";
+import { Callout } from "./editor/Callout";
+import { FileBlock, VideoEmbed } from "./editor/Media";
+import { MathBlock, MathInline, TableOfContents, Underline } from "./editor/Extras";
 import { SlashCommands } from "./editor/SlashCommands";
 import type { BlockHost } from "./editor/blocks";
 import { PageMentionNode, PageMentions, type MentionHost, type MentionTarget } from "./editor/PageMention";
@@ -108,7 +112,15 @@ export function Editor({
   // in a non-editable state.
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ dropcursor: { color: "var(--focus)", width: 2, class: "nx-dropcursor" } }),
+      StarterKit.configure({ codeBlock: false, dropcursor: { color: "var(--focus)", width: 2, class: "nx-dropcursor" } }),
+      CodeBlock,
+      Underline,
+      Callout,
+      VideoEmbed,
+      FileBlock,
+      TableOfContents,
+      MathBlock,
+      MathInline,
       TaskList,
       TaskItem.configure({ nested: true }),
       SubpageLink,
