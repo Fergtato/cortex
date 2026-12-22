@@ -309,6 +309,9 @@ its last commit if you need to look something up.
   UI is filtered out. Its SVG is HTML in a foreignObject. html-to-image
   skips filters and styles on SVG children, so export hides SVG chrome and
   inlines paint on every shape: new SVG chrome must join the `UI` selector.
+  The page may only fetch its own origin, so pictures from other sites
+  (video posters, image links) come through `GET /canvas/image`
+  (`ctx.outbound`, raster only) as data URLs for the export.
   "Turn into shapes" handles flowcharts only:
   nodes, links and subgraphs come from Mermaid's parse, positions from a
   hidden render (`flowchartToShapes`).
@@ -406,7 +409,11 @@ its last commit if you need to look something up.
   accounts, and drops host/cookie headers. Runs and notifications are kept
   30 days, ≤1000 runs per person. The advanced editor is its own lazy chunk
   (`web/advanced/Canvas.tsx`); notification toasts poll every 30 s while the
-  tab is visible; templates in `web/templates.ts`.
+  tab is visible; templates in `web/templates.ts`. Other apps run flows
+  through the `flows.list` / `flows.run` actions (`web/actions.ts`); the
+  dashboard Action button's "Run a flow" uses them. Portalled pickers
+  bubble React events to the canvas, so its pointer handlers ignore
+  targets outside the stage.
 - **Bookmarks** (`modules/bookmarks`): `bookmarks_items` (unique per person
   on `url_key = urlKey()`; saving again merges tags and collections),
   `bookmarks_categories` (one level via `parent_id`),
@@ -422,7 +429,9 @@ its last commit if you need to look something up.
   yt-dlp (`server/ytdlp.ts`): `execFile`, no shell, fixed args,
   `--ignore-config`, no cookies/plugins/cache, `--use-extractors` limited
   to the site's (the `VIDEO_HOSTS` allowlist; never the generic extractor),
-  ≤720p mp4, size cap and timeout from `VIDEO_DOWNLOAD_MAX_MB` (300) /
+  ≤720 on the short side (`-S vcodec:h264,res:720…`: portrait videos
+  are 1280 tall, and TikTok's 720p is H.265, which browsers can't all
+  play), size cap and timeout from `VIDEO_DOWNLOAD_MAX_MB` (300) /
   `VIDEO_DOWNLOAD_TIMEOUT_S` (900), refused for demo accounts. The image
   installs `yt-dlp-core` and `ffmpeg` (~207 MB; `--build-arg
   VIDEO_TOOLS=false` leaves them out; `YTDLP_PATH`, `FFMPEG_PATH`).
@@ -487,6 +496,14 @@ its last commit if you need to look something up.
 - **Time format**: `UserSettings.timeFormat` (auto/12/24, Appearance).
   Format clock times with `formatClock()` / `formatHour()` from core; the
   shell sets the format on render.
+- **Date order**: `UserSettings.dateOrder` (day first by default, or month
+  first; Appearance), held in `@cortex/ui` `dates.ts` and set by the shell.
+  Format dates with `toLocaleDateString(dateLocale(), …)`, never
+  `undefined` (the browser's language: an en-US system gave "Dec 22"); add
+  `hour12: uses12Hour()` when a string has a time. Date fields are
+  `DateInput` / `DateField` from `@cortex/ui`, never `<input type="date">`
+  (it follows the browser's language too). Shared code imports
+  `@cortex/ui/dates`.
 - **Sidebar**: the topbar toggle (Ctrl+\) hides it on wide screens,
   remembered per device (`cortex.sidebarHidden`); narrow screens open it
   as an overlay. Pages must keep `.cx-top` as the toggle's next sibling.
@@ -515,6 +532,8 @@ its last commit if you need to look something up.
 - **Icon picker** (`packages/icons/src/IconPicker.tsx`, lazy): an xl modal
   with categories (`categories.ts`), ranked search with synonyms, recents in
   localStorage `cortex.recentIcons`, and its own colour swatches (`.ip-swatch`).
+  The grid is virtual (only rows in view render, `--ip-cell` sets the
+  minimum cell) and cells are memoised: keep hover from re-rendering it.
 - **Backup.** Every module with data declares `CortexModule.backup`
   (`useBackup`, `fromV0`, `describe`). The shell's Settings → Backup builds
   one v2 file across modules and imports v0/v2 files.
