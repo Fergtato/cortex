@@ -23,6 +23,7 @@
 .wl-conn__msg.is-bad { color: var(--negative); }
 .wl-conn__field { display: flex; flex-direction: column; gap: var(--space-1); }
 .wl-conn__field > .cx-label { color: var(--ink-300); }
+.wl-conn .cx-toggle { text-align: left; }
 .wl-conn__divider { height: 1px; background: var(--line-100, var(--line-200)); border: 0; margin: 0; }
 .wl-conn__facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); margin: 0; font-size: 13px; }
 .wl-conn__facts dt { color: var(--ink-300); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }

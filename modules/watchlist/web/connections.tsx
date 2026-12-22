@@ -246,7 +246,7 @@ function JellyfinCard({ info }: { info: JellyfinInfo | null }) {
       setKey("");
       setUsers(null);
       await refresh();
-      return info && !patch.userId ? { tone: "ok", text: "Saved." } : { tone: "ok", text: "Connected. Syncing now." };
+      return { tone: "ok", text: info ? "Saved." : "Connected." };
     });
   const sync = () =>
     run("sync", async () => {
