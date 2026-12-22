@@ -8,6 +8,7 @@ import { libApi, markWatched, useCollection, useDetails, useEntryMap, useEvents,
 import { ago, fmtDate, fmtRuntime, releaseLabel, todayIso as today } from "./format";
 import { TrailerModal } from "./player";
 import { Frame } from "./views";
+import { SeerrRequest } from "./seerr";
 
 export function DetailPage({ type, id }: { type: MediaType; id: number }) {
   const q = useDetails(type, id);
@@ -136,6 +137,7 @@ function Detail({ d }: { d: MediaDetails }) {
               <Button variant={queue.queued ? "primary" : "secondary"} icon={queue.queued ? "check" : "plus"} aria-pressed={queue.queued} disabled={queue.busy} onClick={queue.toggle} title={queue.queued ? "Remove from Up next" : "Add to Up next"}>
                 Up next
               </Button>
+              <SeerrRequest type={d.mediaType} id={d.id} />
               <span className="wl-links">
                 {d.imdbId && (
                   <a className="cx-btn cx-btn--ghost cx-btn--sm" href={`https://www.imdb.com/title/${d.imdbId}/`} target="_blank" rel="noreferrer">

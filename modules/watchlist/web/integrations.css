@@ -1,0 +1,49 @@
+/* Watchlist ↔ media servers: Plex import progress, connection settings, Seerr status. */
+
+/* ---- task progress */
+.wl-task { max-width: 640px; }
+.wl-task .cx-meter__ticks span { transition: background-color var(--dur-2, .2s) var(--ease-out, ease-out); }
+/* Total not known yet: a soft sweep across the ticks. */
+.wl-task--busy .cx-meter__ticks span { animation: wl-tick 1.4s var(--ease-in-out, ease-in-out) infinite; }
+.wl-task--busy .cx-meter__ticks span:nth-child(4n + 2) { animation-delay: .1s; }
+.wl-task--busy .cx-meter__ticks span:nth-child(4n + 3) { animation-delay: .2s; }
+.wl-task--busy .cx-meter__ticks span:nth-child(4n + 4) { animation-delay: .3s; }
+@keyframes wl-tick { 0%, 100% { background: var(--line-200); } 50% { background: var(--line-300); } }
+.wl-pulse { animation: wl-pulse 1.6s var(--ease-in-out, ease-in-out) infinite; }
+@keyframes wl-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+
+/* ---- settings: connection cards */
+.wl-conn { display: flex; flex-direction: column; gap: var(--space-4); }
+.wl-conn__status { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-height: 22px; }
+.wl-conn__status .wl-muted { font-size: 12px; }
+.wl-conn__form { display: grid; gap: var(--space-3); }
+.wl-conn__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.wl-conn__msg { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-300); }
+.wl-conn__msg.is-ok { color: var(--positive); }
+.wl-conn__msg.is-bad { color: var(--negative); }
+.wl-conn__field { display: flex; flex-direction: column; gap: var(--space-1); }
+.wl-conn__field > .cx-label { color: var(--ink-300); }
+.wl-conn .cx-toggle { text-align: left; }
+.wl-conn__divider { height: 1px; background: var(--line-100, var(--line-200)); border: 0; margin: 0; }
+.wl-conn__facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); margin: 0; font-size: 13px; }
+.wl-conn__facts dt { color: var(--ink-300); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+.wl-conn__facts dd { margin: 0; color: var(--ink-100); min-width: 0; overflow-wrap: anywhere; }
+
+/* ---- Seerr on the detail page and the peek */
+.wl-seerr { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.wl-seerr__state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-300); white-space: nowrap; }
+.wl-seerr__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-300); flex: none; }
+.wl-seerr__state[data-state="available"] .wl-seerr__dot { background: var(--positive); }
+.wl-seerr__state[data-state="partial"] .wl-seerr__dot,
+.wl-seerr__state[data-state="processing"] .wl-seerr__dot,
+.wl-seerr__state[data-state="pending"] .wl-seerr__dot { background: var(--accent); }
+.wl-seerr__state[data-state="declined"] .wl-seerr__dot,
+.wl-seerr__state[data-state="failed"] .wl-seerr__dot,
+.wl-seerr__state[data-state="blocked"] .wl-seerr__dot { background: var(--negative); }
+.wl-seerr__state a { color: inherit; text-decoration: underline; text-decoration-color: var(--line-300); text-underline-offset: 2px; }
+.wl-seerr__state a:hover { color: var(--ink-100); }
+.wl-seerr__err { font-size: 12px; color: var(--negative); }
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-task--busy .cx-meter__ticks span, .wl-pulse { animation: none; }
+}

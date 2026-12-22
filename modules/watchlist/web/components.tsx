@@ -7,6 +7,7 @@ import { StreamBadge } from "./availability";
 import { libApi, markWatched, useConfig, useDetails, useEntryMap, useGenreNames, useLibMutation, useLibrary, useQueueToggle, useReleases, useWatchedFilter } from "./data";
 import { fmtDateShort, fmtRuntime, releaseLabel, todayIso } from "./format";
 import { TrailerModal } from "./player";
+import { SeerrRequest } from "./seerr";
 
 export const BASE = "/watchlist";
 export const titlePath = (m: { mediaType: MediaType; id: number }) => `${BASE}/${m.mediaType}/${m.id}`;
@@ -403,6 +404,7 @@ export function PeekModal({ media, onClose }: { media: MediaSummary; onClose: ()
                 Trailer
               </Button>
             )}
+            <SeerrRequest type={media.mediaType} id={media.id} />
           </div>
         </div>
         {lists && <QuickAddMenu media={media} entry={entry} anchor={lists} onClose={() => setLists(null)} />}
