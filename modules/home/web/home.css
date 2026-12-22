@@ -138,7 +138,8 @@
 .dash-start__head p { margin: 0; color: var(--ink-300); font: var(--text-body-sm); }
 .dash-start__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3); }
 .dash-start__foot { display: flex; align-items: center; justify-content: space-between; }
-.dash-start__count { display: none; }
+.dash-start--welcome { margin: 0; padding-top: var(--space-2); }
+.dash-start__note { margin: 0; font: var(--text-body-sm); color: var(--ink-300); }
 .dash-template {
   display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); text-align: left;
   border: 1px solid var(--line-200) !important; border-radius: var(--radius-md); background: var(--bg-300) !important;

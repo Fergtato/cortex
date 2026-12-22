@@ -264,7 +264,7 @@ export function DashboardView({ dash, store, crumbs }: Props) {
     <PageFrame crumbs={crumbs} actions={actions} canvas="plain">
       <div className={`home-root dash-view dash-${dash.sizing}${editing ? " is-editing" : ""}${selected ? " has-inspector" : ""}`} data-bg={bg}>
         {empty && !editing ? (
-          <DashboardEmpty dash={dash} commit={commit} onAdd={() => setGallery({})} />
+          <DashboardEmpty commit={commit} onAdd={() => setGallery({})} />
         ) : (
           <DashboardGrid
             dash={dash}

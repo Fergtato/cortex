@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { newId, PageFrame, useRouter, type CortexModule, type ModuleViewProps } from "@cortex/core";
-import { Button, Grid, Panel, Sidebar } from "@cortex/ui";
+import { PageFrame, useRouter, type CortexModule, type ModuleViewProps } from "@cortex/core";
+import { Button, Sidebar } from "@cortex/ui";
 import "./home.css";
 import { useDashStore, type DashStore } from "./store";
 import { buildDashRoutes } from "./routes";
@@ -9,6 +9,8 @@ import { DashboardView } from "./components/DashboardView";
 import { HOME_WIDGETS } from "./widgets";
 import { homeBackup } from "./backup";
 import { DashContext } from "./context";
+import { TemplatePicker } from "./components/DashboardEmpty";
+import type { Dashboard } from "./types";
 
 /*
  * Home: customisable dashboards that pull widgets from every module. `/` shows
@@ -112,25 +114,23 @@ function HomeSidebar({ subpath }: ModuleViewProps) {
   );
 }
 
-/** First-run: a short intro and a starter dashboard (clock + a note). */
-function Welcome({ onCreate }: { onCreate: () => void }) {
+/** First-run: pick a starter dashboard (or a blank one). */
+function Welcome({ onCreate }: { onCreate: (init: Partial<Dashboard>) => void }) {
   return (
     <PageFrame crumbs={["Home"]} title="Welcome to Cortex" subtitle="Home brings widgets from all your apps onto dashboards you arrange.">
-      <Grid>
-        <Panel span={8} label="Get started">
-          <div className="dash-welcome">
-            <p>Create a dashboard, then press Edit to add widgets: clocks, notes, list views, metrics, habit trackers, charts and live data from your connected APIs.</p>
-            <div>
-              <Button variant="primary" icon="plus" bracket onClick={onCreate}>
-                Create dashboard
-              </Button>
-            </div>
-          </div>
-        </Panel>
-        <Panel span={4} label="Moving from Cortex v0?">
-          <p className="dash-welcome-note">Import your v0 backup in Settings, Backup. Pages, lists and dashboards come across together.</p>
-        </Panel>
-      </Grid>
+      <div className="dash-start dash-start--welcome">
+        <div className="dash-start__head">
+          <span className="cx-label">Your first dashboard</span>
+          <h2>Pick a starting point</h2>
+          <p>Every widget can be moved, resized, restyled or swapped afterwards. Make as many dashboards as you like.</p>
+        </div>
+        <TemplatePicker
+          blankHint="An empty grid to fill from the gallery."
+          onBlank={() => onCreate({ name: "Home" })}
+          onPick={(t, widgets) => onCreate({ name: t.name, icon: t.icon, columns: 12, rows: 8, sizing: "fit", widgets })}
+        />
+        <p className="dash-start__note">Moving from Cortex v0? Import your backup in Settings, Backup: pages, lists and dashboards come across together.</p>
+      </div>
     </PageFrame>
   );
 }
@@ -166,25 +166,7 @@ function HomePage({ subpath }: ModuleViewProps) {
   if (!dash) {
     if (store.dashboards.length === 0) {
       return (
-        <Welcome
-          onCreate={() =>
-            store.createDashboard({
-              name: "Today",
-              widgets: [
-                { id: newId(), type: "clock", x: 0, y: 0, w: 4, h: 3, config: { h24: true, seconds: false, date: true } },
-                {
-                  id: newId(),
-                  type: "text",
-                  x: 4,
-                  y: 0,
-                  w: 8,
-                  h: 3,
-                  config: { text: "Press Edit to arrange this dashboard and add widgets from your apps.", align: "left", valign: "top", size: "m", color: null },
-                },
-              ],
-            })
-          }
-        />
+        <Welcome onCreate={(init) => store.createDashboard(init)} />
       );
     }
     return (
