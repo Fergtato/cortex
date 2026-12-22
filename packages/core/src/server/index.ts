@@ -52,7 +52,7 @@ export interface ServerContext {
 }
 
 export interface OutboundInit {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: string;
   timeoutMs?: number;
   signal?: AbortSignal;
