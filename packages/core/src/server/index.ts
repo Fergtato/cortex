@@ -47,6 +47,8 @@ export interface ServerContext {
   events: EventBus;
   /** Every module's triggers and actions (Flows reads this; other modules rarely need it). */
   automation: AutomationCatalog;
+  /** Whether a person is a shared demo account (DEMO_EMAILS), for work outside a request. */
+  isDemo: (userId: string) => Promise<boolean>;
 }
 
 export interface OutboundInit {
@@ -132,6 +134,17 @@ export interface CortexServerModule {
   triggers?: TriggerDef[];
   /** Things a flow can make this module do. */
   automationActions?: AutomationActionDef[];
+  /** People with an enabled automation starting from a trigger type (Flows answers; see `AutomationCatalog.watchers`). */
+  automationWatchers?: (ctx: ServerContext, type: string) => Promise<string[]>;
+  /**
+   * Public routes, mounted at `/api/<id>/hook` before the session check and
+   * the Origin check (webhooks from other services). The module must
+   * authenticate every request itself (a long random secret in the path);
+   * bodies are capped at 64 KB and each address is rate-limited.
+   */
+  hooks?: (ctx: ServerContext) => Hono;
+  /** Called once at boot after migrations (subscriptions to `ctx.events`). Returns an optional stop function. */
+  start?: (ctx: ServerContext) => void | (() => void);
 }
 
 /**

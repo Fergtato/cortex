@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { forUser, newId, rowsWhere, trash, type AppEnv, type JobDef, type ServerContext, type TriggerDef } from "@cortex/core/server";
+import { forUser, newId, rowsWhere, trash, type AppEnv, type JobDef, type ServerContext } from "@cortex/core/server";
 import type { MediaType } from "../shared/types";
 import { JELLYFIN_INTERVALS, type IntegrationsState, type JellyfinInfo, type PlexTask, type SeerrState, type TaskProgress } from "../shared/integrations";
 import { applyPlan, planWatches, type HistoryDeps, type WatchPlan } from "./history";
@@ -47,36 +47,6 @@ export const connectionsMigration = {
       .execute();
   },
 };
-
-/** Flows triggers. Fired for watches that just happened (logged by hand or by a Jellyfin sync), never for a bulk import. */
-export const watchTriggers: TriggerDef[] = [
-  {
-    type: "watchlist.movie_watched",
-    label: "Movie watched",
-    description: "A movie was logged as watched in Watchlist or synced from Jellyfin.",
-    outputs: [
-      { key: "title", label: "Title", type: "text" },
-      { key: "tmdbId", label: "TMDB id", type: "number" },
-      { key: "watchedAt", label: "Watched at", type: "date" },
-      { key: "source", label: "Source (cortex or jellyfin)", type: "text" },
-      { key: "url", label: "Link", type: "text" },
-    ],
-  },
-  {
-    type: "watchlist.episode_watched",
-    label: "Episode watched",
-    description: "An episode was logged as watched in Watchlist or synced from Jellyfin.",
-    outputs: [
-      { key: "title", label: "Show", type: "text" },
-      { key: "tmdbId", label: "TMDB id", type: "number" },
-      { key: "season", label: "Season", type: "number" },
-      { key: "episode", label: "Episode", type: "number" },
-      { key: "watchedAt", label: "Watched at", type: "date" },
-      { key: "source", label: "Source (cortex or jellyfin)", type: "text" },
-      { key: "url", label: "Link", type: "text" },
-    ],
-  },
-];
 
 type Kind = "seerr" | "jellyfin" | "plex";
 

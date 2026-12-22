@@ -3,9 +3,10 @@ import type { Kysely } from "kysely";
 import { z } from "zod";
 import type { AppEnv, CortexServerModule, ServerContext } from "@cortex/core/server";
 import { DAY, ID, itemBulk, itemCreate, itemMove, itemPatch, labelCreate, labelPatch, sectionCreate, sectionPatch } from "../shared/schema";
-import type { SmartView } from "../shared/types";
+import type { ListItem, SmartView } from "../shared/types";
 import { ListsError, listsService, T } from "./service";
 import { imageRoutes } from "./images";
+import { itemEvents, listsActions, listsTriggers, type ItemEvent } from "./automation";
 
 /*
  * Lists. One row per list or folder (`lists_lists`; an advanced list's
@@ -130,7 +131,7 @@ const TODAY = z.object({ today: DAY });
 
 function routes(ctx: ServerContext) {
   const app = new Hono<AppEnv>();
-  const svc = (c: Context<AppEnv>) => listsService(ctx.db, c.get("userId"));
+  const svc = (c: Context<AppEnv>) => listsService(ctx.db, c.get("userId"), itemEvents(ctx, c.get("userId")));
 
   // Every route parses its body with the shared schemas, then calls the service.
   const body = async <S extends z.ZodType>(c: Context<AppEnv>, schema: S): Promise<z.infer<S>> => {
@@ -202,7 +203,10 @@ function routes(ctx: ServerContext) {
   });
   app.post("/items/bulk", async (c) => {
     const b = await body(c, itemBulk);
-    const r = await ctx.db.transaction().execute((trx) => listsService(trx, c.get("userId")).bulkItems(b));
+    const heard: [ItemEvent, ListItem][] = [];
+    const r = await ctx.db.transaction().execute((trx) => listsService(trx, c.get("userId"), (e, it) => heard.push([e, it])).bulkItems(b));
+    const emit = itemEvents(ctx, c.get("userId"));
+    for (const [e, it] of heard) emit(e, it);
     return c.json(r);
   });
   app.post("/items/move", async (c) => {
@@ -252,4 +256,6 @@ export const listsServer: CortexServerModule = {
   routes,
   agenda: (ctx, userId, range) => listsService(ctx.db, userId).agenda(range),
   search: (ctx, userId, q, limit) => listsService(ctx.db, userId).search(q, limit),
+  triggers: listsTriggers,
+  automationActions: listsActions,
 };

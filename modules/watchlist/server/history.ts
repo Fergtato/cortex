@@ -190,8 +190,9 @@ export async function planWatches(ctx: ServerContext, deps: HistoryDeps, uid: st
 /** Flows events, for watches that just happened (never a bulk backfill). At most `cap` per run. */
 export function emitWatched(ctx: ServerContext, uid: string, items: { type: MediaType; tmdbId: number; title: string; season?: number; episode?: number; watchedAt: string }[], source: string, cap = 25) {
   for (const it of items.slice(0, cap)) {
-    if (it.type === "movie") ctx.events.emit(uid, "watchlist.movie_watched", { title: it.title, tmdbId: it.tmdbId, watchedAt: it.watchedAt, source, url: `/watchlist/movie/${it.tmdbId}` });
-    else ctx.events.emit(uid, "watchlist.episode_watched", { title: it.title, tmdbId: it.tmdbId, season: it.season ?? 0, episode: it.episode ?? 0, watchedAt: it.watchedAt, source, url: `/watchlist/tv/${it.tmdbId}` });
+    // Same shape as automation.ts's movieWatched / episodesWatched (Flows reads these keys).
+    if (it.type === "movie") ctx.events.emit(uid, "watchlist.movie_watched", { title: it.title, tmdbId: it.tmdbId, rewatch: false, watchedAt: it.watchedAt, source, url: `/watchlist/movie/${it.tmdbId}` });
+    else ctx.events.emit(uid, "watchlist.episode_watched", { title: it.title, tmdbId: it.tmdbId, season: it.season ?? 0, episode: it.episode ?? 0, label: `S${it.season ?? 0} E${it.episode ?? 0}`, watchedAt: it.watchedAt, source, url: `/watchlist/tv/${it.tmdbId}` });
   }
 }
 

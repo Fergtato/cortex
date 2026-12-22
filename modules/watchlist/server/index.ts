@@ -7,8 +7,9 @@ import { isAnime, MOVIE_TO_TV, TV_TO_MOVIE } from "../shared/types";
 import type { SearchHit } from "@cortex/core/server";
 import { similarity, variants } from "./fuzzy";
 import { extraRoutes } from "./extras";
-import { emitWatched, type HistoryDeps } from "./history";
-import { connectionsMigration, integrationRoutes, jellyfinJob, seerrOnWatchlisted, watchTriggers } from "./integrations";
+import { type HistoryDeps } from "./history";
+import { connectionsMigration, integrationRoutes, jellyfinJob, seerrOnWatchlisted } from "./integrations";
+import { added, episodesWatched, movieWatched, releaseJob, watchlistTriggers } from "./automation";
 import { airedEpisodeCount, TMDB_IMAGE_BASE, TmdbError, tmdbGet, toDetails, toEpisode, toPaged, toPerson, toProviders, TTL } from "./tmdb";
 
 /*
@@ -558,10 +559,15 @@ function routes(ctx: ServerContext) {
       const uid = c.get("userId");
       const entry = await upsertEntry(ctx, uid, type, id, b.data.status);
       if (b.data.status === "watchlist") void seerrOnWatchlisted(ctx, uid, type, id);
+      if (entry.addedAt === entry.updatedAt) added(ctx, uid, { mediaType: type, tmdbId: id, title: entry.title, status: entry.status, releaseDate: entry.releaseDate });
       if (type === "movie" && b.data.status === "completed") {
         const u = forUser(ctx.db, uid);
         const has = await u.selectFrom(T.events).select("id").where("media_type", "=", "movie").where("tmdb_id", "=", id).limit(1).execute();
-        if (!has.length) await u.insertInto(T.events, { id: newId(), media_type: "movie", tmdb_id: id, season: null, episode: null, watched_at: now(), runtime: entry.runtime }).execute();
+        if (!has.length) {
+          const at = now();
+          await u.insertInto(T.events, { id: newId(), media_type: "movie", tmdb_id: id, season: null, episode: null, watched_at: at, runtime: entry.runtime }).execute();
+          movieWatched(ctx, uid, { tmdbId: id, title: entry.title, rewatch: false, at });
+        }
       }
       // Watched or stopped leaves the queue.
       if ((b.data.status === "completed" || b.data.status === "dropped") && entry.queuePos !== null) {
@@ -582,8 +588,9 @@ function routes(ctx: ServerContext) {
       const u = forUser(ctx.db, uid);
       const has: any = await u.selectFrom(T.entries).select("status").where("media_type", "=", type).where("tmdb_id", "=", id).executeTakeFirst();
       if (!has) {
-        await upsertEntry(ctx, uid, type, id, "watchlist");
+        const e = await upsertEntry(ctx, uid, type, id, "watchlist");
         void seerrOnWatchlisted(ctx, uid, type, id);
+        added(ctx, uid, { mediaType: type, tmdbId: id, title: e.title, status: e.status, releaseDate: e.releaseDate });
       }
       const last: any = await u.selectFrom(T.entries).select((eb: any) => eb.fn.max("queue_pos").as("m")).executeTakeFirst();
       await u.updateTable(T.entries).set({ queue_pos: num(last?.m) + 1 }).where("media_type", "=", type).where("tmdb_id", "=", id).execute();
@@ -653,13 +660,17 @@ function routes(ctx: ServerContext) {
       const u = forUser(ctx.db, uid);
       const body = await c.req.json().catch(() => ({}));
       let entry: any = await u.selectFrom(T.entries).selectAll().where("media_type", "=", type).where("tmdb_id", "=", id).executeTakeFirst();
-      if (!entry) entry = await upsertEntry(ctx, uid, type, id, type === "movie" ? "completed" : "watching");
+      if (!entry) {
+        entry = await upsertEntry(ctx, uid, type, id, type === "movie" ? "completed" : "watching");
+        added(ctx, uid, { mediaType: type, tmdbId: id, title: entry.title, status: entry.status, releaseDate: entry.releaseDate });
+      }
       const runtime = num(entry.runtime);
       const at = typeof body.watchedAt === "string" && !Number.isNaN(Date.parse(body.watchedAt)) ? new Date(body.watchedAt).toISOString() : now();
       if (type === "movie") {
+        const prior = await u.selectFrom(T.events).select("id").where("media_type", "=", "movie").where("tmdb_id", "=", id).limit(1).execute();
         await u.insertInto(T.events, { id: newId(), media_type: "movie", tmdb_id: id, season: null, episode: null, watched_at: at, runtime }).execute();
+        movieWatched(ctx, uid, { tmdbId: id, title: entry.title, rewatch: prior.length > 0, at });
         await u.updateTable(T.entries).set({ status: "completed", queue_pos: null, updated_at: now() }).where("media_type", "=", "movie").where("tmdb_id", "=", id).execute();
-        emitWatched(ctx, uid, [{ type: "movie", tmdbId: id, title: entry.title, watchedAt: at }], "cortex");
         return c.json({ ok: true });
       }
       const b = episodesBody.safeParse(body);
@@ -679,7 +690,7 @@ function routes(ctx: ServerContext) {
         await u.insertInto(T.events, { id: newId(), media_type: "tv", tmdb_id: id, season: e.season, episode: e.episode, watched_at: at, runtime: length }).execute();
       }
       await recomputeTv(ctx, uid, id);
-      emitWatched(ctx, uid, b.data.episodes.map((e) => ({ type: "tv" as const, tmdbId: id, title: entry.title, season: e.season, episode: e.episode, watchedAt: at })), "cortex");
+      episodesWatched(ctx, uid, { tmdbId: id, title: entry.title, at, episodes: b.data.episodes });
       return c.json({ ok: true });
     }),
   );
@@ -713,6 +724,7 @@ function routes(ctx: ServerContext) {
       const watched = new Set(((await u.selectFrom(T.events).select(["season", "episode"]).where("media_type", "=", "tv").where("tmdb_id", "=", id).execute()) as any[]).map((e) => `${e.season}x${e.episode}`));
       const day = today();
       let added = 0;
+      const logged: { season: number; episode: number }[] = [];
       const t = now();
       for (const s of d.seasons) {
         if (s.seasonNumber <= 0 || (onlySeason !== null && s.seasonNumber !== onlySeason) || (upTo !== null && s.seasonNumber > upTo)) continue;
@@ -721,9 +733,11 @@ function routes(ctx: ServerContext) {
           if (!e.air_date || e.air_date > day || watched.has(`${s.seasonNumber}x${e.episode_number}`)) continue;
           await u.insertInto(T.events, { id: newId(), media_type: "tv", tmdb_id: id, season: s.seasonNumber, episode: e.episode_number, watched_at: t, runtime: e.runtime ?? entry.runtime }).execute();
           added++;
+          logged.push({ season: s.seasonNumber, episode: e.episode_number });
         }
       }
       await recomputeTv(ctx, uid, id);
+      if (logged.length) episodesWatched(ctx, uid, { tmdbId: id, title: entry.title, at: t, episodes: logged });
       return c.json({ added });
     }),
   );
@@ -1029,4 +1043,19 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   }));
 }
 
-export const watchlistServer: CortexServerModule = { id: "watchlist", migrations, routes, agenda, search, jobs: [jellyfinJob(historyDeps)], triggers: watchTriggers };
+export const watchlistServer: CortexServerModule = {
+  id: "watchlist",
+  migrations,
+  routes,
+  agenda,
+  search,
+  triggers: watchlistTriggers,
+  jobs: [
+    jellyfinJob(historyDeps),
+    releaseJob({
+      details,
+      hasKey: async (ctx) => !!(await tmdbKey(ctx)),
+      season: async (ctx, id, season) => ((await tmdb<any>(ctx, `/tv/${id}/season/${season}`, {}, TTL.details)).episodes ?? []).map((e: any) => ({ episode: e.episode_number, name: e.name ?? "", airDate: e.air_date ?? null })),
+    }),
+  ],
+};
