@@ -522,3 +522,4 @@ button.bm-chip:hover { border-color: var(--line-300); color: var(--ink-100); }
 
 /* links styled as buttons (open, download, original) */
 a.cx-btn { text-decoration: none; }
+@media (hover: none) { .bm-add__foot .cx-kbd { display: none; } }
