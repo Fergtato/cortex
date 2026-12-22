@@ -327,7 +327,6 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   font-family: var(--font-sans); color: var(--ink-100); animation: cx-pop var(--dur-2) var(--ease-out) both;
 }
 .dash-icon-wrap { position: relative; }
-.dash-icon-wrap .icon-picker { position: absolute; right: 0; top: calc(100% + 4px); z-index: 960; }
 
 /* ======================================================= gallery */
 .wg-gallery-scrim {
@@ -621,17 +620,9 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line);
 }
 
-/* icon picker opened from inside a scrolling widget-config popover would be
-   clipped — surface it as a fixed overlay instead */
+/* wraps the icon button in the action widget's settings (the picker is a modal) */
 .dw-icon-modal {
   position: relative;
-}
-.dw-icon-modal .icon-picker {
-  position: fixed;
-  top: 14%;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 120;
 }
 
 /* metric */

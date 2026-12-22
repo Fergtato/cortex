@@ -216,7 +216,7 @@ export function DashboardView({ dash, store, crumbs }: Props) {
         e.preventDefault();
         redo();
       } else if (e.key === "Escape" && !e.defaultPrevented) {
-        if (document.querySelector(".cx-dialog-scrim, .icon-picker")) return;
+        if (document.querySelector(".cx-dialog-scrim")) return;
         if (selectedId) setSelectedId(null);
         else if (!typing(e.target)) setEditing(false);
       }

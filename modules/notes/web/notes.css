@@ -939,7 +939,6 @@
 .notes-top-actions { display: inline-flex; align-items: center; gap: 2px; }
 .notes-top-actions .cx-btn[aria-pressed="true"] { color: var(--accent); background: var(--bg-300); }
 .notes-top-picker { display: inline-flex; }
-.notes-top-picker .icon-picker { top: calc(100% + 4px); left: auto; right: 0; max-width: calc(100vw - 32px); }
 .notes-badge { font: var(--text-label); text-transform: uppercase; letter-spacing: .08em; color: var(--accent); border: 1px solid var(--line-200); border-radius: var(--radius-xs); padding: 1px 6px; }
 .notes-side .cx-side__list { margin-bottom: var(--space-2); }
 .notes-folder__row { padding-left: 8px; font-weight: 600; }

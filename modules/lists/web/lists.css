@@ -191,7 +191,6 @@
 .ls-adv-page { display: flex; flex-direction: column; gap: var(--space-4); }
 .ls-adv-page > .db-block { margin-top: 0; }
 .ls-top-picker { display: inline-flex; }
-.ls-top-picker .icon-picker { top: calc(100% + 4px); left: auto; right: 0; max-width: calc(100vw - 32px); }
 .ls-head-actions .cx-seg button { display: inline-flex; align-items: center; }
 @media (max-width: 640px) { .ls-page-title { font-size: 24px; line-height: 32px; } }
 

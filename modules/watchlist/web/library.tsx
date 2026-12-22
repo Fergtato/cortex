@@ -1,4 +1,5 @@
-import { useRouter } from "@cortex/core";
+import { useQuery } from "@tanstack/react-query";
+import { api, useRouter, type InstanceInfo } from "@cortex/core";
 import { BarChart, Button, Grid, Icon, Panel, RankedBars, Segmented, Stat } from "@cortex/ui";
 import { isAnime, isCaughtUp, LIBRARY_SORTS, STATUS_LABELS, type LibraryEntry, type MediaType, type TrackStatus, type TypeStats } from "../shared/types";
 import { BASE, entryToMedia, MediaGrid, titlePath } from "./components";
@@ -153,6 +154,7 @@ const SORTS: Record<string, (a: LibraryEntry, b: LibraryEntry) => number> = {
 
 export function LibraryPage() {
   const { search, navigate } = useRouter();
+  const demo = !!useQuery({ queryKey: ["instance"], queryFn: () => api<InstanceInfo>("/instance") }).data?.demo;
   const { prefs } = usePrefs();
   const lib = useLibrary();
   const upcoming = useUpcoming();
@@ -217,9 +219,11 @@ export function LibraryPage() {
     <Frame
       crumbs={["Watchlist", "Library"]}
       actions={
-        <Button size="sm" variant="ghost" icon="arrow-down" onClick={() => navigate(`${BASE}/import`)}>
-          Import from Plex
-        </Button>
+        demo ? undefined : (
+          <Button size="sm" variant="ghost" icon="arrow-down" onClick={() => navigate(`${BASE}/import`)}>
+            Import from Plex
+          </Button>
+        )
       }
     >
       <section className="wl-section">

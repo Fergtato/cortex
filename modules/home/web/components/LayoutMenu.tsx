@@ -30,11 +30,11 @@ export function Popover({ anchor, onClose, children, className }: { anchor: HTML
   useLayoutEffect(() => {
     const down = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (ref.current?.contains(t) || anchor.contains(t) || (t as Element).closest?.(".icon-picker")) return;
+      if (ref.current?.contains(t) || anchor.contains(t) || (t as Element).closest?.(".cx-dialog-scrim")) return;
       onClose();
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector(".icon-picker")) {
+      if (e.key === "Escape" && !document.querySelector(".cx-dialog-scrim")) {
         e.preventDefault();
         onClose();
         anchor.focus();
