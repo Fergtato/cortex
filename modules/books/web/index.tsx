@@ -21,9 +21,13 @@ function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode
   );
 }
 
-const ReadingWidget = lazy(() => import("./widgets").then((m) => ({ default: m.ReadingWidget as ComponentType<WidgetProps> })));
+type W = typeof import("./widgets");
+const L = (name: keyof W) => lazy(() => import("./widgets").then((m) => ({ default: m[name] as ComponentType<WidgetProps> })));
 
-const widgets: WidgetDef[] = [{ type: "books.reading", label: "Currently reading", icon: "book", defaultSize: { w: 4, h: 3 }, defaultConfig: {}, Component: ReadingWidget }];
+const widgets: WidgetDef[] = [
+  { type: "books.reading", label: "Currently reading", description: "Books on the go with progress and a page box; or what's next, or recently read.", keywords: ["books", "progress", "covers", "want to read"], icon: "book", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 2 }, preview: "list", defaultConfig: {}, Component: L("ReadingWidget"), ConfigForm: L("ReadingConfig") },
+  { type: "books.goal", label: "Reading goal", description: "Books finished this year against your goal.", keywords: ["books", "challenge", "year", "target"], icon: "flag", defaultSize: { w: 3, h: 2 }, minSize: { w: 2, h: 2 }, preview: "progress", defaultConfig: { goal: 12 }, Component: L("GoalWidget"), ConfigForm: L("GoalConfig") },
+];
 
 interface BooksBackup {
   library?: unknown[];

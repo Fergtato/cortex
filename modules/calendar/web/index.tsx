@@ -10,7 +10,8 @@ import { api, PageFrame, type CortexModule, type ModuleBackup, type ModuleViewPr
 const views = () => import("./views");
 const LazySidebar = lazy(() => views().then((m) => ({ default: m.CalendarSidebar })));
 const LazyPage = lazy(() => views().then((m) => ({ default: m.CalendarPage })));
-const LazyAgenda = lazy(() => import("./widgets").then((m) => ({ default: m.AgendaWidget as ComponentType<WidgetProps> })));
+type W = typeof import("./widgets");
+const L = (name: keyof W) => lazy(() => import("./widgets").then((m) => ({ default: m[name] as ComponentType<WidgetProps> })));
 
 function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode = null) {
   return (props: P) => (
@@ -46,6 +47,10 @@ export const calendarModule: CortexModule = {
   icon: "calendar",
   Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),
   Page: withSuspense<ModuleViewProps>(LazyPage, <PageFrame crumbs={["Calendar"]} />),
-  widgets: [{ type: "calendar.agenda", label: "Agenda", icon: "calendar", defaultSize: { w: 4, h: 4 }, defaultConfig: {}, Component: LazyAgenda }],
+  widgets: [
+    { type: "calendar.agenda", label: "Agenda", description: "Coming events and other apps' dated things, day by day.", keywords: ["events", "schedule", "upcoming", "today"], icon: "calendar", defaultSize: { w: 4, h: 4 }, minSize: { w: 2, h: 2 }, preview: "list", defaultConfig: {}, Component: L("AgendaWidget"), ConfigForm: L("AgendaConfig") },
+    { type: "calendar.next", label: "Next up", description: "Your next event and how long until it starts.", keywords: ["event", "meeting", "countdown"], icon: "clock", defaultSize: { w: 3, h: 2 }, minSize: { w: 2, h: 1 }, preview: "stat", defaultConfig: {}, Component: L("NextWidget"), ConfigForm: L("NextConfig") },
+    { type: "calendar.month", label: "Month", description: "This month at a glance, with dots on busy days.", keywords: ["calendar", "grid", "dates"], icon: "calendar", defaultSize: { w: 3, h: 3 }, minSize: { w: 2, h: 2 }, preview: "calendar", defaultConfig: {}, Component: L("MonthWidget"), ConfigForm: L("MonthConfig") },
+  ],
   backup,
 };

@@ -21,9 +21,12 @@ function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode
   );
 }
 
-const RecentBoards = lazy(() => import("./widgets").then((m) => ({ default: m.RecentBoardsWidget as ComponentType<WidgetProps> })));
+type W = typeof import("./widgets");
+const L = (name: keyof W) => lazy(() => import("./widgets").then((m) => ({ default: m[name] as ComponentType<WidgetProps> })));
 
-const widgets: WidgetDef[] = [{ type: "canvas.recent", label: "Boards", icon: "canvas", defaultSize: { w: 4, h: 3 }, defaultConfig: { limit: 4 }, Component: RecentBoards }];
+const widgets: WidgetDef[] = [
+  { type: "canvas.recent", label: "Boards", description: "Recent or favourite whiteboards as thumbnails or a list.", keywords: ["canvas", "whiteboard", "recent", "favourites"], icon: "canvas", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 2 }, preview: "grid", defaultConfig: {}, Component: L("RecentBoardsWidget"), ConfigForm: L("RecentBoardsConfig") },
+];
 
 interface CanvasBackup {
   boards?: unknown[];
