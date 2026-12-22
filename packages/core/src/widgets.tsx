@@ -206,7 +206,8 @@ export function WidgetStat({ label, value, unit, delta, good, foot, children }: 
   const chart = Children.toArray(children).length > 0;
   // Mirror the CSS: the foot hides under 100px tall, the label under 70px.
   const reserved = (label && height >= 70 ? 22 : 0) + ((foot || delta) && height >= 100 ? 22 : 0) + (chart ? Math.min(height * 0.38, 72) : 0) + 20;
-  const size = statFont(value + (unit ? `  ${unit}` : ""), width, height, 72, reserved);
+  // The unit is set at a third of the size, so it counts for a third of its length.
+  const size = statFont(value + (unit ? "x".repeat(Math.ceil(unit.length * 0.35) + 1) : ""), width, height, 72, reserved);
   return (
     <div className={cx("wg-stat", chart && "wg-stat--chart")}>
       {label && <span className="wg-stat__label">{label}</span>}

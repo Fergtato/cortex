@@ -26,10 +26,11 @@ type W = typeof import("./widgets");
 const L = (name: keyof W) => lazy(() => import("./widgets").then((m) => ({ default: m[name] as ComponentType<WidgetProps> })));
 
 const widgets: WidgetDef[] = [
-  { type: "watchlist.continue", label: "Continue watching", icon: "film", defaultSize: { w: 6, h: 3 }, defaultConfig: {}, Component: L("ContinueWidget") },
-  { type: "watchlist.upcoming", label: "Upcoming episodes", icon: "calendar", defaultSize: { w: 4, h: 3 }, defaultConfig: { limit: 6 }, Component: L("UpcomingWidget") },
-  { type: "watchlist.queue", label: "Watchlist", icon: "bell", defaultSize: { w: 6, h: 3 }, defaultConfig: {}, Component: L("QueueWidget") },
-  { type: "watchlist.stats", label: "Watch time", icon: "clock", defaultSize: { w: 3, h: 2 }, defaultConfig: { period: "week" }, Component: L("StatsWidget"), ConfigForm: L("StatsConfig") },
+  { type: "watchlist.continue", label: "Continue watching", description: "Shows you're part-way through, with progress.", keywords: ["tv", "posters", "watching"], icon: "film", defaultSize: { w: 6, h: 3 }, minSize: { w: 2, h: 1 }, preview: "posters", defaultConfig: {}, Component: L("ContinueWidget"), ConfigForm: L("ContinueConfig") },
+  { type: "watchlist.upnext", label: "Up next", description: "Your queue of what to watch next, in order.", keywords: ["queue", "posters", "tv", "movies"], icon: "list", defaultSize: { w: 6, h: 3 }, minSize: { w: 2, h: 1 }, preview: "posters", defaultConfig: {}, Component: L("UpNextWidget"), ConfigForm: L("UpNextConfig") },
+  { type: "watchlist.queue", label: "Watchlist", description: "Titles saved to watch later.", keywords: ["posters", "movies", "tv", "later"], icon: "bookmark", defaultSize: { w: 6, h: 3 }, minSize: { w: 2, h: 1 }, preview: "posters", defaultConfig: {}, Component: L("QueueWidget"), ConfigForm: L("QueueConfig") },
+  { type: "watchlist.upcoming", label: "Upcoming episodes", description: "New episodes of the shows you follow, by air date.", keywords: ["tv", "releases", "schedule", "air"], icon: "tv", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 2 }, preview: "list", defaultConfig: {}, Component: L("UpcomingWidget"), ConfigForm: L("UpcomingConfig") },
+  { type: "watchlist.stats", label: "Watch time", description: "Hours watched this week, year or all time.", keywords: ["stats", "hours", "episodes"], icon: "clock", defaultSize: { w: 3, h: 2 }, minSize: { w: 2, h: 1 }, preview: "stat", defaultConfig: { period: "week" }, Component: L("StatsWidget"), ConfigForm: L("StatsConfig") },
 ];
 
 interface WatchlistBackup {
