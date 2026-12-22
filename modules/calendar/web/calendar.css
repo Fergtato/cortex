@@ -247,8 +247,8 @@
   .cal-chip__time { display: none; }
   .cal-time { --gutter: 36px; height: calc(100vh - 220px); }
   .cal-time--7 .cal-block__time { display: none; }
-  .cal-agenda__day { grid-template-columns: 64px 1fr; }
-  .cal-agenda__time { width: 84px; font-size: 11px; white-space: nowrap; }
+  .cal-agenda__day { grid-template-columns: 56px 1fr; gap: var(--space-2); }
+  .cal-agenda__time { width: 100px; font-size: 11px; white-space: nowrap; letter-spacing: -0.02em; }
   .cal-panel { top: auto; left: 0; right: 0; bottom: 0; height: min(90vh, 760px); width: 100vw; border-width: 1px 0 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; animation-name: cx-sheet-in; }
   .cal-agenda__wd { font-size: 10px; letter-spacing: .04em; }
 }
