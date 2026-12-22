@@ -539,3 +539,24 @@ body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select
 /* Title row */
 .notes-root .page-title { font-size: 38px; line-height: 1.2; font-weight: 700; letter-spacing: -.028em; }
 .notes-root .page-meta { margin: var(--space-2) 0 var(--space-5); }
+
+/* --------------------------------------------------------- table controls */
+.nx-tbl-handle {
+  display: grid; place-items: center; width: 28px; height: 18px; padding: 0;
+  border: 1px solid var(--line-200); border-radius: var(--radius-sm);
+  background: var(--bg-200); color: var(--ink-300); cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.nx-tbl-handle--row { width: 18px; height: 28px; }
+.nx-tbl-handle--col .nx-icon { transform: rotate(90deg); }
+.nx-tbl-handle:hover, .nx-tbl-handle[aria-expanded="true"] { background: var(--bg-400); color: var(--ink-100); border-color: var(--line-300); }
+.nx-tbl-add {
+  display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: var(--bg-200); color: var(--ink-300); cursor: pointer; opacity: 0;
+  transition: opacity var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.nx-tbl-add--row { height: 16px; }
+.nx-tbl-add--col { width: 16px; }
+.editor-content:hover .nx-tbl-add { opacity: .7; }
+.nx-tbl-add:hover { opacity: 1 !important; background: var(--bg-400); color: var(--ink-100); }
+@media (hover: none) { .nx-tbl-add { opacity: .7; } }
