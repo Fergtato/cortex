@@ -356,12 +356,41 @@
 .cv-focus__dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #000; pointer-events: none; }
 .cv-focus:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* ---------- export menu ---------- */
-.cv-export { position: relative; display: inline-flex; }
-.cv-export__backdrop { position: fixed; inset: 0; z-index: 40; }
-.cv-export__menu {
-  position: absolute; right: 0; top: calc(100% + 4px); z-index: 41; min-width: 180px; display: flex; flex-direction: column; padding: var(--space-1);
-  background: var(--bg-300); border: 1px solid var(--line-200); border-radius: var(--radius-sm);
+/* ---------- top-bar menus (export, board options) ---------- */
+.cv-topmenu { position: relative; display: inline-flex; }
+.cv-topmenu__btn.is-open { background: var(--bg-400); color: var(--ink-100); }
+.cv-topmenu__list {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 41; min-width: 208px; display: flex; flex-direction: column; gap: 1px; padding: 4px;
+  background: color-mix(in srgb, var(--bg-300) 90%, transparent); backdrop-filter: var(--blur-pop); -webkit-backdrop-filter: var(--blur-pop);
+  border: 1px solid var(--line-200); border-radius: var(--radius-md); box-shadow: var(--shadow-pop);
+  transform-origin: top right; animation: cv-pop-in var(--dur-1) var(--ease-out) both;
 }
-.cv-export__menu button { text-align: left; padding: 6px var(--space-2); border: 0; border-radius: var(--radius-xs); background: none; color: var(--ink-100); font: inherit; font-size: 13px; cursor: pointer; }
-.cv-export__menu button:hover { background: var(--bg-400); }
+.cv-topmenu__item {
+  display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--ink-100); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+}
+.cv-topmenu__item:hover, .cv-topmenu__item:focus-visible { background: color-mix(in srgb, var(--ink-100) 8%, transparent); outline: none; }
+.cv-topmenu__tick { width: 14px; flex: none; display: grid; place-items: center; color: var(--accent); }
+.cv-topmenu__label { flex: 1; min-width: 0; }
+.cv-topmenu__kbd { font: var(--text-data); font-size: 11px; color: var(--ink-300); padding: 0 5px; border: 1px solid var(--line-200); border-radius: var(--radius-xs); }
+.cv-topmenu__group { padding: 6px 8px 2px; color: var(--ink-300); font: var(--text-label, var(--text-data)); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+.cv-topmenu__sep { height: 1px; margin: 4px 2px; background: var(--line-100); }
+.cv-topmenu__note { margin: 2px 8px 6px 30px; color: var(--ink-300); font-size: 12px; line-height: 1.4; max-width: 200px; }
+@keyframes cv-pop-in { from { opacity: 0; transform: translateY(-2px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* ---------- floating chrome: depth only on layers that float over the board ---------- */
+.cv-toolbar, .cv-zoombar, .cv-style, .cv-minimap, .cv-flyout, .cv-icons, .cv-panel {
+  background: color-mix(in srgb, var(--bg-300) 88%, transparent);
+  -webkit-backdrop-filter: var(--blur-pop); backdrop-filter: var(--blur-pop);
+  border-color: var(--line-200); border-radius: var(--radius-md); box-shadow: var(--shadow-pop);
+}
+.cv-tool { border-radius: var(--radius-sm); transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.cv-tool:hover { background: color-mix(in srgb, var(--ink-100) 8%, transparent); }
+.cv-tool.is-on, .cv-tool.is-on:hover { background: var(--accent); color: var(--on-accent); }
+.cv-tool:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.cv-zoombar__pct, .cv-zoombar .cv-iconbtn { border-radius: var(--radius-sm); }
+.cv-flyout { animation: cv-pop-in var(--dur-1) var(--ease-out) both; transform-origin: left top; }
+@media (prefers-reduced-motion: reduce) {
+  .cv-topmenu__list, .cv-flyout { animation: none; }
+  .cv-tool { transition: none; }
+}
