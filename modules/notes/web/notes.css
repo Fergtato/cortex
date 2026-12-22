@@ -226,7 +226,7 @@
 .editor-content ul[data-type="taskList"] li > div > p {
   margin: 0;
 }
-.editor-content a[href]:not(.subpage-link-inline) {
+.editor-content a[href]:not([class]) {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 2px;

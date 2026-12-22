@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { EditorState, Selection } from "@tiptap/pm/state";
+import { Fragment } from "@tiptap/pm/model";
+import { createDocument } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import TaskList from "@tiptap/extension-task-list";
@@ -156,28 +158,31 @@ export function Editor({
 
   // Load the page's content when navigating to a different page. `false` keeps
   // this out of the undo history and prevents it from firing a spurious save.
+  // It runs in a microtask: node views render synchronously when content is
+  // set, which React refuses inside its own commit phase (flushSync warning).
   useEffect(() => {
-    // Under StrictMode's dev double-mount, tiptap may hand this effect an
-    // instance whose view it has already destroyed (it re-renders with a
-    // fresh one, re-running this effect) — touching it would throw.
-    if (!editor || editor.isDestroyed) return;
-    const incoming = page.content || "";
-    if (editor.getHTML() !== incoming) {
-      editor.commands.setContent(incoming, false);
-    }
-    // Start each page with a fresh undo history, so undo can never reach back
-    // into the previous page's content (setContent alone is undoable).
-    const { state } = editor;
-    editor.view.updateState(
-      EditorState.create({ doc: state.doc, plugins: state.plugins, selection: Selection.atStart(state.doc) })
-    );
-    // updateState bypasses tiptap's dispatch, so nudge listeners (toolbar
-    // undo/redo enabled state) with a no-op transaction.
+    let cancelled = false;
     queueMicrotask(() => {
-      if (!editor.isDestroyed) {
-        editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false));
-      }
+      // Under StrictMode's dev double-mount, tiptap may hand this effect an
+      // instance whose view it has already destroyed (it re-renders with a
+      // fresh one, re-running this effect) — touching it would throw.
+      if (cancelled || !editor || editor.isDestroyed) return;
+      // Compare documents, not HTML: the editor's copy has the trailing
+      // empty paragraph (Structure.ts) that the stored HTML may not.
+      let incoming = createDocument(page.content || "", editor.schema);
+      if (incoming.lastChild?.type.name !== "paragraph") incoming = incoming.copy(incoming.content.append(Fragment.from(editor.schema.nodes.paragraph.create())));
+      if (!editor.state.doc.eq(incoming)) editor.commands.setContent(page.content || "", false);
+      // Start each page with a fresh undo history, so undo can never reach back
+      // into the previous page's content (setContent alone is undoable).
+      const { state } = editor;
+      editor.view.updateState(EditorState.create({ doc: state.doc, plugins: state.plugins, selection: Selection.atStart(state.doc) }));
+      // updateState bypasses tiptap's dispatch, so nudge listeners (toolbar
+      // undo/redo enabled state) with a no-op transaction.
+      editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false));
     });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, page.id]);
 
