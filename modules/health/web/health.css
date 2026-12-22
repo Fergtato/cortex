@@ -426,7 +426,7 @@ button.hl-tag:hover { color: var(--ink-100); border-color: var(--ink-300); }
 .hl-heat__cell.lv-3 { background: color-mix(in srgb, var(--accent) 78%, var(--bg-100)); border-color: transparent; }
 .hl-heat__cell.lv-4 { background: var(--accent); border-color: transparent; }
 .hl-heat__cell.lv-x { background: none; border-color: transparent; }
-.hl-heat__cell.is-today { outline: 1px solid var(--ink-100); outline-offset: 1px; }
+.hl-heat__cell.is-today { border-color: var(--ink-100); }
 .hl-heat__legend { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--ink-300); justify-content: flex-end; }
 .hl-heat__legend .hl-heat__cell { width: 11px; }
 

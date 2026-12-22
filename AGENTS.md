@@ -1,7 +1,7 @@
 # cortex — context for AI assistants / new contributors
 
 Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Lists, Calendar, Finance,
-Watchlist, Books, Recipes, Canvas, Health, Outfits…) built as **one modular monolith**: one
+Watchlist, Books, Recipes, Canvas, Health, Bookmarks, Flows, Outfits…) built as **one modular monolith**: one
 repo, one Docker image, one database. Home dashboards pull widgets from every
 module. Full brief: **[docs/v2-architecture.md](docs/v2-architecture.md)**.
 Self-hosting: [docs/self-hosting.md](docs/self-hosting.md).
@@ -55,10 +55,26 @@ its last commit if you need to look something up.
   look. Third-party palettes keep their names and a `credit`; never copy a
   brand-licensed theme (SolidCraft's are). The Appearance page is lazy.
 - **Design system, not TUI.** v2 follows the Cortex design system
-  (claude.ai/artifact/8MUshKhghQFAYpMYGC1nrq): machined 2/4px radii by default
-  (themes can choose `square`), mono uppercase labels, one accent colour, no
-  shadows or glows. v0's "monospace everywhere, radius 0" rule no longer
-  applies.
+  (claude.ai/artifact/8MUshKhghQFAYpMYGC1nrq): machined 2/4px radii for
+  controls, `--radius-md`/`--radius-lg` (6/10px) for larger surfaces (themes can
+  choose `square` or `soft`), mono uppercase labels, one accent colour. Depth
+  only on floating layers (menus, popovers, modals, toasts, the palette) via
+  `--shadow-pop` / `--shadow-modal`, `--pop-bg` and `--blur-pop`; pages, panels
+  and cards stay flat, no glows. Derived tokens: `--fill-hover/-active/-strong`,
+  `--pop-bg/-line`, `--input-line`, `--scrim`, `--focus-ring`. v0's "monospace
+  everywhere, radius 0" rule no longer applies.
+- **Floating UI** uses the shared primitives in `@cortex/ui`
+  (`components/overlay.tsx`): `Popover`/`usePopover` (portalled to `<body>`,
+  flips and clamps to the viewport, follows scroll), `Menu`/`MenuItem`/
+  `MenuSeparator`/`MenuTitle` (keyboard), `Modal` (sm/md/lg/xl, a bottom sheet
+  on phones, focus trap), `useFocusTrap`, `EmptyState`, `Skeleton`, `Spinner`.
+  They share a layer stack, so Escape closes only the top one; `useDialog`
+  renders the same way. Never put a `position: fixed` menu inside page content
+  without portalling it. Lists (`components/Popover.tsx`) and Notes
+  (`editor/Popover.tsx`) have module-specific versions built the same way.
+- **Phones** (≤639px): a bottom tab bar (the first four apps plus the current
+  one) and a More sheet. Settings pages sit in a centred column via the shell's
+  `data-app` attribute.
 - **Settings save guard.** `useSettings().update` is a no-op until the
   settings query has loaded. Keep that guard on any new persisted state: saving
   defaults over unloaded data destroys it.
@@ -123,7 +139,22 @@ its last commit if you need to look something up.
   Widgets get `{ widget, dash, editing }` and change the dashboard only through
   `dash.patchWidget` / `dash.setWidgets`, never another module's store. Lazy
   widget components are fine (Suspense in `WidgetFrame`). Keep v0 type ids
-  unchanged; namespace new ones (`finance.x`).
+  unchanged; namespace new ones (`finance.x`). Widgets fit their box: no
+  scrollbars except genuinely long interactive lists (`WidgetScroll`). The
+  toolkit is in `@cortex/core` `widgets.tsx` (styles in Home's `home.css`):
+  `WidgetHeader`, `WidgetEmpty`, `WidgetSkeleton`, `WidgetScroll`, `WidgetStat`,
+  `WidgetSparkline`, sizing hooks `useWidgetSize` / `useFitRows` /
+  `useFitCount`, settings controls `Setting*` / `SettingsSection`, and config
+  readers `numConf` / `boolConf` / `oneOf`. Colours come from `--wg-accent` and
+  theme tokens; `useWidgetChrome().preview` means "gallery preview: no
+  navigation or writes". `WidgetInstance.frame` (title, showTitle, accent,
+  style) belongs to Home; widgets keep their own options in `config`.
+  Gallery fields on `WidgetDef`: `description`, `keywords`, `minSize`,
+  `maxSize`, `preview` (`"live"` renders the real widget scaled and inert, so
+  only for widgets that look right with no config), `app`. Home internals:
+  `layout.ts` (pure grid maths), `templates.ts` (unknown widget types are
+  dropped), `server/outside.ts` (weather, places and RSS feeds through
+  `ctx.outbound`, cached; `OPEN_METEO_BASE` for a fake).
 - **Keep the main bundle small.** Import colours from `@cortex/icons/colors`
   and render icons via `@cortex/icons/lazy` outside lazy chunks. A plain
   `@cortex/icons` import pulls the ~1 MB catalogue into the main bundle.
@@ -169,9 +200,7 @@ its last commit if you need to look something up.
   applies them only to feeds (never search or anime). With `langs`, a feed
   page reads two TMDB pages so it isn't half empty. Hide watched filters on
   the client in `MediaRow`/`MediaGrid`; pass `keepWatched` for the library,
-  lists and search. Discover's skips persist in `watchlist_dismissed`. The
-  Plex import (`server/plex.ts`) signs in with Plex's PIN flow, or takes an
-  address and token, never stores tokens, and skips events already logged.
+  lists and search. Discover's skips persist in `watchlist_dismissed`.
   People have their own page (`/watchlist/person/<id>`). "Up next" is `queue_pos` on entries (`/queue` routes, `web/queue.tsx`);
   completing or stopping a title, or catching up on a show, clears it.
   Discover's "Watched…" on a show marks seasons with `mark-all { upTo }`.
@@ -179,13 +208,44 @@ its last commit if you need to look something up.
   completed, dropped (shown as "Stopped", never revived by `recomputeTv`).
   `isContinuing` / `isCaughtUp` decide Continue watching. Search fallbacks
   live in `server/fuzzy.ts`; test them against real TMDB.
+- **Watchlist extras** (`server/extras.ts`): collections, keywords
+  (Discover takes `?keyword=`), release dates per region, streaming
+  availability (`/tmdb/availability`, ≤60 titles, concurrency 8) and the
+  Home trailers row (`/tmdb/trailers`, cached hourly). Pages:
+  `/watchlist/lists`, `/lists/:id`, `/collection/:id`, `/keyword/:id`.
+  Prefs add `gridSize` (s/m/l → `--wl-card`), `defaultSort`, `streamBadges`
+  (Settings → Watchlist → Library display). Streaming wording comes only
+  from `availabilityOf` / `availabilityLabel`, neutral. Trailers play only
+  in `TrailerModal` (`web/player.tsx`, youtube-nocookie). Discover and the
+  Home hero preload the next three backdrops; keep it. Skeletons `.wl-skel`,
+  empty states `.wl-blank`.
+- **Watchlist media servers** (`server/integrations.ts`, Settings →
+  Watchlist → Media servers): `watchlist_connections` (kind seerr /
+  jellyfin / plex; keys AES-GCM, write-only), every call through
+  `server/net.ts` `call()` (ctx.outbound with idle and total timeouts,
+  `IntegrationError`). Imports and syncs write watches only through
+  `server/history.ts` `planWatches` / `applyPlan`, which skip events
+  already logged. Seerr: `seerrOnWatchlisted` requests a title when it is
+  added (skips requested/available) plus a request button. Jellyfin: job
+  `watchlist.jellyfin-sync` inside `ctx.asUser`, per-person cursor. Plex:
+  sign-in by PIN, no stored token, so manual import only; a scan is an
+  in-memory task the page polls (never one long request: the tunnel cuts
+  at 100 s). Use the shared server's own `accessToken`, local addresses
+  only when `publicAddressMatches`, and read watched state from library
+  items (`unwatched=0`), never the admin-only history endpoint (friends
+  without Plex Pass can't read it). All refused for demo accounts. Tests
+  use fakes via `PLEX_TV_BASE` / `TMDB_API_BASE`. Web `api()` errors can
+  have an empty message: show them with `errorMessage()` (`web/media.ts`).
 - **Books** (`modules/books`): only the server talks to Open Library
   (public, keyless, via `ctx.outbound`, cached in memory); covers load in the
   browser from covers.openlibrary.org. Keep the "Book data and covers from
   Open Library" credit. One `books_library` row per work (`OL…W` key) with
   status want/reading/read/dropped, 1–5 stars, pages read and dates; filing
   a book snapshots its title, authors, cover and pages. My library draws read
-  books as spines (size from pages, colour hashed from the title).
+  books as spines (size from pages, colour hashed from the title, from the
+  palette in `UserSettings.modules.books.spinePalette`, `web/palettes.ts`,
+  validated; "cover" samples covers in the browser and caches them in
+  `cortex.books.coverColours`).
 - **Recipes** (`modules/recipes`): queryable fields (title, favourite,
   cook_count, last_cooked) are columns, and the card is one JSON `data`
   column validated by zod in `server/index.ts`. The whole cookbook loads at
@@ -246,7 +306,9 @@ its last commit if you need to look something up.
   corners); `.cv-item` isolates its stacking so they sit under the note.
   Export (PNG/SVG of the board or the selection) is `editor/export.ts`, a
   lazy chunk using html-to-image on the live DOM at 100% zoom; selection
-  UI is filtered out. Its SVG is HTML in a foreignObject.
+  UI is filtered out. Its SVG is HTML in a foreignObject. html-to-image
+  skips filters and styles on SVG children, so export hides SVG chrome and
+  inlines paint on every shape: new SVG chrome must join the `UI` selector.
   "Turn into shapes" handles flowcharts only:
   nodes, links and subgraphs come from Mermaid's parse, positions from a
   hidden render (`flowchartToShapes`).
@@ -287,6 +349,13 @@ its last commit if you need to look something up.
   /lists/items/bulk` (`service.bulkItems`, one transaction). Lists offers the
   `lists.addItems` action (`web/actions.ts`): it asks which simple list,
   makes a new one if wanted, and skips titles already open there.
+  Floating menus go through `components/Popover.tsx`; inputs that handle
+  their own Escape set `data-own-escape`. Table keyboard: Tab/Enter move
+  between cells and past the end add a row (an untouched keyboard row is
+  removed on leave); empty cells sort last. Image cells and gallery covers
+  use `ImagePicker` (upload, link, search via `/lists/images`, Openverse
+  through `ctx.outbound`, `OPENVERSE_API_BASE` for a fake; keep the
+  licence credit).
 - **Calendar** (`modules/calendar`): `calendar_calendars` (local, or
   `subscription` with a URL) and `calendar_events`. Times are wall
   strings (`YYYY-MM-DD` all-day, else `YYYY-MM-DDTHH:MM`) plus `tz`:
@@ -310,6 +379,73 @@ its last commit if you need to look something up.
   agenda source ("Payments").
   Subscription events are read-only. All writes go through
   `server/service.ts`. The column is `end_at` (`end` is reserved).
+- **Automation contract** (`packages/core/src/server/automation.ts`):
+  modules declare `triggers` and `automationActions`; `ctx.events.emit`
+  after a successful write, `emitOnce(userId, type, key, data)` for
+  time-based events from jobs (`automation_fired`, core migration
+  `0005_automation`). Event data is flat camelCase with `title` and `url`,
+  dates `YYYY-MM-DD`, times `HH:MM`; a picker value under the same key as a
+  trigger param narrows matches. Field `choices(ctx, userId)` run as the
+  person. Actions reuse the module's service and validation and are
+  `noDemo` when they reach the network. Jobs check
+  `ctx.automation.watchers(type)` before polling anything.
+  `CortexServerModule.hooks` are public routes at `/api/<id>/hook`, outside
+  session and Origin checks (64 KB, 60/min per IP): they must authenticate
+  by secret. `start(ctx)` runs at boot and may return a cleanup.
+  `ctx.isDemo(userId)`.
+- **Flows** (`modules/flows`): simple and advanced flows are the same graph
+  (`shared/types.ts`); simple → advanced is one way. Engine
+  `server/engine.ts`, with guards: depth 4, self-triggering blocked via
+  AsyncLocalStorage `flowScope`, 20 runs/min per flow, 300/h per person,
+  turned off after 5 failures in a row (`disabled_reason`). Schedules use
+  the flow's IANA zone with `Intl` only (`shared/schedule.ts`), at least 5
+  min apart; runs more than 1 h late are skipped. Waits sit in
+  `flows_pending`, resumed by a one-minute tick (≤30 days). Webhook secrets
+  are stored as sha256 plus encrypted; the path is shown only to its owner.
+  The HTTP action goes only through `ctx.outbound`, never for demo
+  accounts, and drops host/cookie headers. Runs and notifications are kept
+  30 days, ≤1000 runs per person. The advanced editor is its own lazy chunk
+  (`web/advanced/Canvas.tsx`); notification toasts poll every 30 s while the
+  tab is visible; templates in `web/templates.ts`.
+- **Bookmarks** (`modules/bookmarks`): `bookmarks_items` (unique per person
+  on `url_key = urlKey()`; saving again merges tags and collections),
+  `bookmarks_categories` (one level via `parent_id`),
+  `bookmarks_item_categories`, `bookmarks_item_tags` (`normTag`),
+  `bookmarks_content` (sanitised saved page). All through
+  `server/service.ts`; zod in `shared/schema.ts`. Unfurling is server-only
+  (`server/unfurl.ts` via `ctx.outbound`: OG, Twitter, JSON-LD, then keyless
+  oEmbed; one retry with a browser user agent on 403/429/503);
+  `server/html.ts` parses, extracts the article and serialises an allowlist.
+  Saved pages render only through `web/sanitize.ts` (DOMParser allowlist).
+  Local copies: the DB is the queue (`copy_status`, `server/copies.ts`), one
+  per person inside `ctx.asUser`, two videos server-wide, resumed at boot.
+  yt-dlp (`server/ytdlp.ts`): `execFile`, no shell, fixed args,
+  `--ignore-config`, no cookies/plugins/cache, `--use-extractors` limited
+  to the site's (the `VIDEO_HOSTS` allowlist; never the generic extractor),
+  ≤720p mp4, size cap and timeout from `VIDEO_DOWNLOAD_MAX_MB` (300) /
+  `VIDEO_DOWNLOAD_TIMEOUT_S` (900), refused for demo accounts. The image
+  installs `yt-dlp-core` and `ffmpeg` (~207 MB; `--build-arg
+  VIDEO_TOOLS=false` leaves them out; `YTDLP_PATH`, `FFMPEG_PATH`).
+  `/bookmarks/add?url=` (`popup=1`) is the bookmarklet's target.
+- **Health** (`modules/health`): every read and write through
+  `server/service.ts`, zod in `shared/schema.ts`, tables `health_*` with
+  `user_id` (lists as JSON text columns). Weights are stored in kg; lb is
+  display only (`toDisplayWeight` / `fromDisplayWeight`). Dates are local
+  `YYYY-MM-DD`; the client sends `today`. Core's unauthenticated
+  `/api/health` check matches that exact path only: never add `GET /` to
+  the module. Exercises: `shared/exercises.json` is free-exercise-db
+  (Unlicense) at `EXERCISE_DB_SHA`, served at `GET /health/exercises` with
+  an ETag (never bundled), photos from raw.githubusercontent at that
+  commit; keep the credit and never copy copyrighted exercise sites.
+  Custom exercises have `c-` ids. `shared/plan.ts` `compile()` flattens
+  blocks into steps for workout mode (`/health/w/<id>/play`, timestamp
+  timers, progress in localStorage `cortex.health.play.<id>` for 12 h);
+  the server computes totals and records (Epley 1RM). Food search: Open
+  Food Facts via `ctx.outbound` (`server/food.ts`, cached 24 h,
+  `OPEN_FOOD_FACTS_BASE`; keep the ODbL credit). Calendar source `health`
+  (planned workouts, tickable doses, movable appointments; past doses only
+  when logged). `web/index.tsx` must not import `./data` or the views.
+  Styles `hl-*` in `web/health.css`.
 - **Agenda hook**: `CortexServerModule.agenda(ctx, userId, range)` returns
   `AgendaItem`s (core `shared.ts`); `ctx.agenda` gathers every module's
   and drops a failing one. Calendar shows them by source (Lists items with
@@ -354,7 +490,7 @@ its last commit if you need to look something up.
 - **Sidebar**: the topbar toggle (Ctrl+\) hides it on wide screens,
   remembered per device (`cortex.sidebarHidden`); narrow screens open it
   as an overlay. Pages must keep `.cx-top` as the toggle's next sibling.
-- **Placeholder apps**: Health, Bookmarks, Flows, Outfits and Music are
+- **Placeholder apps**: Outfits and Music are
   `comingSoon` rail entries (`apps/web/src/placeholders.tsx`, web only, no
   server half) showing a "Coming soon" page; on by default like every app.
   Building one = a real module under `modules/` replacing its entry there,
@@ -368,10 +504,17 @@ its last commit if you need to look something up.
   apps and going back. State kept only in `useState` doesn't.
 - **Breadcrumbs** take `{ label, to }` for links. A plain first crumb links to
   the app's start automatically.
-- **Motion** is short and linear (`styles.css` "Motion"): topbar sweep,
-  rise-in, grid cascade, `CountUp` in `Stat`, `TypeText` for page titles.
-  Never remount page content to replay an animation (Notes needs one stable
-  editor). Everything turns off under `prefers-reduced-motion`.
+- **Motion** is short and eased (`--ease-out`, `--ease-spring`,
+  `--dur-1/2/3`; `styles.css` "Motion"): topbar sweep, rise-in, grid cascade,
+  `CountUp` in `Stat`, `TypeText` (a blur-in reveal) for page titles. Hover
+  lifts are at most 1px. Enter animations use fill-mode `backwards`, never
+  `both`: an animation that stays applied makes the element a containing
+  block, so `position: fixed` children land in the wrong place. Never remount
+  page content to replay an animation (Notes needs one stable editor).
+  Everything turns off under `prefers-reduced-motion`.
+- **Icon picker** (`packages/icons/src/IconPicker.tsx`, lazy): an xl modal
+  with categories (`categories.ts`), ranked search with synonyms, recents in
+  localStorage `cortex.recentIcons`, and its own colour swatches (`.ip-swatch`).
 - **Backup.** Every module with data declares `CortexModule.backup`
   (`useBackup`, `fromV0`, `describe`). The shell's Settings → Backup builds
   one v2 file across modules and imports v0/v2 files.
@@ -441,6 +584,28 @@ its last commit if you need to look something up.
 - **Incremental diff-save** (`diffMap` in `store.ts`) relies on strict
   immutability: unchanged entities keep object identity. It posts only changed
   and removed entities to `/api/notes/sync` (one transaction per call).
+- **Editor menus.** `editor/suggestMenu.ts` builds the `/` and `[[` rows
+  once per update; hover only toggles a class and one `mousedown` handler
+  picks by `data-index`. Never re-render rows on `mouseenter` (it made rows
+  unclickable). `[[` → New page creates a child of the current page.
+- **Blocks.** `editor/blocks.ts` (`BLOCKS`, `turnInto`, `insertBlock`) is
+  shared by the `/` menu, the block handle, the toolbar's Insert and the
+  bubble; a block hides when its node isn't in the schema, and `insertBlock`
+  leaves a paragraph after. `editor/Structure.ts` keeps a trailing empty
+  paragraph (outside history) and moves, duplicates and deletes selected
+  blocks; embeds are selectable, and `stopEvent` is true only inside
+  `[data-nx-own]`.
+- **Editor UI.** Floating pieces use `editor/Popover.tsx` (`Popover`, `Menu`
+  on `<body>`; `takeFocus` → `[data-autofocus]`). `FormatBubble`
+  (`editor/Format.tsx`) is the single mounted BubbleMenu inside
+  `.notes-ai-bubble-host`. Colours are `var(--sel-*)`, highlights
+  `var(--nx-hl-*)`. Links are `inclusive: false`, `openOnClick: false`;
+  `Behaviors.ts` keeps Ctrl/⌘+K from reaching global search. KaTeX is lazy
+  (`editor/katex.ts`, trust off); video sources must pass `parseVideo`
+  (`FRAME_HOSTS`, `cortex-file:`, https video), checked again on parse. New
+  styles are `nx-*` in `editor.css` (scoped `.notes-root .editor-content`),
+  never in `notes.css`. Vite's watcher can lose a CSS file after `sed -i`;
+  edit in place or restart.
 
 ## Developer commands
 
@@ -488,4 +653,7 @@ docker compose up -d --build   # the one-container image on :8080
 - `modules/books`: `server/index.ts` (Open Library client through
   `ctx.outbound`, cached; `books_library`; `OPEN_LIBRARY_BASE` for a fake),
   `shared/types.ts`, `web/` (`views.tsx` pages, `shelves.tsx` My library)
+- `modules/flows`: `server/` (index.ts routes + tick, engine.ts, builtins.ts, db.ts, schema.ts), `shared/` (types, schedule), `web/` (`views.tsx`, `editor.tsx` simple editor, `advanced/` node editor, `templates.ts`)
+- `modules/bookmarks`: `server/` (service.ts, unfurl.ts, html.ts, copies.ts, ytdlp.ts), `shared/schema.ts`, `web/` (library, reader, sanitize.ts)
+- `modules/health`: `server/` (service.ts, food.ts), `shared/` (schema, types, plan.ts, habit.ts, exercises.json), `web/` (pages, play mode, widgets)
 - `modules/lists`: `server/` (index.ts routes + migrations, service.ts all logic), `shared/` (types + dates/repeat, schema, quickadd, templates), `web/` (`store.ts` collection, `views.tsx` sidebar + router, `simple/` simple lists, `components/database/` advanced lists, `embed.tsx`, `widgets/`)
