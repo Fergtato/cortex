@@ -380,6 +380,7 @@ button.bm-chip:hover { border-color: var(--line-300); color: var(--ink-100); }
 .bm-bulk__count { font-size: 13px; font-weight: 500; white-space: nowrap; margin-right: var(--space-2); }
 .bm-bulk__sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line-200); flex: none; }
 .bm-bulk .bm-link { white-space: nowrap; margin-right: 4px; }
+.bm-page:has(~ .bm-bulk) { padding-bottom: 72px; }
 
 /* ---------- sidebar ---------- */
 .bm-side__group { position: relative; }
@@ -454,19 +455,18 @@ button.bm-chip:hover { border-color: var(--line-300); color: var(--ink-100); }
 .bm-w__head { display: flex; align-items: center; gap: 8px; padding: 0; background: none; border: 0; cursor: pointer; text-align: left; flex: none; }
 .bm-w__head:hover .cx-label { color: var(--ink-100); }
 .bm-w__n { margin-left: auto; font: var(--text-data); font-size: 11px; color: var(--ink-300); }
-/* rows that don't fit collapse to nothing, so the box shows only whole tiles */
-.bm-w__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); grid-template-rows: repeat(auto-fill, minmax(84px, 1fr)); grid-auto-rows: 0; overflow: hidden; margin: -3px; }
+/* columns and rows are measured (useFit) so the tiles fill the box exactly */
+.bm-w__grid { flex: 1; min-height: 0; display: grid; grid-auto-rows: 0; overflow: hidden; margin: -3px; }
 .bm-w__tile { position: relative; padding: 3px; min-width: 0; min-height: 0; background: none; border: 0; cursor: pointer; overflow: hidden; }
 .bm-w__inner { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; border-radius: var(--radius-sm); background: var(--bg-400); border: 1px solid var(--line-100); }
-.bm-w__inner img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--dur-3) var(--ease-out); }
-.bm-w__tile:hover img { transform: scale(1.04); }
+.bm-w__inner > img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--dur-3) var(--ease-out); }
+.bm-w__tile:hover .bm-w__inner > img { transform: scale(1.04); }
 .bm-w__text { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 8px; font-size: 11px; line-height: 14px; color: var(--ink-200); text-align: left; overflow: hidden; }
 .bm-w__text span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .bm-w__cap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 4px; padding: 14px 6px 5px; background: linear-gradient(transparent, color-mix(in srgb, var(--bg-000) 80%, transparent)); color: var(--ink-100); font-size: 10px; text-align: left; opacity: 0; transition: opacity var(--dur-1) var(--ease-out); }
 .bm-w__cap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bm-w__tile:hover .bm-w__cap, .bm-w__tile:focus-visible .bm-w__cap { opacity: 1; }
 .bm-w__empty { display: flex; align-items: center; justify-content: center; flex: 1; height: 100%; padding: 12px; color: var(--ink-300); font-size: 12px; text-align: center; }
-@container (max-height: 130px) { .bm-w__grid { grid-template-rows: 1fr; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } }
 
 /* ---------- small screens ---------- */
 @media (max-width: 1100px) {
@@ -517,3 +517,6 @@ button.bm-chip:hover { border-color: var(--line-300); color: var(--ink-100); }
   .bm-card, .bm-card__media img, .bm-pop, .bm-modal, .bm-scrim, .bm-bulk, .bm-drop { animation: none !important; transition: none !important; }
   .bm-skel, .bm-spinner, .bm-copymark.is-busy, .bm-progress.is-indeterminate span { animation: none !important; }
 }
+
+/* links styled as buttons (open, download, original) */
+a.cx-btn { text-decoration: none; }

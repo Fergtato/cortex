@@ -180,7 +180,7 @@ export const Row = memo(function Row({ item, selected, selecting, onOpen, onSele
         <Icon name={KIND_ICON[item.kind]} size={12} />
         {KIND_LABELS[item.kind].one}
       </span>
-      <CopyMark item={item} />
+      {item.copy ? <CopyMark item={item} /> : <span className="bm-copymark" aria-hidden />}
       <span className="bm-row__date">{ago(item.createdAt)}</span>
       <span className="bm-row__tools">
         <button type="button" className={`bm-card__tool${item.favourite ? " is-fav" : ""}`} aria-pressed={item.favourite} aria-label={item.favourite ? "Remove from favourites" : "Add to favourites"} onClick={() => onFavourite(item)}>

@@ -256,6 +256,12 @@ export async function unfurl(ctx: ServerContext, url: string): Promise<UnfurlRes
     out.kind = detectKind(url, meta, false);
   }
 
+  // TikTok's share card: "Watch the full video now! TikTok · <author>"
+  const tt = onDomain(host, "tiktok.com") ? /^(?:watch the full video now!?\s*)?tiktok\s*·\s*(.+)$/i.exec(out.title.trim()) : null;
+  if (tt?.[1]) {
+    out.author ||= tt[1];
+    out.title = `${tt[1]} on TikTok`;
+  }
   out.title = cleanTitle(out.title || out.site || host, out.site).slice(0, 500);
   if (out.description === out.title) out.description = "";
   if (!out.faviconUrl) out.faviconUrl = new URL("/favicon.ico", url).toString();

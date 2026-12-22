@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { storedSrc, strConf, useRouter, type WidgetProps } from "@cortex/core";
 import { Icon } from "@cortex/ui";
 import "./bookmarks.css";
@@ -7,12 +8,35 @@ import { BASE, useIndex } from "./data";
 
 /* Home widgets: the newest bookmarks, or one collection, as a wall of tiles that fills its box. */
 
+/** Columns and rows of near-square tiles that exactly fill the box. */
+function useFit(active: boolean, target = 96) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ cols: 0, rows: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const { width, height } = el.getBoundingClientRect();
+      if (!width || !height) return;
+      const cols = Math.max(1, Math.round(width / target));
+      const rows = Math.max(1, Math.round(height / (width / cols)));
+      setFit((f) => (f.cols === cols && f.rows === rows ? f : { cols, rows }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [active, target]);
+  return { ref, ...fit };
+}
+
 function Tiles({ items, empty }: { items: Bookmark[]; empty: string }) {
   const { navigate } = useRouter();
+  const { ref, cols, rows } = useFit(items.length > 0);
   if (!items.length) return <div className="bm-w__empty">{empty}</div>;
   return (
-    <div className="bm-w__grid">
-      {items.slice(0, 60).map((b) => {
+    <div ref={ref} className="bm-w__grid" style={cols ? { gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` } : undefined}>
+      {items.slice(0, cols * rows).map((b) => {
         const img = storedSrc(b.image);
         return (
           <button key={b.id} type="button" className="bm-w__tile" title={b.title} onClick={() => navigate(`${BASE}?open=${b.id}`)}>

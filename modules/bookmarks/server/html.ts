@@ -281,7 +281,7 @@ export function readMeta(doc: El, url: string): PageMeta {
 
 /* --------------------------------------------------------- readability */
 
-const UNLIKELY = /comment|sidebar|footer|foot|\bnav|menu|share|social|related|promo|sponsor|advert|\bads?\b|ad-|cookie|consent|newsletter|subscribe|signup|popup|modal|breadcrumb|banner|masthead|toolbar|author-bio|byline-share|recommend|outbrain|taboola|paywall|disqus|skip-link/i;
+const UNLIKELY = /comment|sidebar|footer|foot|\bnav|menu|share|social|related|promo|sponsor|advert|\bads?\b|ad-|cookie|consent|newsletter|subscribe|signup|popup|modal|breadcrumb|banner|masthead|toolbar|author-bio|byline-share|recommend|outbrain|taboola|paywall|disqus|skip-link|infobox|navbox|hatnote|mw-editsection|reflist|noprint|metadata|mw-jump|sistersitebox|ambox|shortdescription|\btoc\b/i;
 const LIKELY = /article|body|content|main|post|entry|story|text|prose|blog/i;
 const DROP = new Set(["script", "style", "noscript", "template", "nav", "footer", "aside", "form", "button", "input", "select", "textarea", "iframe", "svg", "math", "canvas", "object", "embed", "video", "audio", "dialog", "header", "menu", "link", "meta"]);
 
