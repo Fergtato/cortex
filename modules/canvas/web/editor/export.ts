@@ -1,4 +1,4 @@
-import { toPng, toSvg } from "html-to-image";
+import { toSvg } from "html-to-image";
 import { boundsOf, type Box } from "./geometry";
 
 /*
@@ -20,8 +20,11 @@ import { boundsOf, type Box } from "./geometry";
 const PAD = 40;
 /** A transparent pixel for any picture that still can't be read. */
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-/** Keep the canvas inside what browsers will allocate. */
-const MAX_PX = 8000;
+/** Keep the canvas inside what every browser will allocate (side and area). */
+const MAX_SIDE = 16000;
+const MAX_AREA = 64_000_000;
+/** An export that hasn't finished by now has hung somewhere: say so instead of doing nothing. */
+const TIMEOUT_MS = 90_000;
 const UI = ".cv-selbox, .cv-handle, .cv-anchor, .cv-bend, .cv-guide, .cv-marquee, .cv-edge__hit, .cv-edge__halo, .cv-end, .cv-edge--draft, .cv-pen-draft";
 const SVG_PAINT = ["fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset", "stroke-miterlimit", "opacity", "paint-order"];
 
@@ -90,6 +93,64 @@ async function inlineForeignImages(root: Element): Promise<() => void> {
     });
 }
 
+const TOO_BIG = "The board is too big to draw as a PNG. Try SVG, or export a selection.";
+
+/**
+ * Draws the SVG export onto a canvas ourselves. html-to-image's own toPng
+ * waits on `img.decode()` with no catch, and decode rejects for large
+ * foreignObject SVGs in some browsers, so the export never settled and the
+ * button did nothing. Here a failed decode is ignored (onload already means
+ * the image is usable) and a failed load is an error.
+ */
+async function rasterise(svgUrl: string, width: number, height: number, ratio: number, background: string): Promise<Blob> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error(TOO_BIG));
+    el.src = svgUrl;
+  });
+  await img.decode().catch(() => {});
+  // Pictures inside a foreignObject can paint a moment after load. A timer, not
+  // a frame: frames stop while the tab is in the background.
+  await new Promise((r) => setTimeout(r, 60));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error(TOO_BIG);
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error(TOO_BIG);
+  return blob;
+}
+
+/** Sharp (2x) where the browser allows, scaled down for very large boards. Half steps keep 1px lines on whole pixels. */
+function ratioFor(width: number, height: number): number {
+  const fit = Math.min(2, MAX_SIDE / Math.max(width, height), Math.sqrt(MAX_AREA / (width * height)));
+  return fit >= 1 ? Math.floor(fit * 2) / 2 : fit;
+}
+
+function download(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function withTimeout<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("It took too long. Try exporting a selection.")), TIMEOUT_MS);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 /**
  * html-to-image paints the background on the PNG's canvas, but in an SVG it
  * would sit on the (shifted) board element and leave a strip uncovered, so
@@ -133,22 +194,22 @@ export async function exportBoard(stage: HTMLElement, boxes: Box[], format: "png
     const opts = {
       width,
       height,
-      backgroundColor: background,
-      // Half steps only, so 1px lines land on whole device pixels.
-      pixelRatio: Math.max(1, Math.floor(Math.min(2, MAX_PX / Math.max(width, height)) * 2) / 2),
       style: { transform: `translate(${PAD - b.x}px, ${PAD - b.y}px)`, willChange: "auto" },
       filter: (n: HTMLElement) => !(n instanceof Element && n.matches(UI)),
       // A picture that can't be read becomes blank instead of failing the export.
       imagePlaceholder: BLANK,
       onImageErrorHandler: () => undefined,
     };
-    const url = format === "png" ? await toPng(world, opts) : withBackground(await toSvg(world, { ...opts, backgroundColor: undefined }), background);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(name || "Board").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Board"}.${format}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    const svgUrl = await withTimeout(toSvg(world, opts));
+    const blob =
+      format === "png"
+        ? await withTimeout(rasterise(svgUrl, width, height, ratioFor(width, height), background))
+        : // Not fetch(): the page's CSP doesn't allow fetching data: URLs.
+          (() => {
+            const url = withBackground(svgUrl, background);
+            return new Blob([decodeURIComponent(url.slice(url.indexOf(",") + 1))], { type: "image/svg+xml" });
+          })();
+    download(blob, `${(name || "Board").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Board"}.${format}`);
   } catch (e) {
     // html-to-image can reject with a bare DOM Event, which has no message.
     throw e instanceof Error ? e : new Error("Part of the board couldn't be drawn.");
