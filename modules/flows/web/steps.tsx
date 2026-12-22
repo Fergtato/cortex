@@ -320,7 +320,7 @@ export function ScheduleSettings({ spec, tz, onChange }: { spec: ScheduleSpec; t
         value={spec.mode}
         options={[
           { value: "daily", label: "Every day" },
-          { value: "weekly", label: "Weekdays" },
+          { value: "weekly", label: "Some days" },
           { value: "once", label: "Once" },
           { value: "interval", label: "Repeat" },
         ]}

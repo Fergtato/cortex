@@ -31,13 +31,6 @@ const PLACEHOLDERS: Placeholder[] = [
     planned: ["Website links, Pinterest pins, Instagram posts, TikToks and more", "Collections to sort them into", "Tags and labels"],
   },
   {
-    id: "flows",
-    name: "Flows",
-    icon: "flow",
-    summary: "Automations that connect your Cortex apps.",
-    planned: ["If this, then that rules", "Node-based flows for anything more involved", "Triggers and data from every app (a film released, an episode watched, a meal cooked, a list item done)"],
-  },
-  {
     id: "outfits",
     name: "Outfits",
     icon: "shirt",
