@@ -170,7 +170,14 @@ export function Editor({
       SlashCommands.configure({ host: () => slashActionsRef.current }),
       PageMentionNode,
       PageMentions.configure({ host: () => mentionRef.current }),
-      Placeholder.configure({ placeholder: "Write something, type / for blocks or [[ to link a page" }),
+      Placeholder.configure({
+        // The empty page explains itself; afterwards only the caret's line hints.
+        placeholder: ({ editor: e, node }) => {
+          if (e.isEmpty) return "Write something, type / for blocks or [[ to link a page";
+          if (node.type.name === "heading") return `Heading ${node.attrs.level as number}`;
+          return "Type / for blocks";
+        },
+      }),
     ],
     content: page.content,
     onUpdate: ({ editor }) => onChangeRef.current(editor.getHTML()),

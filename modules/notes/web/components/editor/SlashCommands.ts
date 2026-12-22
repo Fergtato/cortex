@@ -47,7 +47,9 @@ export const SlashCommands = Extension.create<SlashOptions>({
         editor: this.editor,
         pluginKey: SlashMenuKey,
         char: "/",
-        allowSpaces: false,
+        // Block names have spaces ("to-do list"); the menu closes itself
+        // once a spaced query matches nothing.
+        allowSpaces: true,
         // Not inside code, where a slash is just a slash.
         allow: ({ state, range }) => !state.doc.resolve(range.from).parent.type.spec.code,
         items: ({ query, editor }) => {
@@ -60,6 +62,7 @@ export const SlashCommands = Extension.create<SlashOptions>({
           label: "Insert block",
           row: (b) => ({ key: b.id, title: b.title, hint: b.hint, icon: b.icon, kbd: b.kbd, group: b.group }),
           empty: () => "No matching blocks",
+          closeOnSpaceMiss: true,
         }),
       }),
     ];

@@ -26,6 +26,9 @@ export interface MenuOptions<T> {
   label: string;
   row: (item: T) => MenuRow;
   empty: (query: string) => string;
+  /** With allowSpaces: give up (and let keys through) once a query with a
+   *  space matches nothing, so "/ and then" stays ordinary text. */
+  closeOnSpaceMiss?: boolean;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -144,6 +147,11 @@ export function suggestMenu<T>(opts: MenuOptions<T>) {
       onUpdate: (props: SuggestionProps<T>) => {
         current = props;
         if (dismissed) return;
+        if (opts.closeOnSpaceMiss && !props.items.length && /\s/.test(props.query)) {
+          dismissed = true;
+          unmount();
+          return;
+        }
         if (!el) mount();
         if (selected >= props.items.length) selected = 0;
         build();

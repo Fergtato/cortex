@@ -467,3 +467,75 @@ body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select
 .nx-find { background: var(--nx-hl-yellow); border-radius: 2px; }
 .nx-find--current { background: color-mix(in oklab, var(--sel-orange) 55%, transparent); box-shadow: 0 0 0 1px var(--sel-orange); }
 @media (prefers-reduced-motion: reduce) { .nx-find-panel { animation: none; } }
+
+/* ------------------------------------------------------------ typography */
+/* The document: a comfortable reading measure, clear heading rhythm and
+   quiet chrome. Scoped under .notes-root to override notes.css (v0). */
+.notes-root .editor-content { min-height: 0; padding-bottom: 32vh; }
+.notes-root .editor-content .ProseMirror { min-height: 120px; font-size: 15.5px; line-height: 1.7; color: var(--ink-100); }
+.notes-root .editor-content .ProseMirror > * + * { margin-top: .55em; }
+.notes-root .editor-content p,
+.notes-root .editor-content li { font-size: inherit; line-height: inherit; }
+.notes-root .editor-content :is(h1, h2, h3) { color: var(--ink-100); scroll-margin-top: 72px; }
+.notes-root .editor-content h1 { font-size: 28px; line-height: 1.25; font-weight: 650; letter-spacing: -.022em; }
+.notes-root .editor-content h2 { font-size: 22px; line-height: 1.3; font-weight: 620; letter-spacing: -.016em; }
+.notes-root .editor-content h3 { font: 600 18px/1.4 var(--font-sans); letter-spacing: -.01em; }
+.notes-root .editor-content .ProseMirror > h1:not(:first-child) { margin-top: 1.5em; }
+.notes-root .editor-content .ProseMirror > h2:not(:first-child) { margin-top: 1.35em; }
+.notes-root .editor-content .ProseMirror > h3:not(:first-child) { margin-top: 1.2em; }
+.notes-root .editor-content :is(h1, h2, h3) + * { margin-top: .35em; }
+
+/* Lists */
+.notes-root .editor-content :is(ul, ol) { padding-left: 1.6em; }
+.notes-root .editor-content li + li { margin-top: .15em; }
+.notes-root .editor-content li > :is(ul, ol) { margin-top: .15em; }
+.notes-root .editor-content li::marker { color: var(--ink-300); }
+.notes-root .editor-content ol > li::marker { font-variant-numeric: tabular-nums; }
+.notes-root .editor-content ul:not([data-type]) ul:not([data-type]) { list-style-type: circle; }
+.notes-root .editor-content ul:not([data-type]) ul:not([data-type]) ul:not([data-type]) { list-style-type: square; }
+.notes-root .editor-content ol ol { list-style-type: lower-alpha; }
+.notes-root .editor-content ol ol ol { list-style-type: lower-roman; }
+
+/* To-dos: a done item fades and strikes through. */
+.notes-root .editor-content ul[data-type="taskList"] { padding-left: 2px; }
+.notes-root .editor-content ul[data-type="taskList"] li > label { height: 1.7em; font-size: inherit; }
+.notes-root .editor-content ul[data-type="taskList"] li > label input { margin: 0; cursor: pointer; }
+.notes-root .editor-content ul[data-type="taskList"] li[data-checked="true"] > div > p { color: var(--ink-300); text-decoration: line-through; text-decoration-color: var(--line-300); }
+.notes-root .editor-content ul[data-type="taskList"] li[data-checked="true"] > div { transition: color var(--dur-2) var(--ease-out); }
+
+/* Quote, inline code, rule, links */
+.notes-root .editor-content blockquote { margin: 0; padding: 1px 0 1px 16px; border-left: 3px solid var(--ink-100); color: var(--ink-200); }
+.notes-root .editor-content blockquote > * { margin: 0; }
+.notes-root .editor-content blockquote > * + * { margin-top: .45em; }
+.notes-root .editor-content :not(pre) > code {
+  padding: .12em .38em; border: 0; border-radius: var(--radius-xs);
+  background: var(--bg-300); color: var(--sel-red); font-size: .86em; font-family: var(--font-mono);
+}
+.notes-root .editor-content hr { margin: 1.4em 0; border: 0; border-top: 1px solid var(--line-200); }
+.notes-root .editor-content hr.ProseMirror-selectednode { border-top-color: var(--focus); }
+.notes-root .editor-content a[href]:not([class]) { color: inherit; text-decoration: underline; text-decoration-color: var(--ink-300); text-decoration-thickness: 1px; text-underline-offset: 3px; transition: text-decoration-color var(--dur-1) var(--ease-out); }
+.notes-root .editor-content a[href]:not([class]):hover { text-decoration-color: var(--ink-100); }
+.notes-root .editor-content strong { font-weight: 650; }
+.notes-root .editor-content ::selection { background: color-mix(in oklab, var(--focus) 30%, transparent); }
+
+/* Placeholders: the empty page, an empty line with the caret, empty headings. */
+.notes-root .editor-content p.is-editor-empty:first-child::before { color: var(--ink-300); }
+.notes-root .editor-content .ProseMirror-focused :is(p, h1, h2, h3).is-empty:not(.is-editor-empty)::before {
+  content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--ink-300); opacity: .8;
+}
+.notes-root .editor-content :is(h1, h2, h3).is-empty::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--ink-300); opacity: .6; }
+
+/* Tables */
+.notes-root .editor-content .tableWrapper { margin: .8em 0; padding-bottom: 2px; }
+.notes-root .editor-content .content-table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--line-200); border-radius: var(--radius-sm); overflow: hidden; margin-bottom: 0; }
+.notes-root .editor-content .content-table :is(td, th) { border: 0; border-right: 1px solid var(--line-200); border-bottom: 1px solid var(--line-200); padding: 7px 10px; font-size: 14.5px; line-height: 1.55; }
+.notes-root .editor-content .content-table tr > :last-child { border-right: 0; }
+.notes-root .editor-content .content-table tr:last-child > * { border-bottom: 0; }
+.notes-root .editor-content .content-table th { background: var(--bg-200); font-weight: 600; color: var(--ink-100); }
+.notes-root .editor-content .content-table .selectedCell::after { background: var(--accent-soft); opacity: 1; }
+.notes-root .editor-content .content-table .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 3px; background: var(--focus); pointer-events: none; }
+.notes-root .editor-content.resize-cursor, .notes-root .editor-content .resize-cursor { cursor: col-resize; }
+
+/* Title row */
+.notes-root .page-title { font-size: 38px; line-height: 1.2; font-weight: 700; letter-spacing: -.028em; }
+.notes-root .page-meta { margin: var(--space-2) 0 var(--space-5); }
