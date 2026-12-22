@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { api, useRouter } from "@cortex/core";
-import { Badge, Button, Checkbox, Grid, Input, Meter, Panel } from "@cortex/ui";
+import { Badge, Button, Checkbox, Grid, Input, Panel } from "@cortex/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import type { ImportResult, PlexTask, TaskProgress } from "../shared/integrations";
+import type { ImportResult, PlexTask } from "../shared/integrations";
 import { BASE } from "./components";
 import { ago, errorMessage, useIntegrations } from "./media";
+import { TaskMeter } from "./task";
 import { Frame } from "./views";
 import "./integrations.css";
 
@@ -346,15 +347,5 @@ function Summary({ r, verb }: { r: ImportResult; verb: string }) {
         <span className="wl-muted">of {r.episodes.watched} watched</span>
       </li>
     </ul>
-  );
-}
-
-/** A step and its count; a determinate meter once the total is known. */
-export function TaskMeter({ progress }: { progress: TaskProgress | null }) {
-  const p = progress ?? { step: "Starting", done: 0, total: 0 };
-  return (
-    <div className="wl-task" aria-live="polite">
-      <Meter value={p.total ? p.done : 0} max={p.total || 1} segments={40} tone="accent" label={p.step} valueLabel={p.total ? `${p.done.toLocaleString()} of ${p.total.toLocaleString()}` : p.done ? p.done.toLocaleString() : "…"} className={p.total ? undefined : "wl-task--busy"} />
-    </div>
   );
 }

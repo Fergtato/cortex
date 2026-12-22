@@ -13,6 +13,7 @@ const views = () => import("./views");
 const LazySidebar = lazy(() => views().then((m) => ({ default: m.WatchlistSidebar })));
 const LazyPage = lazy(() => views().then((m) => ({ default: m.WatchlistPage })));
 const LazySettings = lazy(() => import("./settings").then((m) => ({ default: m.WatchlistSettings })));
+const LazyMediaServers = lazy(() => import("./connections").then((m) => ({ default: m.MediaServersSettings })));
 
 function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode = null) {
   return (props: P) => (
@@ -67,5 +68,8 @@ export const watchlistModule: CortexModule = {
   Page: withSuspense<ModuleViewProps>(LazyPage, <PageFrame crumbs={["Watchlist"]} />),
   widgets,
   backup,
-  settings: [{ id: "tmdb", label: "Watchlist", icon: "film", Component: withSuspense(LazySettings, <PageFrame crumbs={["Settings", "Watchlist"]} />) }],
+  settings: [
+    { id: "tmdb", label: "Watchlist", icon: "film", Component: withSuspense(LazySettings, <PageFrame crumbs={["Settings", "Watchlist"]} />) },
+    { id: "media-servers", label: "Media servers", icon: "tv", Component: withSuspense(LazyMediaServers, <PageFrame crumbs={["Settings", "Media servers"]} />) },
+  ],
 };

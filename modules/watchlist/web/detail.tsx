@@ -5,6 +5,7 @@ import { REGIONS, STATUS_LABELS, type Episode, type MediaDetails, type MediaType
 import { genrePath, MediaRow, personPath, Poster, ProviderLogos, QuickAddMenu, TrailerModal, useGridColumns, useImg, year } from "./components";
 import { libApi, markWatched, useConfig, useDetails, useEntryMap, useEvents, useLibMutation, usePrefs, useProviders, useQueueToggle, useSeason } from "./data";
 import { Frame } from "./views";
+import { SeerrRequest } from "./seerr";
 
 const fmtRuntime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
 /** "Released 3 Mar 2024", "Out 14 Jun 2027", "First aired 2 Oct 2019", or "Release date TBA". */
@@ -97,6 +98,7 @@ function Detail({ d }: { d: MediaDetails }) {
               <Button variant={queue.queued ? "primary" : "secondary"} icon={queue.queued ? "check" : "plus"} aria-pressed={queue.queued} disabled={queue.busy} onClick={queue.toggle} title={queue.queued ? "Remove from Up next" : "Add to Up next"}>
                 Up next
               </Button>
+              <SeerrRequest type={d.mediaType} id={d.id} />
               {entry && (
                 <label className="wl-rate">
                   <span className="cx-label">Your rating</span>

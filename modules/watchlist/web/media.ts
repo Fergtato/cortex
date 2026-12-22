@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@cortex/core";
 import type { IntegrationsState, SeerrState } from "../shared/integrations";
 import type { MediaType } from "../shared/types";
+import { useEntryMap } from "./data";
 
 /*
  * Watchlist's media-server connections on the client: the overview
@@ -31,13 +32,22 @@ export interface SeerrStatus {
   link?: string;
 }
 
-/** A title's state on Seerr, only asked for when Seerr is connected. */
+/**
+ * A title's state on Seerr, only asked for when Seerr is connected. Asked
+ * again when the title's status changes: filing it on the watchlist may
+ * have just requested it (that runs right after the save, so wait a beat).
+ */
 export function useSeerrStatus(type: MediaType, id: number) {
-  const seerr = !!useIntegrations().data?.seerr;
+  const seerr = useIntegrations().data?.seerr;
+  const status = useEntryMap().get(`${type}:${id}`)?.status ?? "none";
   return useQuery({
-    queryKey: ["watchlist", "seerr", type, id],
-    queryFn: () => api<SeerrStatus>(`/watchlist/integrations/seerr/status/${type}/${id}`),
-    enabled: seerr,
+    queryKey: ["watchlist", "seerr", type, id, status],
+    queryFn: async () => {
+      const auto = status === "watchlist" && seerr?.autoRequest;
+      if (auto) await new Promise((r) => setTimeout(r, 1200));
+      return api<SeerrStatus>(`/watchlist/integrations/seerr/status/${type}/${id}${auto ? "?fresh=1" : ""}`);
+    },
+    enabled: !!seerr,
     staleTime: 60_000,
     retry: false,
   });

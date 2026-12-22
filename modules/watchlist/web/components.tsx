@@ -4,6 +4,7 @@ import { useDialog, useRouter } from "@cortex/core";
 import { Badge, Button, Icon } from "@cortex/ui";
 import { isCaughtUp, STATUS_LABELS, type LibraryEntry, type MediaSummary, type MediaType, type TrackStatus } from "../shared/types";
 import { libApi, markWatched, useConfig, useDetails, useEntryMap, useGenreNames, useLibMutation, useLibrary, usePrefs, useProviders, useQueueToggle, useWatchedFilter } from "./data";
+import { SeerrRequest } from "./seerr";
 
 export const BASE = "/watchlist";
 export const titlePath = (m: { mediaType: MediaType; id: number }) => `${BASE}/${m.mediaType}/${m.id}`;
@@ -340,6 +341,7 @@ export function PeekModal({ media, onClose }: { media: MediaSummary; onClose: ()
                   Trailer
                 </Button>
               )}
+              <SeerrRequest type={media.mediaType} id={media.id} />
             </div>
           </div>
         </div>
