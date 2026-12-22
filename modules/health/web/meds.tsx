@@ -24,13 +24,22 @@ export function dosesDue(meds: Medication[], doses: DoseLog[], date: string): Du
   return out.sort((a, b) => a.time.localeCompare(b.time) || a.med.name.localeCompare(b.med.name));
 }
 
+/** When tracking began: the earliest of added, start date and first logged dose (people backfill). */
+export function trackedFrom(m: Medication, doses: DoseLog[]): string {
+  let from = m.createdAt.slice(0, 10);
+  if (m.startDate && m.startDate < from) from = m.startDate;
+  for (const x of doses) if (x.medId === m.id && x.date < from) from = x.date;
+  return from;
+}
+
 /** Taken ÷ scheduled over the last `days` days (today counts only for doses already logged). */
 export function adherence(m: Medication, doses: DoseLog[], t: string, days = 30): number | null {
   let due = 0;
   let taken = 0;
+  const from = trackedFrom(m, doses);
   for (let i = days - 1; i >= 0; i--) {
     const d = addDays(t, -i);
-    if (d < m.createdAt.slice(0, 10) || !scheduledOn(m, d)) continue;
+    if (d < from || !scheduledOn(m, d)) continue;
     for (const time of m.times) {
       const log = doses.find((x) => x.medId === m.id && x.date === d && x.time === time);
       if (d === t && !log) continue;
@@ -168,6 +177,7 @@ export function MedsPage() {
 function MedCard({ m, doses, t, onEdit }: { m: Medication; doses: DoseLog[]; t: string; onEdit: () => void }) {
   const a = m.asNeeded ? null : adherence(m, doses, t);
   const days = Array.from({ length: 14 }, (_, i) => addDays(t, i - 13));
+  const from = trackedFrom(m, doses);
   return (
     <li className="hl-medcard">
       <button type="button" className="hl-medcard__main" onClick={onEdit}>
@@ -193,7 +203,7 @@ function MedCard({ m, doses, t, onEdit }: { m: Medication; doses: DoseLog[]; t: 
       {!m.asNeeded && m.active && (
         <div className="hl-medcard__strip" aria-label="Last 14 days">
           {days.map((d) => {
-            const sched = scheduledOn(m, d) ? m.times.length : 0;
+            const sched = d >= from && scheduledOn(m, d) ? m.times.length : 0;
             const taken = doses.filter((x) => x.medId === m.id && x.date === d && x.status === "taken").length;
             const skipped = doses.filter((x) => x.medId === m.id && x.date === d && x.status === "skipped").length;
             const cls = !sched ? "is-off" : taken >= sched ? "is-full" : taken > 0 ? "is-part" : skipped ? "is-skip" : d === t ? "is-today" : "is-miss";

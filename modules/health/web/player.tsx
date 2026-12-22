@@ -499,7 +499,7 @@ function Run({ workout, exercises, last, onClose, dialog }: { workout: Workout; 
             <span className="cx-label">{step.label}</span>
             <Ring value={fraction} size={240} stroke={8} tone="ink" label={`${Math.ceil(cd.remaining / 1000)} seconds left`}>
               <span className="hl-play__big">{clockTime(cd.remaining / 1000)}</span>
-              <span className="hl-play__ringsub">{cd.paused ? "Paused" : "Rest"}</span>
+              <span className="hl-play__ringsub">{cd.paused ? "Paused" : "To go"}</span>
             </Ring>
             <div className="hl-row">
               <Button onClick={() => cd.add(-15)}>−15 s</Button>

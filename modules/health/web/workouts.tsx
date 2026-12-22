@@ -73,7 +73,7 @@ function WorkoutCard({ w, byId }: { w: Workout; byId: Map<string, Exercise> }) {
           {w.favourite && <Icon name="star" size={12} className="hl-fav" />}
         </div>
         <p className="hl-wcard__meta">
-          {formatDuration(estimateSeconds(w))} · {ids.length} {ids.length === 1 ? "exercise" : "exercises"} · {countSets(w)} sets
+          {formatDuration(estimateSeconds(w))} · {ids.length} {ids.length === 1 ? "exercise" : "exercises"} · {countSets(w)} {countSets(w) === 1 ? "set" : "sets"}
         </p>
         <div className="hl-tags">
           {musclesOf(w, byId, 3).map((m) => (

@@ -133,7 +133,7 @@ export function FoodPage() {
           </div>
           <section className="hl-chartcard">
             <SectionHead title="Last 7 days" meta={`Target ${formatKcal(target)} kcal`} />
-            <BarChart bars={weekDays.map((d) => ({ key: d.date, label: shortDay(d.date), value: d.kcal, highlight: d.date === date }))} format={(v) => `${formatKcal(v)} kcal`} formatTick={(v) => formatKcal(v)} height={200} label="Calories per day" />
+            <BarChart bars={weekDays.map((d) => ({ key: d.date, label: shortDay(d.date), value: d.kcal, highlight: d.date === date }))} format={(v) => formatKcal(v)} formatTick={(v) => formatKcal(v)} height={200} label="Calories per day (kcal)" />
             <table className="cx-sr">
               <caption>Calories per day</caption>
               <tbody>
