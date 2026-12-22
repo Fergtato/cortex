@@ -11,6 +11,7 @@ COPY apps/server/package.json apps/server/
 COPY packages/ui/package.json packages/ui/
 COPY packages/core/package.json packages/core/
 COPY packages/icons/package.json packages/icons/
+COPY modules/bookmarks/package.json modules/bookmarks/
 COPY modules/books/package.json modules/books/
 COPY modules/calendar/package.json modules/calendar/
 COPY modules/canvas/package.json modules/canvas/
@@ -39,6 +40,11 @@ ENV CORTEX_VERSION=$CORTEX_VERSION \
     DATA_DIR=/data \
     WEB_DIST=/app/web
 WORKDIR /app
+# Bookmarks' "Save video" runs yt-dlp (no shell, fixed arguments) and ffmpeg
+# to merge YouTube's separate 720p video and audio. Build with
+# --build-arg VIDEO_TOOLS=false to leave them out; the option then hides itself.
+ARG VIDEO_TOOLS=true
+RUN if [ "$VIDEO_TOOLS" = "true" ]; then apk add --no-cache yt-dlp-core ffmpeg; fi
 COPY --from=build /src/apps/server/dist ./server
 COPY --from=build /src/apps/web/dist ./web
 # better-sqlite3 ships prebuilt N-API binaries (incl. musl), so no toolchain is needed.

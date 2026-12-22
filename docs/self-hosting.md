@@ -30,6 +30,9 @@ Everything is optional.
 | `DEMO_EMAILS` | unset | Comma-separated accounts to treat as shared demo logins. See [Demo account](#demo-account). |
 | `CORTEX_VERSION` | set by the image | The build shown in the app (`sha-abc1234` or a release tag). |
 | `MAX_UPLOAD_MB` | `25` | Largest file upload. |
+| `YTDLP_PATH` / `FFMPEG_PATH` | found on `PATH` | Where Bookmarks finds yt-dlp and ffmpeg for saving videos. The image includes both. See [Bookmarks and saved videos](#bookmarks-and-saved-videos). |
+| `VIDEO_DOWNLOAD_MAX_MB` | `300` | Largest video Bookmarks will save (10–4096). |
+| `VIDEO_DOWNLOAD_TIMEOUT_S` | `900` | How long one video download may run before it's stopped. |
 | `PORT` | `8080` | Port inside the container. |
 
 ## Backups
@@ -214,6 +217,39 @@ Access Token**. Then either paste it in Cortex (**Settings → Watchlist**,
 admins only) or set `TMDB_API_KEY`. One key serves everyone on the instance.
 The server calls TMDB and caches responses, so the key never reaches
 browsers. Posters load directly from TMDB's image servers.
+
+## Bookmarks and saved videos
+
+Bookmarks reads every link on the server, through the same guarded fetcher
+as the other apps (no private addresses for anyone but admins), and keeps
+the preview picture and favicon as uploaded files. **Save a copy** keeps
+what a link points to in case it disappears: the full-size picture, the
+article text (with its pictures) for a reader view, or the video.
+
+Videos are saved with [yt-dlp](https://github.com/yt-dlp/yt-dlp), and
+YouTube's 720p needs ffmpeg to join its separate video and audio. The image
+installs both from Alpine's packages (`yt-dlp-core`, `ffmpeg`, about 200 MB);
+build with `--build-arg VIDEO_TOOLS=false` to leave them out. Running Cortex
+without Docker, install them yourself or point `YTDLP_PATH` / `FFMPEG_PATH`
+at them. Without yt-dlp, the Save video option hides itself; without ffmpeg,
+only sites that serve one file can be saved (YouTube then tops out at 360p).
+**Settings → Bookmarks** shows what the server found.
+
+How downloads are kept safe:
+
+- Only links on known video sites are accepted (YouTube, TikTok, Instagram,
+  Pinterest, Vimeo, X, Reddit, Facebook, Dailymotion, Streamable, Bluesky,
+  Twitch), and yt-dlp is limited to those sites' extractors, so it never
+  falls back to fetching an arbitrary page.
+- yt-dlp runs without a shell, with fixed arguments: no config files,
+  plugins, cookies or cache, no playlists or live streams, at most 720p,
+  the size cap above, a timeout, and its own empty temporary folder that's
+  removed afterwards. The finished file is stored like any upload.
+- Downloads run in the background, one at a time per person and two at
+  once on the server. The demo account can't save videos.
+
+yt-dlp has to keep up with the sites it reads. When saving from a site
+starts failing, update the image (Alpine ships new yt-dlp releases).
 
 ## Connecting an AI
 

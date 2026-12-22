@@ -24,13 +24,6 @@ const PLACEHOLDERS: Placeholder[] = [
     planned: ["Workouts and exercise logs", "Calories and meals", "Medical records, appointments and medication"],
   },
   {
-    id: "bookmarks",
-    name: "Bookmarks",
-    icon: "bookmark",
-    summary: "A local library of everything you save from the web.",
-    planned: ["Website links, Pinterest pins, Instagram posts, TikToks and more", "Collections to sort them into", "Tags and labels"],
-  },
-  {
     id: "outfits",
     name: "Outfits",
     icon: "shirt",
