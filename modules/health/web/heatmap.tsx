@@ -27,7 +27,7 @@ export function Heatmap({ days, today, weekStart, weeks = 26, label = "Activity"
           ))}
         </div>
       )}
-      <div className="hl-heat__grid" style={{ gridTemplateColumns: `repeat(${weeks}, 1fr)` }}>
+      <div className="hl-heat__grid" style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}>
         {cols.map((col, w) => (
           <div key={w} className="hl-heat__col">
             {!compact && <span className="hl-heat__month">{new Date(`${col[0]}T12:00:00`).getDate() <= 7 ? new Date(`${col[0]}T12:00:00`).toLocaleDateString(undefined, { month: "short" }) : ""}</span>}

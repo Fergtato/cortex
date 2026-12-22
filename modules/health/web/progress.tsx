@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { PageFrame, useRouter } from "@cortex/core";
 import { BarChart, Button } from "@cortex/ui";
 import { habit } from "../shared/habit";
@@ -46,6 +46,12 @@ function WeekChart({ title, weeks, value, format, t, weekStart }: { title: strin
 export function ProgressPage() {
   const { navigate } = useRouter();
   const { habit: h, days, today: t, prefs, sessions } = useHabit();
+  // On a narrow screen the year scrolls sideways: open on the recent weeks.
+  const heatRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = heatRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [days.size]);
   const { setPrefs, loaded } = usePrefs();
   const p = useProgress(prefs.weekStart);
   const weeks12 = (p.data?.weeks ?? []).slice(-12);
@@ -87,7 +93,9 @@ export function ProgressPage() {
 
         <section className="hl-heatcard">
           <SectionHead title="Activity" meta="Last 12 months" />
-          <Heatmap days={days} today={t} weekStart={prefs.weekStart} weeks={52} />
+          <div className="hl-heatscroll" ref={heatRef}>
+            <Heatmap days={days} today={t} weekStart={prefs.weekStart} weeks={52} />
+          </div>
           <div className="hl-heat__legend" aria-hidden>
             <span>Less</span>
             {[0, 1, 2, 3, 4].map((l) => (
