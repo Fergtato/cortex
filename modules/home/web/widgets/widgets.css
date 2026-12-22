@@ -187,6 +187,14 @@
 .hw-embed__play { position: relative; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--bg-000) 70%, transparent); color: var(--ink-100); backdrop-filter: var(--blur-pop); border: 1px solid color-mix(in srgb, var(--ink-100) 20%, transparent); transition: transform var(--dur-2) var(--ease-out); }
 .hw-embed__poster:hover .hw-embed__play { transform: scale(1.06); }
 .hw-embed__kind { position: absolute; left: 12px; bottom: 10px; font: var(--text-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-100); text-shadow: 0 1px 2px var(--bg-000); }
+/* Uploaded videos, and looping link videos (muted, no controls, can't be clicked). */
+.hw-video { flex: 1; width: 100%; height: 100%; min-height: 0; display: block; border-radius: inherit; background: var(--bg-000); }
+.hw-video--fill { object-fit: cover; }
+.hw-video--fit { object-fit: contain; }
+.hw-loop { position: relative; flex: 1; overflow: hidden; border-radius: inherit; background: var(--bg-000); pointer-events: none; }
+.hw-loop iframe { position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; border: 0; transform: translate(-50%, -50%); }
+/* Fill: size the 16:9 player to cover the box, cropping the overflow. */
+.hw-loop--fill iframe { width: max(100cqw, 177.78cqh); height: max(100cqh, 56.25cqw); }
 
 /* --------------------------------------------------------------- weather */
 .hw-weather { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); overflow: hidden; }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { boolConf, numConf, oneOf, pickImage, SettingNumber, SettingRow, SettingSegmented, SettingText, SettingToggle, StoredImg, strConf, useWidgetChrome, useWidgetTitle, WidgetEmpty, WidgetHeader, type WidgetProps } from "@cortex/core";
+import { boolConf, numConf, oneOf, pickImage, storedSrc, uploadFile, SettingNumber, SettingRow, SettingSegmented, SettingText, SettingToggle, StoredImg, strConf, useWidgetChrome, useWidgetTitle, WidgetEmpty, WidgetHeader, type WidgetProps } from "@cortex/core";
 import { Button, Icon } from "@cortex/ui";
 import { SELECT_COLORS, type SelectColor } from "@cortex/icons/colors";
 import { useFitText } from "./fit";
@@ -502,27 +502,71 @@ export function ImageConfig({ widget, dash }: WidgetProps) {
 /* ================================================================ embed */
 
 /** A YouTube or Vimeo address as an embeddable player (the only hosts the page allows in frames). */
-export function embedOf(raw: string): { src: string; thumb: string | null; kind: string } | null {
+export function embedOf(raw: string): { src: string; loopSrc: string; thumb: string | null; kind: string } | null {
   const u = safeUrl(raw);
   if (!u) return null;
   const host = u.hostname.replace(/^(www|m)\./, "");
   let id: string | null = null;
   if (host === "youtu.be") id = u.pathname.slice(1);
   else if (host === "youtube.com" || host === "youtube-nocookie.com") id = u.searchParams.get("v") ?? /^\/(?:embed|shorts|live)\/([^/?#]+)/.exec(u.pathname)?.[1] ?? null;
-  if (id && /^[\w-]{6,20}$/.test(id)) return { src: `https://www.youtube-nocookie.com/embed/${id}?rel=0`, thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, kind: "YouTube" };
+  if (id && /^[\w-]{6,20}$/.test(id))
+    return {
+      src: `https://www.youtube-nocookie.com/embed/${id}?rel=0&autoplay=1`,
+      // Looping one video needs it as its own playlist.
+      loopSrc: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&rel=0&playsinline=1&disablekb=1&iv_load_policy=3&fs=0`,
+      thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+      kind: "YouTube",
+    };
   if (host === "vimeo.com" || host === "player.vimeo.com") {
     const v = /(\d{5,12})/.exec(u.pathname)?.[1];
-    if (v) return { src: `https://player.vimeo.com/video/${v}?dnt=1`, thumb: null, kind: "Vimeo" };
+    if (v) return { src: `https://player.vimeo.com/video/${v}?dnt=1&autoplay=1`, loopSrc: `https://player.vimeo.com/video/${v}?dnt=1&background=1&autoplay=1&loop=1&muted=1&controls=0`, thumb: null, kind: "Vimeo" };
   }
   return null;
 }
 
-/** A video player. Nothing loads from the video site until you press play. */
+/** Picks a video file and uploads it; null when cancelled. Throws on a failed upload. */
+function pickVideo(): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "video/mp4,video/webm";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return resolve(null);
+      uploadFile(file, file.name || "video").then(resolve, reject);
+    };
+    input.click();
+  });
+}
+
+/**
+ * A video: a YouTube or Vimeo link, or an uploaded MP4/WebM. Normally nothing
+ * loads from a video site until you press play. "Loop" plays it muted, on
+ * repeat, with no controls, like a moving picture.
+ */
 export function EmbedWidget({ widget }: WidgetProps) {
-  const e = embedOf(strConf(widget.config, "url"));
+  const file = strConf(widget.config, "src");
+  const e = file ? null : embedOf(strConf(widget.config, "url"));
+  const loop = boolConf(widget.config, "loop", false);
+  const fit = widget.config.fit === "fit" ? "fit" : "fill";
   const [on, setOn] = useState(false);
   const { preview } = useWidgetChrome();
-  if (!e) return <WidgetEmpty icon="video" title="No video" hint="Paste a YouTube or Vimeo link in the widget's settings." />;
+  if (file) {
+    const url = storedSrc(file);
+    if (preview) return <div className="hw-embed__poster"><span className="hw-embed__play"><Icon name="play" size={20} /></span></div>;
+    return loop ? (
+      <video key={`${url}:loop`} className={`hw-video hw-video--${fit}`} src={url} autoPlay muted loop playsInline disablePictureInPicture disableRemotePlayback aria-hidden tabIndex={-1} />
+    ) : (
+      <video key={`${url}:controls`} className={`hw-video hw-video--${fit}`} src={url} controls playsInline preload="metadata" />
+    );
+  }
+  if (!e) return <WidgetEmpty icon="video" title="No video" hint="Paste a YouTube or Vimeo link, or upload a video, in the widget's settings." />;
+  if (loop && !preview)
+    return (
+      <div className={`hw-loop hw-loop--${fit}`} aria-hidden>
+        <iframe key={e.loopSrc} src={e.loopSrc} title={`${e.kind} video`} tabIndex={-1} allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin" />
+      </div>
+    );
   if (!on || preview)
     return (
       <button type="button" className="hw-embed__poster" onClick={() => setOn(true)} aria-label={`Play the ${e.kind} video`}>
@@ -533,12 +577,46 @@ export function EmbedWidget({ widget }: WidgetProps) {
         <span className="hw-embed__kind">{e.kind}</span>
       </button>
     );
-  return <iframe className="hw-embed" src={`${e.src}&autoplay=1`} title={`${e.kind} video`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" />;
+  return <iframe className="hw-embed" src={e.src} title={`${e.kind} video`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" />;
 }
 
 export function EmbedConfig({ widget, dash }: WidgetProps) {
+  const set = (p: Record<string, unknown>) => dash.patchWidget(widget.id, p);
   const url = strConf(widget.config, "url");
+  const file = strConf(widget.config, "src");
   const valid = !url || !!embedOf(url);
-  return <SettingText label="Video link" value={url} placeholder="https://www.youtube.com/watch?v=…" hint={valid ? "YouTube and Vimeo links work here." : "That isn't a YouTube or Vimeo link."} onChange={(v) => dash.patchWidget(widget.id, { url: v.trim() })} />;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const upload = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      const ref = await pickVideo();
+      if (ref) set({ src: ref });
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Couldn't upload that video.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      {!file && <SettingText label="Video link" value={url} placeholder="https://www.youtube.com/watch?v=…" hint={valid ? "YouTube and Vimeo links work here." : "That isn't a YouTube or Vimeo link."} onChange={(v) => set({ url: v.trim() })} />}
+      <SettingRow label={file ? "Video file" : "Or upload a video"} hint={error ?? "MP4 or WebM. Short clips loop best."}>
+        <span style={{ display: "flex", gap: 8 }}>
+          <Button size="sm" variant="secondary" icon="video" disabled={busy} onClick={() => void upload()}>
+            {busy ? "Uploading…" : file ? "Replace" : "Upload video"}
+          </Button>
+          {file && (
+            <Button size="sm" variant="ghost" icon="x" onClick={() => set({ src: null })}>
+              Remove
+            </Button>
+          )}
+        </span>
+      </SettingRow>
+      <SettingToggle label="Loop" hint={file ? "Plays straight away, muted and on repeat, with no controls." : "Plays straight away, muted and on repeat, with no controls. YouTube shows its title for the first few seconds; an uploaded video loops with nothing on top."} checked={boolConf(widget.config, "loop", false)} onChange={(loop) => set({ loop })} />
+      <SettingSegmented label="Fit" value={widget.config.fit === "fit" ? "fit" : "fill"} options={[{ value: "fill", label: "Fill the box" }, { value: "fit", label: "Show it whole" }]} onChange={(fit) => set({ fit })} />
+    </>
+  );
 }
 
