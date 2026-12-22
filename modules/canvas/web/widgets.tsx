@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { boolConf, numConf, oneOf, SettingSegmented, SettingSelect, SettingToggle, useFitCount, useRouter, useWidgetChrome, useWidgetSize, useWidgetTitle, WidgetEmpty, WidgetHeader, WidgetSkeleton, type WidgetProps } from "@cortex/core";
+import { boolConf, numConf, oneOf, SettingSegmented, SettingSelect, SettingToggle, useFitRows, useRouter, useWidgetChrome, useWidgetSize, useWidgetTitle, WidgetEmpty, WidgetHeader, WidgetSkeleton, type WidgetProps } from "@cortex/core";
 import { Button } from "@cortex/ui";
 import "./canvas.css";
 import "./widgets.css";
@@ -26,12 +26,12 @@ export function RecentBoardsWidget({ widget }: WidgetProps) {
   const favs = boolConf(widget.config, "favourites", false);
   const limit = numConf(widget.config, "max", 0, 0, 24);
   const { width, height } = useWidgetSize();
-  const rowsFit = useFitCount(32, 36, { fallback: 5 });
   const showHead = useWidgetTitle("x") !== null;
   const list = useMemo(() => {
     const all = (boards.data ?? []).filter((b) => !favs || b.favourite);
     return [...all].sort((a, b) => (sort === "title" ? a.title.localeCompare(b.title) : b.updatedAt.localeCompare(a.updatedAt)));
   }, [boards.data, favs, sort]);
+  const rowsFit = useFitRows(32, 36, list.length, { fallback: 5 });
   if (!boards.data) return <WidgetSkeleton />;
   const open = (id: string) => !preview && navigate(boardPath(id));
   const header = <WidgetHeader title={favs ? "Favourite boards" : "Boards"} to="/canvas" meta={list.length || undefined} />;

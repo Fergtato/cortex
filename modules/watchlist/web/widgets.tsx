@@ -6,7 +6,7 @@ import {
   SettingSegmented,
   SettingSelect,
   SettingToggle,
-  useFitCount,
+  useFitRows,
   useRouter,
   useWidgetChrome,
   useWidgetSize,
@@ -89,9 +89,9 @@ function LibraryWidget({ widget, source: fixed }: WidgetProps & { source: Source
   const size = oneOf(widget.config, "poster", ["m", "s", "l"] as const);
   const titles = boolConf(widget.config, "titles", false);
   const { width, height } = useWidgetSize();
-  const rowsFit = useFitCount(48, 36, { fallback: 4 });
   const showHead = useWidgetTitle("x") !== null;
   const items = useMemo(() => entriesFor(lib.data?.entries ?? [], source, type), [lib.data, source, type]);
+  const rowsFit = useFitRows(48, 36, items.length, { fallback: 4 });
   if (!lib.data) return <WidgetSkeleton />;
   if (!items.length && config.data && !config.data.configured && !lib.data.entries.length) return <NotSetUp />;
   const [emptyTitle, emptyHint] = SOURCE_EMPTY[source];
@@ -220,7 +220,7 @@ export function UpcomingWidget({ widget }: WidgetProps) {
   const up = useUpcoming(!!config.data?.configured);
   const days = numConf(widget.config, "days", 0, 0, 365);
   const posters = boolConf(widget.config, "posters", true);
-  const fit = useFitCount(posters ? 48 : 32, 36, { fallback: 6 });
+  const fit = useFitRows(posters ? 48 : 32, 36, up.data?.length ?? 0, { fallback: 6 });
   const limit = numConf(widget.config, "limit", 0, 0, 30);
   if (config.data && !config.data.configured) return <NotSetUp />;
   if (!up.data) return <WidgetSkeleton />;

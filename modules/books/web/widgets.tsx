@@ -6,7 +6,7 @@ import {
   SettingNumber,
   SettingSegmented,
   SettingToggle,
-  useFitCount,
+  useFitRows,
   useRouter,
   useWidgetChrome,
   useWidgetSize,
@@ -77,9 +77,9 @@ export function ReadingWidget({ widget }: WidgetProps) {
   const layout = oneOf(widget.config, "layout", ["auto", "list", "covers"] as const);
   const pageBox = boolConf(widget.config, "pages", true) && source === "reading";
   const { width, height } = useWidgetSize();
-  const fit = useFitCount(60, 36, { fallback: 3 });
   const showHead = useWidgetTitle("x") !== null;
   const books = useMemo(() => booksFor(q.data ?? [], source), [q.data, source]);
+  const fit = useFitRows(60, 36, books.length, { fallback: 3 });
   if (q.isPending) return <WidgetSkeleton />;
   const open = (b: LibraryBook) => !preview && navigate(`/books/w/${b.key}`);
   const header = <WidgetHeader title={SOURCE_LABEL[source]} to={`/books/library?status=${source}`} meta={books.length > 1 ? books.length : undefined} />;

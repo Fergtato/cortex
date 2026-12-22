@@ -102,6 +102,20 @@ export function useFitCount(rowPx: number, reservedPx = 0, { min = 1, fallback =
   return Math.max(min, Math.floor((height - reservedPx) / rowPx));
 }
 
+/**
+ * How many of `total` rows of `rowPx` to show under a header of `reservedPx`,
+ * leaving room for a "+N more" line when they don't all fit. Rows sit in
+ * `.wg-rows` (8px bottom padding).
+ */
+export function useFitRows(rowPx: number, reservedPx: number, total: number, { min = 1, fallback = 5, more = 22 } = {}): number {
+  const { height } = useContext(ChromeContext);
+  if (!height) return fallback;
+  const avail = height - reservedPx - 8;
+  const all = Math.floor(avail / rowPx);
+  if (total <= all) return Math.max(min, all);
+  return Math.max(min, Math.floor((avail - more) / rowPx));
+}
+
 export interface WidgetHeaderProps {
   /** The widget's own title (the person can override or hide it). */
   title: string;

@@ -8,6 +8,7 @@ import {
   SettingToggle,
   strConf,
   useFitCount,
+  useFitRows,
   useRouter,
   useWidgetChrome,
   useWidgetSize,
@@ -217,7 +218,7 @@ export function BudgetsWidget({ widget }: WidgetProps) {
   const { f, base } = useFigures();
   const sort = oneOf(widget.config, "sort", ["used", "name", "left"] as const);
   const limit = numConf(widget.config, "limit", 0, 0, 30);
-  const fit = useFitCount(44, 36, { fallback: 4 });
+  const fit = useFitRows(44, 36, f?.budgeted.length ?? 0, { fallback: 4 });
   const money = useMoney(base);
   const { width } = useWidgetSize();
   if (!f) return <WidgetSkeleton />;
@@ -272,7 +273,7 @@ export function BudgetsConfig({ widget, dash }: WidgetProps) {
 
 export function CategoriesWidget({ widget }: WidgetProps) {
   const { f, base, month } = useFigures();
-  const fit = useFitCount(36, 36, { fallback: 5 });
+  const fit = useFitRows(36, 36, f?.spendRows.length ?? 0, { fallback: 5 });
   const money = useMoney(base);
   const showPct = boolConf(widget.config, "percent", false);
   if (!f) return <WidgetSkeleton />;
@@ -376,7 +377,6 @@ export function UpcomingWidget({ widget }: WidgetProps) {
   const state = useFinanceState();
   const { prefs } = useFinancePrefs();
   const rates = useRates(state.data, prefs.baseCurrency);
-  const fit = useFitCount(32, 36, { fallback: 6 });
   const today = localToday();
   const due = useMemo(() => {
     const end = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -385,6 +385,7 @@ export function UpcomingWidget({ widget }: WidgetProps) {
       .flatMap((r) => chargesBetween(r, today, end).map((date) => ({ r, date })))
       .sort((a, b) => a.date.localeCompare(b.date));
   }, [q.data, days, today]);
+  const fit = useFitRows(32, 36, due.length, { fallback: 6 });
   if (q.isPending) return <WidgetSkeleton />;
   const base = prefs.baseCurrency;
   const total = due.reduce((s, d) => s + (d.r.currency === base ? -d.r.amount : rates.data ? (convertMinor(-d.r.amount, d.r.currency, base, rates.data.rates) ?? 0) : 0), 0);
