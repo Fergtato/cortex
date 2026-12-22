@@ -220,7 +220,7 @@ its last commit if you need to look something up.
   Home hero preload the next three backdrops; keep it. Skeletons `.wl-skel`,
   empty states `.wl-blank`.
 - **Watchlist media servers** (`server/integrations.ts`, Settings →
-  Watchlist → Media servers): `watchlist_connections` (kind seerr /
+  Connections, category Media): `watchlist_connections` (kind seerr /
   jellyfin / plex; keys AES-GCM, write-only), every call through
   `server/net.ts` `call()` (ctx.outbound with idle and total timeouts,
   `IntegrationError`). Imports and syncs write watches only through
@@ -305,8 +305,12 @@ its last commit if you need to look something up.
   are the one place shadows are allowed (a paper peel under the bottom
   corners); `.cv-item` isolates its stacking so they sit under the note.
   Export (PNG/SVG of the board or the selection) is `editor/export.ts`, a
-  lazy chunk using html-to-image on the live DOM at 100% zoom; selection
-  UI is filtered out. Its SVG is HTML in a foreignObject. html-to-image
+  lazy chunk using html-to-image's `toSvg` on the live DOM at 100% zoom;
+  selection UI is filtered out. PNG is rasterised by our own code
+  (`rasterise`), never `toPng`: html-to-image 1.11 hangs forever when
+  `img.decode()` rejects (big boards). It keeps 2x where the canvas limits
+  allow (16000px side, 64 MP), steps down otherwise, and times out with a
+  message instead of doing nothing. Its SVG is HTML in a foreignObject. html-to-image
   skips filters and styles on SVG children, so export hides SVG chrome and
   inlines paint on every shape: new SVG chrome must join the `UI` selector.
   The page may only fetch its own origin, so pictures from other sites
@@ -421,8 +425,11 @@ its last commit if you need to look something up.
   `bookmarks_content` (sanitised saved page). All through
   `server/service.ts`; zod in `shared/schema.ts`. Unfurling is server-only
   (`server/unfurl.ts` via `ctx.outbound`: OG, Twitter, JSON-LD, then keyless
-  oEmbed; one retry with a browser user agent on 403/429/503);
-  `server/html.ts` parses, extracts the article and serialises an allowlist.
+  oEmbed; one retry with a browser user agent on 403/429/503). TikTok's
+  oEmbed and OG images are landscape share cards, so `tiktokCover()` reads
+  the portrait cover from the page's `__UNIVERSAL_DATA_FOR_REHYDRATION__`
+  (https, `tiktokcdn` hosts only); older TikToks update on "Read the link
+  again". `server/html.ts` parses, extracts the article and serialises an allowlist.
   Saved pages render only through `web/sanitize.ts` (DOMParser allowlist).
   Local copies: the DB is the queue (`copy_status`, `server/copies.ts`), one
   per person inside `ctx.asUser`, two videos server-wide, resumed at boot.
@@ -481,6 +488,18 @@ its last commit if you need to look something up.
   shopping list (`web/shopping.ts`, `shoppingLines()` sums the same
   ingredient in the same unit) uses `lists.addItems`. `ModuleBackup.fromLegacy` reads a module's data from older v2
   backups where another module held it.
+- **Connections** (Settings → Connections, `apps/web/src/settings/
+  ConnectionsSettings.tsx`): one library of everything Cortex talks to.
+  Modules add live entries with `CortexModule.connections` (`ConnectionDef`:
+  id, name, category, `useStatus` hook, a `Component` for its detail page
+  at `/settings/connections/<id>` or a `to` path, `adminOnly`). The shell
+  adds Web APIs and AI. `connections/catalogue.ts` holds the categories and
+  the "Coming soon" entries (no code behind them); building one means a
+  real `ConnectionDef` and removing it from `COMING_SOON`. `useStatus` hooks
+  run in a fixed order on every render, so they must be cheap (read a
+  query the module already has). Watchlist's TMDB, Jellyfin, Plex and Seerr
+  live here (`modules/watchlist/web/connections.tsx`);
+  `/watchlist/media-servers` redirects.
 - **Trash.** Deleting copies the removed rows into one `trash` row per
   request: module code calls `trash({ module, kind, title, rows })` with
   rows read by `rowsWhere` *before* deleting (include children: subtasks,
