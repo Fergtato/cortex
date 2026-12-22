@@ -15,15 +15,8 @@ interface Placeholder {
   planned: string[];
 }
 
-const PLACEHOLDERS: Placeholder[] = [
-  {
-    id: "music",
-    name: "Music",
-    icon: "music",
-    summary: "A music tracker, like Watchlist and Books.",
-    planned: ["Albums and artists you want to hear, are listening to and have heard", "Ratings and listening history", "New releases from artists you follow"],
-  },
-];
+/** None right now: Music was the last. */
+const PLACEHOLDERS: Placeholder[] = [];
 
 function ComingSoon({ app }: { app: Placeholder }) {
   return (

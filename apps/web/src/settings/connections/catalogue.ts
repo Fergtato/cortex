@@ -34,7 +34,7 @@ export interface ComingSoon {
 
 export const COMING_SOON: ComingSoon[] = [
   // Media
-  { id: "lidarr", name: "Lidarr", category: "media", icon: "music", description: "Artists and albums for the Music app, and requests from it." },
+  { id: "navidrome", name: "Navidrome", category: "media", icon: "music", description: "Play your own music in Music, with what's on your server marked.", keywords: ["subsonic", "opensubsonic", "streaming"] },
   { id: "sonarr", name: "Sonarr", category: "media", icon: "tv", description: "Adds shows from your watchlist and shows what's downloading." },
   { id: "radarr", name: "Radarr", category: "media", icon: "film", description: "Adds films from your watchlist and shows what's downloading." },
   { id: "trakt", name: "Trakt", category: "media", icon: "eye", description: "Keeps your watch history in step with Trakt, both ways." },

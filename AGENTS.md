@@ -1,7 +1,7 @@
 # cortex — context for AI assistants / new contributors
 
 Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Lists, Calendar, Finance,
-Watchlist, Books, Recipes, Canvas, Health, Bookmarks, Flows, Outfits…) built as **one modular monolith**: one
+Watchlist, Books, Recipes, Canvas, Health, Bookmarks, Flows, Outfits, Music…) built as **one modular monolith**: one
 repo, one Docker image, one database. Home dashboards pull widgets from every
 module. Full brief: **[docs/v2-architecture.md](docs/v2-architecture.md)**.
 Self-hosting: [docs/self-hosting.md](docs/self-hosting.md).
@@ -506,6 +506,35 @@ its last commit if you need to look something up.
   (`packingList`) and send it through `lists.addItems`. Widget
   `outfits.today`. Styles `of-*` in `web/outfits.css`. Later: AI image
   clean-up and outfit previews, weather/season suggestions.
+- **Music** (`modules/music`): the catalogue (search, artists, albums,
+  charts, genres, 30-second previews) is Deezer's keyless API, server only
+  (`server/deezer.ts`: ctx.outbound, ~40 calls per 5 s, cached, mapped so
+  pages never see Deezer fields; `DEEZER_API_BASE` for a fake). Preview links
+  expire, so `/music/preview/:id` is asked at the moment of playing; one
+  audio element for the app (`web/player.tsx`), started only by a click.
+  Keep the "from Deezer" credits. MusicBrainz (`server/musicbrainz.ts`,
+  one request at a time 1.1 s apart, the Cortex user agent, `MusicBrainzError`
+  on 503) turns a Deezer artist into an `mbid` (URL relation first, then an
+  exact name match) and lists release groups for choosing albums before an
+  artist is in Lidarr; `MUSICBRAINZ_API_BASE` for a fake. Lidarr
+  (`server/lidarr.ts`, v1 API, `X-Api-Key`, Settings → Connections →
+  Lidarr) is per person in `music_lidarr` (key AES-GCM, write-only, refused
+  for demo accounts). `music_artists` is the library: rows added in Cortex
+  (`origin` cortex) and rows mirrored from Lidarr (`origin` lidarr), with
+  Lidarr's counts (`track_files` of `track_wanted`, size). `library.ts`
+  `sync()` (job `lidarr-sync` every 15 min, on connect, and when the library
+  page opens stale) upserts by mbid, deletes mirrored rows that left Lidarr
+  and unlinks Cortex rows; then `matchMissing` gives unmatched rows a Deezer
+  id by exact name (40 a run, once per server run each). Adding sends the
+  artist to Lidarr with `addOptions` (monitor preset, or `none` plus
+  `albumsToMonitor` for chosen albums); chosen albums are re-applied from
+  `pending` at 15 s, 1 min and 3 min while Lidarr fills the artist in. A
+  failed send keeps the library row and says so. Removing trashes the row
+  and deletes the artist in Lidarr with `deleteFiles=false`: Cortex never
+  deletes music files. Album "Request" monitors and searches a Lidarr album
+  matched by title, or adds the artist with just that release group.
+  Navidrome is in Coming soon. Styles `mu-*` in `web/music.css`. Test
+  against a fake Lidarr (any server answering the endpoints in `lidarr.ts`).
 - **Agenda hook**: `CortexServerModule.agenda(ctx, userId, range)` returns
   `AgendaItem`s (core `shared.ts`); `ctx.agenda` gathers every module's
   and drops a failing one. Calendar shows them by source (Lists items with
@@ -542,7 +571,8 @@ its last commit if you need to look something up.
   real `ConnectionDef` and removing it from `COMING_SOON`. `useStatus` hooks
   run in a fixed order on every render, so they must be cheap (read a
   query the module already has). Watchlist's TMDB, Jellyfin, Plex and Seerr
-  live here (`modules/watchlist/web/connections.tsx`);
+  live here (`modules/watchlist/web/connections.tsx`), and Music's Lidarr
+  (`modules/music/web/connection.tsx`);
   `/watchlist/media-servers` redirects.
 - **Trash.** Deleting copies the removed rows into one `trash` row per
   request: module code calls `trash({ module, kind, title, rows })` with
@@ -570,11 +600,10 @@ its last commit if you need to look something up.
 - **Sidebar**: the topbar toggle (Ctrl+\) hides it on wide screens,
   remembered per device (`cortex.sidebarHidden`); narrow screens open it
   as an overlay. Pages must keep `.cx-top` as the toggle's next sibling.
-- **Placeholder apps**: Music is a
-  `comingSoon` rail entry (`apps/web/src/placeholders.tsx`, web only, no
-  server half) showing a "Coming soon" page; on by default like every app.
-  Building one = a real module under `modules/` replacing its entry there,
-  keeping the same id.
+- **Placeholder apps**: `apps/web/src/placeholders.tsx` makes `comingSoon`
+  rail entries (web only, a "Coming soon" page); the list is empty now that
+  Music is built. Building one = a real module under `modules/` replacing its
+  entry there, keeping the same id.
 - **App order**: `UserSettings.appOrder` (Settings → Apps), applied with
   `orderModules()`. Apps not in it go last, in registry order.
 - **Router**: `useRouter()` gives `path` and `search`. Keep shareable filters
@@ -739,4 +768,5 @@ docker compose up -d --build   # the one-container image on :8080
 - `modules/bookmarks`: `server/` (service.ts, unfurl.ts, html.ts, copies.ts, ytdlp.ts), `shared/schema.ts`, `web/` (library, reader, sanitize.ts)
 - `modules/health`: `server/` (service.ts, food.ts), `shared/` (schema, types, plan.ts, habit.ts, exercises.json), `web/` (pages, play mode, widgets)
 - `modules/outfits`: `server/index.ts` (tables, API, agenda, search, backup), `shared/types.ts` (catalogues, `wearStats`, `packingList`), `web/` (`views.tsx` sidebar + router + wardrobe, `item.tsx`, `outfit.tsx` builder + page, `plan.tsx` plan + trips, `admin.tsx` care pages + stats + settings, `widgets.tsx`)
+- `modules/music`: `server/` (index.ts routes + migration, deezer.ts, musicbrainz.ts, lidarr.ts, library.ts sync/add/request), `shared/types.ts`, `web/` (`views.tsx` sidebar + router + home/search/genres, `cards.tsx`, `artist.tsx`, `album.tsx`, `add.tsx` add and choose-albums modals, `library.tsx`, `queue.tsx`, `player.tsx`, `connection.tsx`)
 - `modules/lists`: `server/` (index.ts routes + migrations, service.ts all logic), `shared/` (types + dates/repeat, schema, quickadd, templates), `web/` (`store.ts` collection, `views.tsx` sidebar + router, `simple/` simple lists, `components/database/` advanced lists, `embed.tsx`, `widgets/`)
