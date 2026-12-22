@@ -82,7 +82,7 @@ function Detail({ d }: { d: MediaDetails }) {
               )}
               {releases?.certification && <span className="wl-cert">{releases.certification}</span>}
               {regional ? <span title="Release dates in your region">{regional}</span> : <span title="Release date">{releaseLabel(d.mediaType, d.releaseDate)}</span>}
-              {d.runtime > 0 && <span>{d.mediaType === "tv" ? `${fmtRuntime(d.runtime)} episodes` : fmtRuntime(d.runtime)}</span>}
+              {d.runtime > 0 && <span>{d.mediaType === "tv" ? `${fmtRuntime(d.runtime)} per episode` : fmtRuntime(d.runtime)}</span>}
               {d.mediaType === "tv" && d.numberOfEpisodes !== null && (
                 <span>
                   {seasons} season{seasons === 1 ? "" : "s"} · {d.numberOfEpisodes} episodes
@@ -95,6 +95,7 @@ function Detail({ d }: { d: MediaDetails }) {
 
             <div className="wl-actions">
               <Segmented
+                className="wl-status"
                 aria-label="Status"
                 options={[
                   { value: "none", label: "Not tracked" },
