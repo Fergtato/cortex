@@ -256,6 +256,9 @@ export async function unfurl(ctx: ServerContext, url: string): Promise<UnfurlRes
     out.kind = detectKind(url, meta, false);
   }
 
+  // TikTok shows link previewers a landscape share card; the portrait cover is in the page it serves browsers.
+  if (out.kind === "tiktok") out.imageUrl = (await tiktokCover(ctx, url)) ?? out.imageUrl;
+
   // TikTok's share card: "Watch the full video now! TikTok · <author>"
   const tt = onDomain(host, "tiktok.com") ? /^(?:watch the full video now!?\s*)?tiktok\s*·\s*(.+)$/i.exec(out.title.trim()) : null;
   if (tt?.[1]) {
@@ -266,6 +269,32 @@ export async function unfurl(ctx: ServerContext, url: string): Promise<UnfurlRes
   if (out.description === out.title) out.description = "";
   if (!out.faviconUrl) out.faviconUrl = new URL("/favicon.ico", url).toString();
   return out;
+}
+
+/**
+ * The video's own cover (portrait, like the video) from the data TikTok embeds
+ * in the page it serves browsers. Its links are signed, so the share card's
+ * link can't just be rewritten. Null when the page or its data can't be read.
+ */
+async function tiktokCover(ctx: ServerContext, url: string): Promise<string | null> {
+  try {
+    const res = await get(ctx, url, { "user-agent": BROWSER_UA, accept: HTML_ACCEPT, "accept-language": "en;q=0.9,*;q=0.5" });
+    if (res.status >= 400) return null;
+    const html = decodeHtml(res.bytes(), header(res.headers, "content-type"));
+    const m = /<script[^>]+id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/.exec(html);
+    if (!m) return null;
+    const data = JSON.parse(m[1]) as { __DEFAULT_SCOPE__?: Record<string, { itemInfo?: { itemStruct?: { video?: { cover?: unknown; originCover?: unknown } } } }> };
+    const video = data.__DEFAULT_SCOPE__?.["webapp.video-detail"]?.itemInfo?.itemStruct?.video;
+    for (const c of [video?.cover, video?.originCover]) {
+      if (typeof c !== "string" || !/^https:\/\//.test(c)) continue;
+      const h = hostOf(c);
+      if (/(^|\.)tiktokcdn(-[a-z]+)?\.com$/.test(h)) return c;
+    }
+    return null;
+  } catch (e) {
+    if (e instanceof BlockedError) throw e;
+    return null;
+  }
 }
 
 /** The best icon a page offers: a PNG apple-touch-icon, then the largest PNG icon, then whatever's left. */
