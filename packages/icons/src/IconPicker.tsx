@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Icon as UiIcon, Modal, cx } from "@cortex/ui";
 import { SELECT_COLORS, type SelectColor } from "./colors";
 import { ICON_CATEGORIES, categoriesOf, humanize, searchIcons } from "./categories";
@@ -13,8 +13,9 @@ interface Props {
   onClose: () => void;
 }
 
-/** Icons render in pages of this many as the grid scrolls, so opening is instant. */
-const PAGE = 240;
+/* The grid is virtual: only the rows in view (plus a few) are in the page. */
+const GAP = 4;
+const OVERSCAN = 4;
 const RECENT_KEY = "cortex.recentIcons";
 const RECENT_MAX = 32;
 
@@ -63,15 +64,17 @@ const COLOR_LABEL: Record<SelectColor, string> = {
  */
 export function IconPicker({ current, currentColor, onPick, onPickColor, onClose }: Props) {
   const [query, setQuery] = useState("");
+  // Typing stays instant; the results catch up a frame later.
+  const deferredQuery = useDeferredValue(query);
   const [recent] = useState(readRecent);
   const [cat, setCat] = useState<string>("all");
-  const [limit, setLimit] = useState(PAGE);
   const [active, setActive] = useState(-1);
   const [hover, setHover] = useState<string | null>(null);
   const [color, setColor] = useState<SelectColor | undefined>(currentColor);
   const grid = useRef<HTMLDivElement>(null);
-  const sentinel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const [view, setView] = useState({ width: 0, height: 0, top: 0, scroll: 0, min: 48 });
   const index = categoryIndex();
 
   const tabs = useMemo(
@@ -84,53 +87,82 @@ export function IconPicker({ current, currentColor, onPick, onPickColor, onClose
     [recent, index],
   );
 
-  const searching = query.trim().length > 0;
+  const searching = deferredQuery.trim().length > 0;
   const names = useMemo(() => {
-    if (searching) return searchIcons(ICON_NAMES, query);
+    if (searching) return searchIcons(ICON_NAMES, deferredQuery);
     if (cat === "recent") return recent;
     if (cat === "all") return ICON_NAMES;
     return index.get(cat) ?? [];
-  }, [searching, query, cat, recent, index]);
-  const shown = names.slice(0, limit);
+  }, [searching, deferredQuery, cat, recent, index]);
+
+  // Grid geometry: columns from the width (cells are square, at least --ip-cell wide).
+  const cols = Math.max(1, Math.floor((view.width + GAP) / (view.min + GAP)));
+  const cell = view.width ? (view.width - GAP * (cols - 1)) / cols : view.min;
+  const rowH = cell + GAP;
+  const rows = Math.ceil(names.length / cols);
+  const inView = view.scroll - view.top;
+  const first = Math.max(0, Math.floor(inView / rowH) - OVERSCAN);
+  const last = Math.min(rows, Math.ceil((inView + view.height) / rowH) + OVERSCAN);
+  const shown = names.slice(first * cols, last * cols);
+
+  // Measure the scroll area and the grid's width; re-measure on resize.
+  const measure = useCallback(() => {
+    const sc = grid.current;
+    const g = body.current;
+    if (!sc) return;
+    const min = parseFloat(getComputedStyle(sc).getPropertyValue("--ip-cell")) || 48;
+    setView((v) => {
+      const next = { width: g?.clientWidth ?? v.width, height: sc.clientHeight, top: g?.offsetTop ?? v.top, scroll: sc.scrollTop, min };
+      return next.width === v.width && next.height === v.height && next.top === v.top && next.scroll === v.scroll && next.min === v.min ? v : next;
+    });
+  }, []);
+  useLayoutEffect(() => {
+    measure();
+    const sc = grid.current;
+    if (!sc || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(sc);
+    if (body.current) ro.observe(body.current);
+    return () => ro.disconnect();
+  }, [measure, names.length === 0]);
+  const frame = useRef(0);
+  const onScroll = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(measure);
+  };
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   // A new list starts at the top with nothing highlighted.
   useLayoutEffect(() => {
-    setLimit(PAGE);
     setActive(searching ? 0 : -1);
     grid.current?.scrollTo({ top: 0 });
   }, [names, searching]);
 
-  // Render more as the sentinel at the end of the grid comes into view.
+  // Keep the highlighted cell in view (it may not be rendered yet, so scroll by row).
   useEffect(() => {
-    const el = sentinel.current;
-    const root = grid.current;
-    if (!el || !root || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setLimit((l) => l + PAGE), { root, rootMargin: "400px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [names, limit]);
+    const sc = grid.current;
+    if (active < 0 || !sc) return;
+    const top = view.top + Math.floor(active / cols) * rowH;
+    const pad = 40;
+    if (top < sc.scrollTop + pad) sc.scrollTop = top - pad;
+    else if (top + rowH > sc.scrollTop + sc.clientHeight) sc.scrollTop = top + rowH - sc.clientHeight + GAP;
+    // Only the highlight moving should scroll, not the geometry changing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
 
-  // Keep the highlighted cell in view.
-  useEffect(() => {
-    if (active < 0) return;
-    if (active >= limit) setLimit(active + PAGE);
-    grid.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [active, limit]);
-
-  const pick = (name: string) => {
+  const pickRef = useRef<(name: string) => void>(() => {});
+  pickRef.current = (name: string) => {
     remember(name);
     onPick(name);
     onClose();
   };
+  const pick = useCallback((name: string) => pickRef.current(name), []);
   const chooseColor = (c: SelectColor | undefined) => {
     setColor(c);
     onPickColor(c);
   };
 
-  const columns = () => {
-    const el = grid.current?.querySelector(".ip-grid");
-    return el ? getComputedStyle(el).gridTemplateColumns.split(" ").length || 1 : 1;
-  };
+  const columns = () => cols;
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     const n = names.length;
     if (!n) return;
@@ -250,7 +282,7 @@ export function IconPicker({ current, currentColor, onPick, onPickColor, onClose
             </button>
           ))}
         </nav>
-        <div className="ip-scroll" ref={grid}>
+        <div className="ip-scroll" ref={grid} onScroll={onScroll}>
           <div className="ip-head">
             <span className="cx-label">{searching ? `${names.length} result${names.length === 1 ? "" : "s"}` : catLabel}</span>
             {!searching && <span className="ip-head__n">{names.length}</span>}
@@ -262,29 +294,49 @@ export function IconPicker({ current, currentColor, onPick, onPickColor, onClose
               <span>Try a broader word, like “money”, “home” or “arrow”.</span>
             </div>
           ) : (
-            <div className="ip-grid" id="ip-grid" role="listbox" aria-label="Icons" onPointerLeave={() => setHover(null)}>
-              {shown.map((n, i) => (
-                <button
-                  key={n}
-                  type="button"
-                  role="option"
-                  tabIndex={-1}
-                  data-i={i}
-                  aria-selected={n === current}
-                  aria-label={humanize(n)}
-                  title={humanize(n)}
-                  className={cx("ip-cell", i === active && "is-active", n === current && "is-current")}
-                  onPointerEnter={() => setHover(n)}
-                  onClick={() => pick(n)}
-                >
-                  <Icon name={n} size={20} color={color} />
-                </button>
-              ))}
+            <div ref={body} className="ip-window" style={{ height: rows ? rows * rowH - GAP : 0 }}>
+              <div
+                className="ip-grid"
+                id="ip-grid"
+                role="listbox"
+                aria-label="Icons"
+                style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, transform: `translateY(${first * rowH}px)` }}
+                onPointerOver={(e) => {
+                  const n = (e.target as HTMLElement).closest<HTMLElement>("[data-name]")?.dataset.name ?? null;
+                  if (n) setHover((h) => (h === n ? h : n));
+                }}
+                onPointerLeave={() => setHover(null)}
+              >
+                {shown.map((n, j) => {
+                  const i = first * cols + j;
+                  return <IconCell key={n} name={n} index={i} active={i === active} current={n === current} color={color} onPick={pick} />;
+                })}
+              </div>
             </div>
           )}
-          {shown.length < names.length && <div ref={sentinel} className="ip-more" aria-hidden />}
         </div>
       </div>
     </Modal>
   );
 }
+
+/** One cell. Memoised, so moving the mouse (which only changes the preview) never re-renders the grid. */
+const IconCell = memo(function IconCell({ name, index, active, current, color, onPick }: { name: string; index: number; active: boolean; current: boolean; color: SelectColor | undefined; onPick: (name: string) => void }) {
+  const label = humanize(name);
+  return (
+    <button
+      type="button"
+      role="option"
+      tabIndex={-1}
+      data-i={index}
+      data-name={name}
+      aria-selected={current}
+      aria-label={label}
+      title={label}
+      className={cx("ip-cell", active && "is-active", current && "is-current")}
+      onClick={() => onPick(name)}
+    >
+      <Icon name={name} size={20} color={color} />
+    </button>
+  );
+});

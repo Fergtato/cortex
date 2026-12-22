@@ -60,7 +60,7 @@
 .ip-cat:hover { background: var(--fill-hover); color: var(--ink-100); }
 .ip-cat[aria-current="true"] { background: var(--fill-active); color: var(--ink-100); font-weight: 500; }
 .ip-cat__n { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--ink-300); }
-.ip-scroll { overflow-y: auto; padding: var(--space-3) var(--space-4) var(--space-4); scroll-padding: var(--space-6) 0 var(--space-3); }
+.ip-scroll { --ip-cell: 48px; position: relative; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-3) var(--space-4) var(--space-4); scroll-padding: var(--space-6) 0 var(--space-3); }
 .ip-head {
   position: sticky; top: calc(var(--space-3) * -1); z-index: 1;
   display: flex; align-items: center; gap: var(--space-2);
@@ -69,7 +69,8 @@
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 .ip-head__n { font-family: var(--font-mono); font-size: 11px; color: var(--ink-300); }
-.ip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px; }
+.ip-window { position: relative; }
+.ip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--ip-cell), 1fr)); gap: 4px; will-change: transform; }
 .ip-cell {
   display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0;
   background: none; border: 1px solid transparent; border-radius: var(--radius-md);
@@ -80,7 +81,6 @@
 .ip-cell:active { transform: scale(0.92); }
 .ip-cell.is-active { background: var(--fill-active); border-color: var(--line-300); }
 .ip-cell.is-current { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
-.ip-more { height: 1px; }
 .ip-empty {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: var(--space-8) var(--space-4); text-align: center; color: var(--ink-300);
@@ -107,7 +107,7 @@
   }
   .ip-cat { border: 1px solid var(--line-200); border-radius: calc(var(--radius-xs) * 100); padding: 0 var(--space-3); }
   .ip-cat__n { display: none; }
-  .ip-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+  .ip-scroll { --ip-cell: 44px; }
   .ip-preview__text span { display: none; }
 }
 
