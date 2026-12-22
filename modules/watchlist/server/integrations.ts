@@ -111,6 +111,17 @@ async function writeRow(ctx: ServerContext, uid: string, kind: Kind, values: Par
   else await u.insertInto(CONNECTIONS, { kind, base_url: "", secret: null, settings: "{}", cursor: null, last_sync_at: null, last_error: null, last_result: null, ...values, updated_at: now() }).execute();
 }
 
+/**
+ * Demo accounts (DEMO_EMAILS) never reach media servers. Routes check
+ * `isDemo`; the watchlist hook and the job run outside that check, so they ask here.
+ */
+const DEMO = new Set((process.env.DEMO_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean));
+async function isDemoUser(ctx: ServerContext, uid: string): Promise<boolean> {
+  if (!DEMO.size) return false;
+  const u = (await ctx.db.selectFrom("user").select("email").where("id", "=", uid).executeTakeFirst()) as { email?: string } | undefined;
+  return !!u?.email && DEMO.has(u.email.trim().toLowerCase());
+}
+
 const decrypt = (ctx: ServerContext, row: Row | null): string | null => {
   if (!row?.secret) return null;
   try {
@@ -158,7 +169,7 @@ async function cachedSeerrStatus(ctx: ServerContext, uid: string, c: SeerrCreds,
 export async function seerrOnWatchlisted(ctx: ServerContext, uid: string, type: MediaType, id: number): Promise<void> {
   try {
     const c = await seerrCreds(ctx, uid);
-    if (!c?.autoRequest) return;
+    if (!c?.autoRequest || (await isDemoUser(ctx, uid))) return;
     const state = await cachedSeerrStatus(ctx, uid, c, type, id, true);
     if (state !== "none") return;
     await seerrRequest(ctx, c, type, id, c.tvSeasons);
@@ -228,7 +239,7 @@ export function jellyfinJob(deps: HistoryDeps): JobDef {
       const rows = (await ctx.db.selectFrom(CONNECTIONS).select(["user_id", "settings", "last_sync_at"]).where("kind", "=", "jellyfin").execute()) as { user_id: string; settings: string; last_sync_at: string | null }[];
       for (const r of rows) {
         const s = parse(r.settings, JELLYFIN_DEFAULTS);
-        if (!s.enabled || !s.userId) continue;
+        if (!s.enabled || !s.userId || (await isDemoUser(ctx, r.user_id))) continue;
         if (r.last_sync_at && Date.now() - Date.parse(r.last_sync_at) < s.intervalMinutes * 60_000 - 30_000) continue;
         await ctx.asUser(r.user_id, () => syncJellyfin(ctx, deps, r.user_id)).catch((e) => console.error("[watchlist] jellyfin sync:", e));
       }
