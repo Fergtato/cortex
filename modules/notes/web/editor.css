@@ -601,3 +601,16 @@ body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select
 @media (hover: none) { .nx-page-head__actions { opacity: 1; } }
 .notes-root .nx-page-title { display: block; resize: none; overflow: hidden; font-family: var(--font-sans); white-space: pre-wrap; overflow-wrap: anywhere; }
 .nx-stats { color: var(--ink-300); font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- columns */
+.notes-root .nx-columns { position: relative; margin: 0; }
+.nx-columns__bar {
+  position: absolute; z-index: 5; right: 0; top: -30px;
+  display: flex; align-items: center; gap: 1px; padding: 2px;
+  background: var(--bg-300); border: 1px solid var(--line-200); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-pop); opacity: 0; pointer-events: none;
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+.nx-columns:hover > .nx-columns__bar, .nx-columns:focus-within > .nx-columns__bar { opacity: 1; pointer-events: auto; }
+.nx-columns__count { padding: 0 8px 0 4px; color: var(--ink-300); font: var(--text-label); text-transform: uppercase; letter-spacing: .08em; }
+@media (hover: none) { .nx-columns__bar { position: static; opacity: 1; pointer-events: auto; box-shadow: none; width: max-content; margin: 0 0 4px auto; } }
