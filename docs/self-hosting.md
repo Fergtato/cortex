@@ -218,6 +218,27 @@ admins only) or set `TMDB_API_KEY`. One key serves everyone on the instance.
 The server calls TMDB and caches responses, so the key never reaches
 browsers. Posters load directly from TMDB's image servers.
 
+### Media servers (Seerr, Jellyfin, Plex)
+
+Each person can connect their own servers in **Settings → Watchlist → Media
+servers**. Keys are stored encrypted and never shown again.
+
+- **Seerr** (Jellyseerr or Overseerr): adding a title to your watchlist
+  requests it automatically (you can turn that off), and title pages get a
+  request button that shows its status.
+- **Jellyfin**: your watched history syncs into Watchlist on a schedule
+  you choose.
+- **Plex**: sign in with Plex, pick a server (yours or one shared with you)
+  and import what you've watched. It works without Plex Pass and on
+  friends' servers, because it reads watched state from the libraries
+  rather than the server's history. Cortex doesn't keep a Plex token, so
+  Plex is a manual import, not a sync. Run it again any time: titles
+  already logged are skipped.
+
+A server on your LAN (`http://192.168.…`) is reachable only by admins, and
+only while `PROXY_PRIVATE_NETWORKS=allow`. Everyone else needs a public
+address. Demo accounts can't connect servers.
+
 ## Bookmarks and saved videos
 
 Bookmarks reads every link on the server, through the same guarded fetcher
