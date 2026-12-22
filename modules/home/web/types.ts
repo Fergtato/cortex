@@ -21,6 +21,12 @@ export interface Dashboard {
   rowHeight: number;
   /** "fit" fills the viewport with no scrolling; "scroll" grows downward. */
   sizing: "fit" | "scroll";
+  /** Space between widgets (absent = "m"). */
+  gap?: DashGap;
+  /** Canvas behind the widgets (absent = "plain"). */
+  background?: DashBackground;
+  /** Default frame for widgets that don't choose their own (absent = "panel"). */
+  widgetStyle?: WidgetStyle;
   /** Containing folder id (null/absent = top level). */
   folderId?: string | null;
   /** Sort position within its container. */
@@ -28,6 +34,12 @@ export interface Dashboard {
   createdAt: number;
   updatedAt: number;
 }
+
+export type DashGap = "s" | "m" | "l";
+export type DashBackground = "plain" | "dots" | "grid" | "glow";
+export type WidgetStyle = "panel" | "flush" | "transparent";
+
+export const GAP_PX: Record<DashGap, number> = { s: 4, m: 8, l: 16 };
 
 /** A sidebar folder grouping dashboards (one level; no nesting). */
 export interface Folder {

@@ -1,5 +1,5 @@
 import { useState, type DragEvent as ReactDragEvent } from "react";
-import type { WidgetProps } from "@cortex/core";
+import { WidgetHeader, type WidgetProps } from "@cortex/core";
 import { useStoreContext } from "../context";
 import { DbSelect, ViewSelect, PropSelect, strConf } from "./dbShared";
 import { viewRows } from "../components/database/viewRows";
@@ -69,7 +69,7 @@ function LocalList({ widget, dash, editing }: WidgetProps) {
 
   return (
     <div className="dw-list" onPointerDown={(e) => e.stopPropagation()}>
-      {title && <div className="dw-list-title">{title}</div>}
+      {title && <WidgetHeader title={title} />}
       <ul className="dw-list-items">
         {items.map((item, i) => (
           <li
@@ -176,16 +176,7 @@ function DbList({ widget }: WidgetProps) {
 
   return (
     <div className="dw-list" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="dw-list-title">
-        <button
-          className="dw-dbview-link"
-          title="Open list"
-          onClick={() => nav.openDatabase(db.id)}
-        >
-          {db.name || "untitled"}
-          {view ? ` / ${view.name}` : ""} ↗
-        </button>
-      </div>
+      <WidgetHeader title={`${db.name || "Untitled"}${view ? ` · ${view.name}` : ""}`} onOpen={() => nav.openDatabase(db.id)} />
       <ul className="dw-list-items">
         {rows.map((row) => {
           const done = checkProp ? row.cells[checkProp.id] === true : false;

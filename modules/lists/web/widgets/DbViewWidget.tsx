@@ -1,4 +1,4 @@
-import type { WidgetProps } from "@cortex/core";
+import { WidgetEmpty, WidgetHeader, type WidgetProps } from "@cortex/core";
 import { useStoreContext } from "../context";
 import { DbSelect, ViewSelect, strConf } from "./dbShared";
 import { DatabaseBlock } from "../components/database/DatabaseBlock";
@@ -19,20 +19,12 @@ export function DbViewWidget({ widget }: WidgetProps) {
   const view = db?.views.find((v) => v.id === viewId) ?? db?.views[0];
 
   if (!db || !view) {
-    return <div className="dw-unconfigured">Choose a list in settings</div>;
+    return <WidgetEmpty icon="grid" title="Choose a list" hint="Pick a table-style list and one of its views in this widget's settings." />;
   }
 
   return (
     <div className="dw-dbview" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="dw-dbview-head">
-        <button
-          className="dw-dbview-link"
-          title="Open list"
-          onClick={() => nav.openDatabase(db.id)}
-        >
-          {db.name || "untitled"} / {view.name} ↗
-        </button>
-      </div>
+      <WidgetHeader title={`${db.name || "Untitled"} · ${view.name}`} onOpen={() => nav.openDatabase(db.id)} />
       <div className="dw-dbview-body">
         <DatabaseBlock db={db} store={store} embedded lockSchema minimal viewId={view.id} />
       </div>

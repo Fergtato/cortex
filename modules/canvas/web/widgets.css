@@ -1,0 +1,10 @@
+/* Canvas widgets on Home dashboards (cvw-*). */
+.cvw-grid { flex: 1; min-height: 0; display: grid; gap: 8px; align-content: start; padding: 0 var(--space-4) var(--space-3); overflow: hidden; }
+.cvw-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-sm); }
+.cvw-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cvw-card__thumb { display: block; aspect-ratio: 16 / 10; background: var(--bg-100); border: 1px solid var(--line-100); border-radius: var(--radius-sm); overflow: hidden; transition: border-color var(--dur-1); }
+.cvw-card__thumb .cv-thumb { display: block; width: 100%; height: 100%; }
+.cvw-card:hover .cvw-card__thumb { border-color: var(--line-300); }
+.cvw-card__title { height: 16px; font: var(--text-body-sm); font-size: 12px; color: var(--ink-200); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cvw-mini { flex: none; width: 30px; height: 20px; display: block; background: var(--bg-100); border: 1px solid var(--line-100); border-radius: var(--radius-xs); overflow: hidden; }
+.cvw-mini .cv-thumb { display: block; width: 100%; height: 100%; }

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useRef, type ComponentType, type ReactNode } from "react";
-import { PageFrame, useRouter, type CortexModule, type ModuleViewProps } from "@cortex/core";
+import { PageFrame, useRouter, type CortexModule, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
 import { NavContext, StoreContext, type Nav } from "./context";
 import { useStore } from "./store";
 import { buildPath, buildRouteTable, type Selection } from "./lib/routes";
@@ -24,6 +24,15 @@ function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode
     </Suspense>
   );
 }
+
+type W = typeof import("./widgets");
+const L = (name: keyof W) => lazy(() => import("./widgets").then((m) => ({ default: m[name] as ComponentType<WidgetProps> })));
+
+const widgets: WidgetDef[] = [
+  { type: "notes.recent", label: "Recent notes", description: "Pages you edited or made lately, with their first line if you like.", keywords: ["pages", "notes", "recent", "documents"], icon: "note", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 2 }, preview: "live", defaultConfig: {}, Component: L("RecentNotesWidget"), ConfigForm: L("RecentNotesConfig") },
+  { type: "notes.favourites", label: "Favourite notes", description: "Your starred pages, one click away.", keywords: ["pages", "pinned", "starred", "bookmarks"], icon: "star", defaultSize: { w: 3, h: 3 }, minSize: { w: 2, h: 2 }, preview: "list", defaultConfig: {}, Component: L("FavouriteNotesWidget"), ConfigForm: L("FavouriteNotesConfig") },
+  { type: "notes.capture", label: "Quick note", description: "Jot something down: it becomes a new page, or goes at the end of one you choose.", keywords: ["capture", "inbox", "write", "journal", "scratchpad"], icon: "pencil", defaultSize: { w: 4, h: 2 }, minSize: { w: 2, h: 1 }, preview: "text", defaultConfig: {}, Component: L("CaptureWidget"), ConfigForm: L("CaptureConfig") },
+];
 
 const NotesSidebar = withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />);
 const NotesPage = withSuspense<ModuleViewProps>(LazyPage, <PageFrame crumbs={["Notes"]} />);
@@ -62,5 +71,6 @@ export const notesModule: CortexModule = {
   Provider: NotesProvider,
   Sidebar: NotesSidebar,
   Page: NotesPage,
+  widgets,
   backup: notesBackup,
 };
