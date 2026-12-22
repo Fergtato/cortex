@@ -1,9 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CellValue, PropertyDef } from "../types";
 import type { Store } from "../store";
 import type { DashboardHandle, WidgetDef, WidgetInstance as Widget, WidgetProps } from "@cortex/core";
 import { useStoreContext } from "../context";
-import { useWidgetDefs } from "@cortex/core";
+import { useAction, useWidgetDefs, type FlowSummary, type RunFlowInput, type RunFlowResult } from "@cortex/core";
 import { DbSelect, strConf, resolveDefaultValue, TODAY_SENTINEL } from "./dbShared";
 import { viewRows } from "../components/database/viewRows";
 import { Cell } from "../components/database/Cell";
@@ -14,7 +14,7 @@ import type { SelectColor } from "../types";
 import { getPath, proxyFetch } from "@cortex/core";
 import { ConnectionSelect, useApiPoll } from "@cortex/core";
 
-type ButtonAction = "none" | "reset-list" | "create-row" | "swap-widgets" | "run-api";
+type ButtonAction = "none" | "reset-list" | "create-row" | "swap-widgets" | "run-api" | "run-flow";
 type Appearance = "icon-text" | "text" | "icon";
 
 interface RowDefault {
@@ -66,17 +66,20 @@ function listProgress(store: Store, target: Widget | undefined): string | null {
  * A versatile button: reset a (db-)list on this dashboard, file a database
  * row from preset defaults, or swap two widgets' grid positions. Appearance:
  * text / icon / icon+text, with an optional live checked/total status when
- * the target is a list. `run-api` arrives with the connections stage.
+ * the target is a list. `run-flow` runs a flow through the Flows app's
+ * `flows.run` action (hidden when Flows is off).
  */
 export function ActionButtonWidget({ widget, dash, editing }: WidgetProps) {
   const store = useStoreContext();
   const [flash, setFlash] = useState<"ok" | "fail" | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const runFlowAction = useAction<RunFlowInput, RunFlowResult>("flows.run");
   const flashTimer = useRef<number | undefined>(undefined);
   const cfg = widget.config;
   const action = (cfg.action as ButtonAction) ?? "none";
   const appearance = (cfg.appearance as Appearance) ?? "icon-text";
   const scale = cfg.scale === "s" || cfg.scale === "l" ? cfg.scale : "m";
-  const label = strConf(cfg, "label") || "button";
+  const label = strConf(cfg, "label") || "Button";
   const icon = strConf(cfg, "icon");
   const showStatus = cfg.showStatus === true;
 
@@ -102,8 +105,9 @@ export function ActionButtonWidget({ widget, dash, editing }: WidgetProps) {
     if (ok && !statusPoll.error) statusHealth = status === ok ? "ok" : "bad";
   }
 
-  function feedback(ok: boolean) {
+  function feedback(ok: boolean, why: string | null = null) {
     setFlash(ok ? "ok" : "fail");
+    setFailure(ok ? null : why);
     window.clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setFlash(null), 1200);
   }
@@ -188,6 +192,14 @@ export function ActionButtonWidget({ widget, dash, editing }: WidgetProps) {
     }
   }
 
+  async function runFlow(): Promise<void> {
+    const flowId = strConf(cfg, "flowId");
+    if (!runFlowAction) return feedback(false, "Flows is turned off");
+    if (!flowId) return feedback(false, "Choose a flow in the button's settings");
+    const r = await runFlowAction({ flowId });
+    feedback(r.ok, r.status === "missing" ? "That flow was deleted" : (r.error ?? null));
+  }
+
   async function run() {
     if (editing) return;
     switch (action) {
@@ -199,6 +211,8 @@ export function ActionButtonWidget({ widget, dash, editing }: WidgetProps) {
         return feedback(swapWidgets());
       case "run-api":
         return feedback(await runApi());
+      case "run-flow":
+        return runFlow();
       default:
         return feedback(false);
     }
@@ -207,11 +221,11 @@ export function ActionButtonWidget({ widget, dash, editing }: WidgetProps) {
   return (
     <button
       className={
-        `dw-button scale-${scale}` +
+        `dw-button scale-${scale} look-${appearance}` +
         `${flash ? ` flash-${flash}` : ""}${editing ? " editing" : ""}`
       }
       disabled={editing}
-      title={editing ? "buttons fire in view mode" : label}
+      title={editing ? "Buttons work outside edit mode" : flash === "fail" && failure ? failure : label}
       onClick={run}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -244,7 +258,47 @@ const ACTIONS: { value: ButtonAction; label: string }[] = [
   { value: "create-row", label: "Add a list row" },
   { value: "swap-widgets", label: "Swap two widgets" },
   { value: "run-api", label: "Run API call" },
+  { value: "run-flow", label: "Run a flow" },
 ];
+
+const APPEARANCES: { value: Appearance; label: string }[] = [
+  { value: "icon-text", label: "Icon and text" },
+  { value: "text", label: "Text" },
+  { value: "icon", label: "Icon" },
+];
+
+/** The person's flows for the picker, through the Flows app's `flows.list` action. */
+function FlowSelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const list = useAction<void, FlowSummary[]>("flows.list");
+  const [flows, setFlows] = useState<FlowSummary[] | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    if (!list) return;
+    let live = true;
+    list()
+      .then((f) => live && setFlows(f))
+      .catch(() => live && setError(true));
+    return () => {
+      live = false;
+    };
+  }, [list]);
+  const current = flows?.find((f) => f.id === value);
+  return (
+    <>
+      <select className="dw-config-select" value={value} onChange={(e) => onChange(e.target.value)} disabled={!flows}>
+        <option value="">{error ? "Couldn't load flows" : flows ? (flows.length ? "Choose a flow" : "No flows yet") : "Loading…"}</option>
+        {value && flows && !current && <option value={value}>Deleted flow</option>}
+        {flows?.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.name}
+            {f.enabled ? "" : " (off)"}
+          </option>
+        ))}
+      </select>
+      {current && !current.manual && <p className="dw-config-hint">This flow has no "Press Run" trigger, so the button replays its last trigger.</p>}
+    </>
+  );
+}
 
 function writableProps(props: PropertyDef[]): PropertyDef[] {
   return props.filter((p) => !isComputedType(p.type));
@@ -287,6 +341,7 @@ function WidgetSelect({
 export function ActionButtonConfigForm({ widget, dash }: WidgetProps) {
   const store = useStoreContext();
   const [iconOpen, setIconOpen] = useState(false);
+  const flowsOn = !!useAction<RunFlowInput, RunFlowResult>("flows.run");
   const set = (patch: Record<string, unknown>) =>
     dash.patchWidget(widget.id, patch);
   const cfg = widget.config;
@@ -312,7 +367,7 @@ export function ActionButtonConfigForm({ widget, dash }: WidgetProps) {
         value={action}
         onChange={(e) => set({ action: e.target.value })}
       >
-        {ACTIONS.map((a) => (
+        {ACTIONS.filter((a) => a.value !== "run-flow" || flowsOn || action === "run-flow").map((a) => (
           <option key={a.value} value={a.value}>
             {a.label}
           </option>
@@ -418,6 +473,13 @@ export function ActionButtonConfigForm({ widget, dash }: WidgetProps) {
         </>
       )}
 
+      {action === "run-flow" && (
+        <>
+          <label className="dw-config-label">Flow</label>
+          {flowsOn ? <FlowSelect value={strConf(cfg, "flowId")} onChange={(flowId) => set({ flowId })} /> : <p className="dw-config-hint">Turn on the Flows app to run flows from a button.</p>}
+        </>
+      )}
+
       {action === "run-api" && (
         <>
           <label className="dw-config-label">Connection</label>
@@ -500,13 +562,13 @@ export function ActionButtonConfigForm({ widget, dash }: WidgetProps) {
 
       <label className="dw-config-label">Appearance</label>
       <div className="dw-config-row-btns">
-        {(["icon-text", "text", "icon"] as const).map((a) => (
+        {APPEARANCES.map((a) => (
           <button
-            key={a}
-            className={`opt-btn${appearance === a ? " active" : ""}`}
-            onClick={() => set({ appearance: a })}
+            key={a.value}
+            className={`opt-btn${appearance === a.value ? " active" : ""}`}
+            onClick={() => set({ appearance: a.value })}
           >
-            {a}
+            {a.label}
           </button>
         ))}
       </div>
@@ -518,7 +580,7 @@ export function ActionButtonConfigForm({ widget, dash }: WidgetProps) {
             className={`opt-btn${(cfg.scale ?? "m") === s ? " active" : ""}`}
             onClick={() => set({ scale: s })}
           >
-            {s}
+            {s.toUpperCase()}
           </button>
         ))}
       </div>
@@ -526,7 +588,7 @@ export function ActionButtonConfigForm({ widget, dash }: WidgetProps) {
       <input
         className="cell-input dw-config-input"
         value={strConf(cfg, "label")}
-        placeholder="button"
+        placeholder="Button"
         onChange={(e) => set({ label: e.target.value })}
         onKeyDown={(e) => e.stopPropagation()}
       />
@@ -538,7 +600,7 @@ export function ActionButtonConfigForm({ widget, dash }: WidgetProps) {
             ) : (
               "◉"
             )}{" "}
-            icon
+            Icon
           </button>
           {iconOpen && (
             <IconPicker

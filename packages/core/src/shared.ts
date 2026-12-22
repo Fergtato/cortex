@@ -150,6 +150,25 @@ export interface AgendaRange {
  * lists). The owner asks which list to use, so callers only pass the items and
  * a name for a new list.
  */
+/** `flows.list`: the person's flows, for pickers in other apps. */
+export interface FlowSummary {
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** Starts with "Press Run" (a manual trigger), so it suits a button. */
+  manual: boolean;
+}
+/** `flows.run`: runs a flow now, as its Run button does (even when it's switched off). */
+export interface RunFlowInput {
+  flowId: string;
+}
+export interface RunFlowResult {
+  ok: boolean;
+  /** running, waiting, ok or error; "missing" if the flow is gone. */
+  status: string;
+  error?: string;
+}
+
 export interface AddItemsInput {
   items: string[];
   /** Offered as "New list: <name>" and preferred if a list with that name exists. */

@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, PageFrame, useRouter, useSettings, type CortexModule, type ModuleBackup, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
 import { Icon } from "@cortex/ui";
 import type { Notification } from "../shared/types";
+import { FLOWS_ACTIONS } from "./actions";
 import { KEY, useFlows } from "./data";
 import "./toasts.css";
 
@@ -151,5 +152,6 @@ export const flowsModule: CortexModule = {
   Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),
   Page: withSuspense<ModuleViewProps>(LazyPage, <PageFrame crumbs={["Flows"]} />),
   widgets,
+  actions: FLOWS_ACTIONS,
   backup,
 };

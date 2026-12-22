@@ -189,7 +189,7 @@ export function StepSettings(p: SettingsProps) {
   if (node.kind === "trigger") {
     if (node.type === SCHEDULE) return <ScheduleSettings spec={{ ...DEFAULT_SCHEDULE, ...(node.params as Partial<ScheduleSpec>) }} tz={p.tz} onChange={(s) => p.onParams(s as unknown as Record<string, unknown>)} />;
     if (node.type === WEBHOOK) return <WebhookSettings hookPath={p.hookPath} onRegenerate={p.onRegenerateHook} />;
-    if (node.type === MANUAL) return <p className="fl-help">Starts when you press Run at the top of the flow.</p>;
+    if (node.type === MANUAL) return <p className="fl-help">Starts when you press Run at the top of the flow, or an Action button on a dashboard.</p>;
     const t = cat?.triggers.find((x) => x.type === node.type);
     if (!t) return <p className="fl-help">This trigger's app isn't available. Turn it on in Settings → Apps.</p>;
     return (
