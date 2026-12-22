@@ -12,7 +12,7 @@ export function DisplayPanel() {
         <div className="wl-setting">
           <span className="wl-setting__text">
             <span>Poster size</span>
-            <span className="settings-muted">Every poster grid in Watchlist. Also on the library and list pages.</span>
+            <span className="settings-muted">Applies to every poster grid. Grid toolbars have the same switch.</span>
           </span>
           <GridSizeControl value={(prefs.gridSize ?? "m") as GridSize} disabled={!loaded} onChange={(gridSize) => setPrefs({ gridSize })} />
         </div>

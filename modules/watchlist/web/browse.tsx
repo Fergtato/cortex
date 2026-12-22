@@ -4,6 +4,7 @@ import { Input, Segmented } from "@cortex/ui";
 import { MOVIE_TO_TV, type Genre, type MediaType } from "../shared/types";
 import { BASE, MediaGrid } from "./components";
 import { discoverPath, listPath, searchPath, useDebounced, useGenres, useInfinite, type DiscoverFilters } from "./data";
+import { GridSizePref } from "./shelf";
 import { Frame } from "./views";
 
 const CATEGORIES: Record<MediaType, { value: string; label: string }[]> = {
@@ -72,12 +73,17 @@ export function BrowsePage({ type }: { type: MediaType }) {
   const grid = useGridData(genre ? ["discover", type, genre, category] : ["list", type, category, "all"], genre ? discoverPath(type, { genre, sort: category === "top_rated" ? "rating" : "popular" }) : listPath(type, category));
   return (
     <Frame crumbs={["Watchlist", type === "movie" ? "Movies" : "TV shows"]} feed>
-      <div className="wl-toolbar">
-        <Segmented size="sm" aria-label="Category" options={CATEGORIES[type]} value={category} onChange={setCategory} />
-      </div>
-      {/* Animation is left out here: anime has its own page. */}
-      <GenreChips type={type} value={genre} onChange={setGenre} exclude={[16]} />
-      <MediaGrid {...grid} empty="Nothing found." />
+      <section className="wl-section">
+        <div className="wl-shelfbar">
+          <Segmented size="sm" aria-label="Category" options={CATEGORIES[type]} value={category} onChange={setCategory} />
+          <span className="wl-shelfbar__end">
+            <GridSizePref />
+          </span>
+        </div>
+        {/* Animation is left out here: anime has its own page. */}
+        <GenreChips type={type} value={genre} onChange={setGenre} exclude={[16]} />
+        <MediaGrid {...grid} empty="Nothing found." />
+      </section>
     </Frame>
   );
 }
@@ -91,7 +97,8 @@ export function AnimePage() {
   const grid = useGridData(["anime", kind, tab, genre], discoverPath(kind, f));
   return (
     <Frame crumbs={["Watchlist", "Anime"]} feed>
-      <div className="wl-toolbar">
+      <section className="wl-section">
+      <div className="wl-shelfbar">
         <Segmented
           size="sm"
           aria-label="Anime type"
@@ -114,9 +121,13 @@ export function AnimePage() {
           value={tab === "airing" && kind === "movie" ? "popular" : tab}
           onChange={setTab}
         />
+        <span className="wl-shelfbar__end">
+          <GridSizePref />
+        </span>
       </div>
       <GenreChips type={kind} value={genre} onChange={setGenre} exclude={[16]} />
       <MediaGrid {...grid} empty="No anime found." />
+      </section>
     </Frame>
   );
 }
@@ -209,11 +220,16 @@ export function SearchPage() {
             ))}
           </select>
           <Segmented size="sm" aria-label="Sort" options={SORTS} value={sort} onChange={(v) => set("sort", v, "popular")} />
+          <span className="wl-shelfbar__end">
+            <GridSizePref />
+          </span>
         </div>
       )}
-      {!dq && <GenreChips type={kind} value={genre} onChange={(g) => set("genre", g)} />}
-      {dq && <p className="wl-muted wl-small">Filters apply when browsing without a title. Showing matches for “{dq}”.</p>}
-      <MediaGrid {...grid} keepWatched={!!dq} empty={dq ? `No matches for “${dq}”.` : "Nothing matches these filters."} />
+      <section className="wl-section">
+        {!dq && <GenreChips type={kind} value={genre} onChange={(g) => set("genre", g)} />}
+        {dq && <p className="wl-muted wl-small">Filters apply when browsing without a title. Showing matches for “{dq}”.</p>}
+        <MediaGrid {...grid} keepWatched={!!dq} empty={dq ? `No matches for “${dq}”.` : "Nothing matches these filters."} />
+      </section>
     </Frame>
   );
 }

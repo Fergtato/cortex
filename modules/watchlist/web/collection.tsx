@@ -87,6 +87,7 @@ export function KeywordPage({ id }: { id: number }) {
   const name = keyword.data?.name;
   return (
     <Frame crumbs={["Watchlist", "Keywords", name ?? "…"]} title={name ? <span className="wl-keyword-title">{name}</span> : undefined} subtitle={name ? `Titles TMDB tags with “${name}”.` : undefined} feed>
+      <section className="wl-section">
       <div className="wl-shelfbar">
         <Segmented
           size="sm"
@@ -104,6 +105,7 @@ export function KeywordPage({ id }: { id: number }) {
         </span>
       </div>
       <MediaGrid {...grid} empty={type === "movie" ? "No films with this keyword." : "No shows with this keyword."} />
+      </section>
     </Frame>
   );
 }

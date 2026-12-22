@@ -137,7 +137,7 @@ export function useGenreNames(): Map<number, string> {
 }
 
 export function useDetails(type: MediaType, id: number) {
-  return useQuery({ queryKey: ["watchlist", "tmdb", "details", type, id], queryFn: () => api<MediaDetails>(`${W}/tmdb/details/${type}/${id}`), staleTime: TMDB_STALE });
+  return useQuery({ queryKey: ["watchlist", "tmdb", "details", type, id], queryFn: () => api<MediaDetails>(`${W}/tmdb/details/${type}/${id}`), staleTime: TMDB_STALE, enabled: id > 0 });
 }
 
 export function useSeason(id: number, season: number, enabled: boolean) {

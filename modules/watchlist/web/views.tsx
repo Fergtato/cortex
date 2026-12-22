@@ -41,7 +41,7 @@ export function WatchlistSidebar({ subpath }: ModuleViewProps) {
       ? `/library?status=${status}`
       : subpath === "/queue"
         ? "/queue"
-        : (NAV.find((n) => n.id !== "/" && subpath === n.id)?.id ?? (/^\/(library|(movie|tv|person)\/\d+)/.test(subpath) ? "" : "/"));
+        : (NAV.find((n) => n.id !== "/" && subpath === n.id)?.id ?? (/^\/(library|collection|keyword|(movie|tv|person)\/\d+)/.test(subpath) ? "" : "/"));
   return (
     <Sidebar
       title="Watchlist"
