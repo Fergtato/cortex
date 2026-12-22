@@ -1,16 +1,17 @@
-# Cortex Pinterest import: privacy policy
+# 4Labs privacy policy: Cortex Pinterest import
 
 Effective 22 December 2026
 
-Cortex is a personal, self-hosted app. Its Pinterest import reads the
-owner's own boards and pins and copies them into a private library on the
-owner's server. It only reads, and nothing is sold or shared.
+Cortex is a personal, self-hosted app made by 4Labs. Its Pinterest import
+reads the owner's own boards and pins and copies them into a private
+library on the owner's server. It only reads, and nothing is sold or
+shared.
 
 ## Who runs it
 
 Cortex is a self-hosted suite of personal apps. This policy covers the
-Pinterest app registered by the maintainer of this repository, who runs
-Cortex on their own server for their own use. It is not a commercial
+Pinterest app registered by 4Labs, the maintainer of this repository, who
+runs Cortex on their own server for their own use. It is not a commercial
 service, it has no ads, and it is not offered to the public.
 
 Anyone else who self-hosts Cortex registers their own Pinterest app, and
