@@ -715,7 +715,7 @@ const EdgeView = memo(function EdgeView({ edge, geo, selected }: { edge: Edge; g
     <g className={`cv-edge${selected ? " is-sel" : ""}`} data-edge={edge.id}>
       <path className="cv-edge__hit" d={geo.d} />
       {selected && <path className="cv-edge__halo" d={geo.d} strokeWidth={edge.width + 6} />}
-      <path className="cv-edge__line" d={geo.d} style={{ stroke: color }} strokeWidth={edge.width} strokeDasharray={edge.dash ? `${edge.width * 4} ${edge.width * 3}` : undefined} />
+      <path className="cv-edge__line" d={geo.d} fill="none" strokeLinecap="round" strokeLinejoin="round" style={{ stroke: color }} strokeWidth={edge.width} strokeDasharray={edge.dash ? `${edge.width * 4} ${edge.width * 3}` : undefined} />
       {edge.endArrow && <path d={arrowHead(geo.b, geo.inB, edge.width)} style={{ fill: color }} />}
       {edge.startArrow && <path d={arrowHead(geo.a, geo.inA, edge.width)} style={{ fill: color }} />}
     </g>
