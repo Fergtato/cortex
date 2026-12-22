@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Editor } from "@tiptap/react";
+import { EIcon } from "./icons";
+import { Menu, Popover, type MenuEntry } from "./Popover";
 
 /**
  * On-table controls for basic content tables (replacing the old toolbar ops):
@@ -18,7 +20,7 @@ interface Rect {
   height: number;
 }
 
-type Menu = "row" | "col" | null;
+type MenuKind = "row" | "col" | null;
 
 function relRect(el: Element, container: Element): Rect {
   const r = el.getBoundingClientRect();
@@ -48,7 +50,9 @@ export function TableControls({
   const [, setTick] = useState(0);
   const rerender = useCallback(() => setTick((t) => t + 1), []);
   const [hoverTable, setHoverTable] = useState<HTMLTableElement | null>(null);
-  const [menu, setMenu] = useState<Menu>(null);
+  const [menu, setMenu] = useState<MenuKind>(null);
+  const colBtn = useRef<HTMLButtonElement>(null);
+  const rowBtn = useRef<HTMLButtonElement>(null);
 
   // Re-measure on every editor change (content or selection) and on resize.
   useEffect(() => {
@@ -67,7 +71,7 @@ export function TableControls({
     if (!container) return;
     const onMove = (e: MouseEvent) => {
       const t = e.target as Element;
-      if (t.closest(".tbl-ctrl")) return;
+      if (t.closest(".tbl-ctrl, [data-nx-popover]")) return;
       const table = t.closest("table.content-table") as HTMLTableElement | null;
       setHoverTable((prev) => (prev === table ? prev : table));
     };
@@ -79,23 +83,6 @@ export function TableControls({
       container.removeEventListener("mouseleave", onLeave);
     };
   }, [containerRef]);
-
-  // Close the menu on outside click / Escape / when the selection leaves the table.
-  useEffect(() => {
-    if (!menu) return;
-    const onDown = (e: MouseEvent) => {
-      if (!(e.target as Element).closest(".tbl-ctrl")) setMenu(null);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenu(null);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menu]);
 
   const container = containerRef.current;
   const cell = selectedCell(editor);
@@ -138,100 +125,95 @@ export function TableControls({
   };
 
   const noFocusSteal = (e: React.MouseEvent) => e.preventDefault();
+  const can = editor.can();
+  const tableEntries = (): MenuEntry[] => [
+    { key: "sep-t", separator: true },
+    { key: "hrow", label: "Header row", icon: "header-row", checked: !!table.rows[0]?.cells[0] && table.rows[0].cells[0].tagName === "TH", onSelect: () => run((c) => c.toggleHeaderRow()) },
+    { key: "hcol", label: "Header column", icon: "header-col", checked: Array.from(table.rows).slice(1).every((r) => r.cells[0]?.tagName === "TH") && table.rows.length > 1, onSelect: () => run((c) => c.toggleHeaderColumn()) },
+    ...(can.mergeCells() ? [{ key: "merge", label: "Merge cells", icon: "merge" as const, onSelect: () => run((c) => c.mergeCells()) }] : []),
+    ...(can.splitCell() ? [{ key: "split", label: "Split cell", icon: "columns" as const, onSelect: () => run((c) => c.splitCell()) }] : []),
+    { key: "sep-d", separator: true },
+    { key: "deltable", label: "Delete table", icon: "trash", danger: true, onSelect: () => run((c) => c.deleteTable()) },
+  ];
+  const colEntries = (): MenuEntry[] => [
+    { key: "h", heading: "Column" },
+    { key: "left", label: "Insert left", icon: "col-left", onSelect: () => run((c) => c.addColumnBefore()) },
+    { key: "right", label: "Insert right", icon: "col-right", onSelect: () => run((c) => c.addColumnAfter()) },
+    { key: "del", label: "Delete column", icon: "minus", onSelect: () => run((c) => c.deleteColumn()) },
+    ...tableEntries(),
+  ];
+  const rowEntries = (): MenuEntry[] => [
+    { key: "h", heading: "Row" },
+    { key: "above", label: "Insert above", icon: "row-above", onSelect: () => run((c) => c.addRowBefore()) },
+    { key: "below", label: "Insert below", icon: "row-below", onSelect: () => run((c) => c.addRowAfter()) },
+    { key: "del", label: "Delete row", icon: "minus", onSelect: () => run((c) => c.deleteRow()) },
+    ...tableEntries(),
+  ];
 
   return (
     <>
       {colRect && (
-        <div
-          className="tbl-ctrl tbl-handle tbl-handle-col"
-          style={{ top: t.top - 7, left: colRect.left + colRect.width / 2 - 12 }}
+        <button
+          ref={colBtn}
+          type="button"
+          className="tbl-ctrl nx-tbl-handle nx-tbl-handle--col"
+          style={{ top: t.top - 9, left: colRect.left + colRect.width / 2 - 14 }}
+          title="Column options"
+          aria-label="Column options"
+          aria-expanded={menu === "col"}
+          onMouseDown={noFocusSteal}
+          onClick={() => setMenu(menu === "col" ? null : "col")}
         >
-          <button
-            title="Column options"
-            className={menu === "col" ? "active" : ""}
-            onMouseDown={noFocusSteal}
-            onClick={() => setMenu(menu === "col" ? null : "col")}
-          >
-            ···
-          </button>
-          {menu === "col" && (
-            <div className="tbl-menu">
-              <button onMouseDown={noFocusSteal} onClick={() => run((c) => c.addColumnBefore())}>
-                ← insert left
-              </button>
-              <button onMouseDown={noFocusSteal} onClick={() => run((c) => c.addColumnAfter())}>
-                → insert right
-              </button>
-              <button onMouseDown={noFocusSteal} onClick={() => run((c) => c.deleteColumn())}>
-                − delete column
-              </button>
-              <div className="tbl-menu-sep" />
-              <button
-                className="danger"
-                onMouseDown={noFocusSteal}
-                onClick={() => run((c) => c.deleteTable())}
-              >
-                ⌫ delete table
-              </button>
-            </div>
-          )}
-        </div>
+          <EIcon name="grip" size={12} />
+        </button>
       )}
-
       {rowRect && (
-        <div
-          className="tbl-ctrl tbl-handle tbl-handle-row"
-          style={{ top: rowRect.top + rowRect.height / 2 - 11, left: t.left - 7 }}
+        <button
+          ref={rowBtn}
+          type="button"
+          className="tbl-ctrl nx-tbl-handle nx-tbl-handle--row"
+          style={{ top: rowRect.top + rowRect.height / 2 - 14, left: t.left - 9 }}
+          title="Row options"
+          aria-label="Row options"
+          aria-expanded={menu === "row"}
+          onMouseDown={noFocusSteal}
+          onClick={() => setMenu(menu === "row" ? null : "row")}
         >
-          <button
-            title="Row options"
-            className={menu === "row" ? "active" : ""}
-            onMouseDown={noFocusSteal}
-            onClick={() => setMenu(menu === "row" ? null : "row")}
-          >
-            ⋮
-          </button>
-          {menu === "row" && (
-            <div className="tbl-menu">
-              <button onMouseDown={noFocusSteal} onClick={() => run((c) => c.addRowBefore())}>
-                ↑ insert above
-              </button>
-              <button onMouseDown={noFocusSteal} onClick={() => run((c) => c.addRowAfter())}>
-                ↓ insert below
-              </button>
-              <button onMouseDown={noFocusSteal} onClick={() => run((c) => c.deleteRow())}>
-                − delete row
-              </button>
-              <div className="tbl-menu-sep" />
-              <button
-                className="danger"
-                onMouseDown={noFocusSteal}
-                onClick={() => run((c) => c.deleteTable())}
-              >
-                ⌫ delete table
-              </button>
-            </div>
-          )}
-        </div>
+          <EIcon name="grip" size={12} />
+        </button>
+      )}
+      {menu === "col" && colBtn.current && (
+        <Popover anchor={colBtn.current} onClose={() => setMenu(null)} ignore={[colBtn.current]} label="Column options">
+          <Menu entries={colEntries()} onClose={() => setMenu(null)} />
+        </Popover>
+      )}
+      {menu === "row" && rowBtn.current && (
+        <Popover anchor={rowBtn.current} placement="right-start" onClose={() => setMenu(null)} ignore={[rowBtn.current]} label="Row options">
+          <Menu entries={rowEntries()} onClose={() => setMenu(null)} />
+        </Popover>
       )}
 
       <button
-        className="tbl-ctrl tbl-add tbl-add-row"
+        type="button"
+        className="tbl-ctrl nx-tbl-add nx-tbl-add--row"
         title="Add row"
-        style={{ top: t.top + t.height + 2, left: t.left, width: t.width }}
+        aria-label="Add row"
+        style={{ top: t.top + t.height + 4, left: t.left, width: t.width }}
         onMouseDown={noFocusSteal}
         onClick={appendRow}
       >
-        +
+        <EIcon name="plus" size={12} />
       </button>
       <button
-        className="tbl-ctrl tbl-add tbl-add-col"
+        type="button"
+        className="tbl-ctrl nx-tbl-add nx-tbl-add--col"
         title="Add column"
-        style={{ top: t.top, left: t.left + t.width + 2, height: t.height }}
+        aria-label="Add column"
+        style={{ top: t.top, left: t.left + t.width + 4, height: t.height }}
         onMouseDown={noFocusSteal}
         onClick={appendCol}
       >
-        +
+        <EIcon name="plus" size={12} />
       </button>
     </>
   );

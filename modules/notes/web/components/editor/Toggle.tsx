@@ -5,34 +5,38 @@ import {
   ReactNodeViewRenderer,
   type NodeViewProps,
 } from "@tiptap/react";
+import { EIcon } from "./icons";
 
 function ToggleView({ node, updateAttributes }: NodeViewProps) {
   const open = node.attrs.open as boolean;
   const bordered = node.attrs.bordered as boolean;
+  const empty = node.childCount < 2 || (node.childCount === 2 && node.child(1).content.size === 0);
   return (
-    <NodeViewWrapper
-      className="pt-toggle"
-      data-open={open ? "true" : "false"}
-      data-bordered={bordered ? "true" : "false"}
-    >
+    <NodeViewWrapper className="pt-toggle nx-toggle" data-open={open ? "true" : "false"} data-bordered={bordered ? "true" : "false"} data-empty={empty ? "true" : undefined}>
       <button
-        className="pt-toggle-arrow"
+        type="button"
+        className="pt-toggle-arrow nx-toggle__arrow"
         contentEditable={false}
         title={open ? "Collapse" : "Expand"}
+        aria-label={open ? "Collapse" : "Expand"}
+        aria-expanded={open}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => updateAttributes({ open: !open })}
       >
-        {open ? "▼" : "▶"}
+        <EIcon name="chevron-right" size={14} />
       </button>
       <NodeViewContent className="pt-toggle-body" />
       <button
-        className={`pt-toggle-border-btn${bordered ? " active" : ""}`}
+        type="button"
+        className={`pt-toggle-border-btn nx-toggle__border${bordered ? " active" : ""}`}
         contentEditable={false}
-        title="Toggle border"
+        title={bordered ? "Remove border" : "Add border"}
+        aria-label="Border"
+        aria-pressed={bordered}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => updateAttributes({ bordered: !bordered })}
       >
-        ▢
+        <EIcon name="border" size={13} />
       </button>
     </NodeViewWrapper>
   );
