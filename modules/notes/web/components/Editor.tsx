@@ -50,6 +50,8 @@ interface Props {
   onCreateSubpage: () => { id: string; title: string };
   onCreatedNavigate: () => void;
   onOpenPage: (id: string) => void;
+  /** Word count of the open page, after loads and edits (debounced). */
+  onStats?: (s: { words: number; chars: number }) => void;
 }
 
 export function Editor({
@@ -59,6 +61,7 @@ export function Editor({
   onCreateSubpage,
   onCreatedNavigate,
   onOpenPage,
+  onStats,
 }: Props) {
   const store = useStoreContext();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -211,6 +214,33 @@ export function Editor({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, page.id]);
+
+  // Word count: counted from the document's text, a moment after typing stops.
+  const statsRef = useRef(onStats);
+  statsRef.current = onStats;
+  useEffect(() => {
+    if (!editor) return;
+    let timer = 0;
+    const count = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (editor.isDestroyed) return;
+        const text = editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " ");
+        const words = text.match(/[\p{L}\p{N}][\p{L}\p{N}'’_-]*/gu)?.length ?? 0;
+        statsRef.current?.({ words, chars: text.replace(/\s/g, "").length });
+      }, 250);
+    };
+    // Page loads set content without an update event, so watch transactions.
+    const onTr = ({ transaction }: { transaction: { docChanged: boolean } }) => {
+      if (transaction.docChanged) count();
+    };
+    count();
+    editor.on("transaction", onTr);
+    return () => {
+      window.clearTimeout(timer);
+      editor.off("transaction", onTr);
+    };
   }, [editor, page.id]);
 
   // Keep inline subpage-link titles in sync with the live page titles.

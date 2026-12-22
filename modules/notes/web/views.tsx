@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
 import { Button, InlineRename, Sidebar } from "@cortex/ui";
 import "./notes.css";
@@ -391,7 +391,7 @@ function PageView({ page }: { page: Page }) {
   const { navigate } = useRouter();
   const { table } = useRoutes();
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
-  const titleRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const justCreated = useRef(false);
   const openPage = (id: string) => navigate(BASE + buildPath({ kind: "page", id }, table));
 
@@ -430,6 +430,7 @@ function PageView({ page }: { page: Page }) {
   ];
 
   const showToolbar = useToolbarPref();
+  const [stats, setStats] = useState<{ words: number; chars: number } | null>(null);
   const setCover = async () => {
     const src = await pickImage();
     if (src) store.updatePage(page.id, { cover: src });
@@ -499,24 +500,40 @@ function PageView({ page }: { page: Page }) {
           </div>
         )}
 
-        <div className="page-title-row">
+        <div className={`nx-page-head${page.cover ? " has-cover" : ""}${isIconName(page.icon) ? " has-icon" : ""}`}>
           {isIconName(page.icon) && (
-            <button className="page-icon" title="Change icon" onClick={() => setIconPickerOpen(true)}>
-              <Icon name={page.icon} size={26} color={page.iconColor} />
+            <button type="button" className="page-icon nx-page-icon" title="Change icon" aria-label="Change icon" onClick={() => setIconPickerOpen(true)}>
+              <Icon name={page.icon} size={40} color={page.iconColor} />
             </button>
           )}
-          <input
-            ref={titleRef}
-            className="page-title"
+          {(!isIconName(page.icon) || !page.cover) && (
+            <div className="nx-page-head__actions">
+              {!isIconName(page.icon) && (
+                <Button size="sm" variant="ghost" icon="smile" onClick={() => setIconPickerOpen(true)}>
+                  Add icon
+                </Button>
+              )}
+              {!page.cover && (
+                <Button size="sm" variant="ghost" icon="image" onClick={setCover}>
+                  Add cover
+                </Button>
+              )}
+            </div>
+          )}
+          <TitleInput
+            inputRef={titleRef}
             value={page.title}
-            placeholder="Untitled"
-            onChange={(e) => store.updatePage(page.id, { title: e.target.value })}
+            onChange={(title) => store.updatePage(page.id, { title })}
           />
         </div>
 
-
         <div className="page-meta">
           <span>Edited {new Date(page.updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
+          {stats && stats.words > 0 && (
+            <span className="nx-stats" title={`${stats.chars.toLocaleString()} characters`}>
+              {stats.words.toLocaleString()} {stats.words === 1 ? "word" : "words"} · {Math.max(1, Math.round(stats.words / 230))} min read
+            </span>
+          )}
           {page.template && <span className="notes-badge">Template</span>}
         </div>
 
@@ -533,6 +550,7 @@ function PageView({ page }: { page: Page }) {
               justCreated.current = true;
             }}
             onOpenPage={openPage}
+            onStats={setStats}
           />
         </ErrorBoundary>
         <LinkedFrom page={page} onOpen={openPage} />
@@ -541,3 +559,50 @@ function PageView({ page }: { page: Page }) {
   );
 }
 
+
+/**
+ * The page title: wraps onto more lines instead of scrolling sideways. Enter
+ * (or ArrowDown at the end) moves into the page; it never adds a line break.
+ */
+function TitleInput({ value, onChange, inputRef }: { value: string; onChange: (v: string) => void; inputRef: React.RefObject<HTMLTextAreaElement> }) {
+  const fit = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${el.scrollHeight}px`;
+  };
+  useLayoutEffect(fit, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const intoPage = () => {
+    const pm = document.querySelector<HTMLElement & { editor?: { commands: { focus: (p: string) => void } } }>(".notes-root .ProseMirror");
+    // Focus synchronously (tiptap's focus waits a frame, and keys typed in
+    // between would still land in the title), then place the caret.
+    pm?.focus({ preventScroll: true });
+    pm?.editor?.commands.focus("start");
+  };
+  return (
+    <textarea
+      ref={inputRef}
+      className="page-title nx-page-title"
+      rows={1}
+      value={value}
+      placeholder="Untitled"
+      aria-label="Page title"
+      spellCheck
+      onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))}
+      onKeyDown={(e) => {
+        const el = e.currentTarget;
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          intoPage();
+        } else if (e.key === "ArrowDown" && el.selectionStart === el.value.length) {
+          e.preventDefault();
+          intoPage();
+        }
+      }}
+    />
+  );
+}

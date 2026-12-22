@@ -471,7 +471,7 @@ body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select
 /* ------------------------------------------------------------ typography */
 /* The document: a comfortable reading measure, clear heading rhythm and
    quiet chrome. Scoped under .notes-root to override notes.css (v0). */
-.notes-root .editor-content { min-height: 0; padding-bottom: 32vh; }
+.notes-root .editor-content { min-height: 0; padding-bottom: 96px; }
 .notes-root .editor-content .ProseMirror { min-height: 120px; font-size: 15.5px; line-height: 1.7; color: var(--ink-100); }
 .notes-root .editor-content .ProseMirror > * + * { margin-top: .55em; }
 .notes-root .editor-content p,
@@ -586,3 +586,18 @@ body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select
   content: "Empty toggle. Click here to write inside it."; float: left; height: 0; pointer-events: none; color: var(--ink-300);
 }
 @media (prefers-reduced-motion: reduce) { .notes-root .nx-toggle__arrow .nx-icon { transition: none; } }
+
+/* ------------------------------------------------------------ page header */
+.notes-root .page-cover { height: 220px; margin: 0 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: var(--bg-200); }
+.notes-root .page-cover-actions { top: 10px; right: 10px; visibility: visible; opacity: 0; transition: opacity var(--dur-2) var(--ease-out); }
+.notes-root .page-cover:hover .page-cover-actions, .notes-root .page-cover:focus-within .page-cover-actions { opacity: 1; }
+.nx-page-head { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.nx-page-head.has-cover.has-icon { margin-top: -52px; }
+.notes-root .nx-page-icon { padding: 6px; border: 0; border-radius: var(--radius-md); background: none; }
+.nx-page-head.has-cover .nx-page-icon { background: var(--bg-000); }
+.notes-root .nx-page-icon:hover { background: var(--bg-300); }
+.nx-page-head__actions { display: flex; gap: 2px; margin-left: -8px; opacity: 0; transition: opacity var(--dur-2) var(--ease-out); }
+.nx-page-head:hover .nx-page-head__actions, .nx-page-head:focus-within .nx-page-head__actions { opacity: 1; }
+@media (hover: none) { .nx-page-head__actions { opacity: 1; } }
+.notes-root .nx-page-title { display: block; resize: none; overflow: hidden; font-family: var(--font-sans); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nx-stats { color: var(--ink-300); font-variant-numeric: tabular-nums; }
