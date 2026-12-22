@@ -67,6 +67,19 @@ export function Popover({ anchor, placement = "bottom-start", onClose, children,
 
   useLayoutEffect(place);
 
+  // A popover is hidden until placed, and hidden elements can't take focus:
+  // focus its first field (or [data-autofocus]) once it is visible.
+  const placed = !!pos;
+  useEffect(() => {
+    if (!placed || !takeFocus) return;
+    const el = ref.current?.querySelector<HTMLElement>("[data-autofocus], input, textarea, select");
+    if (el && !ref.current?.contains(document.activeElement)) {
+      el.focus();
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.select();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placed]);
+
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;

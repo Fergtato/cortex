@@ -8,7 +8,7 @@ import type { Folder, Page } from "./types";
 import { buildPath, buildRouteTable, parsePath, selectionTitle, type Selection } from "./lib/routes";
 import { pickImage } from "./lib/image";
 import { PageDndProvider, PageTree, usePageDnd } from "./components/PageTree";
-import { Editor } from "./components/Editor";
+import { Editor, setToolbarPref, useToolbarPref } from "./components/Editor";
 import { Icon, isIconName } from "./components/Icon";
 import { IconPicker } from "./components/IconPicker";
 import { LinkedFrom } from "./components/LinkedFrom";
@@ -429,6 +429,7 @@ function PageView({ page }: { page: Page }) {
     ),
   ];
 
+  const showToolbar = useToolbarPref();
   const setCover = async () => {
     const src = await pickImage();
     if (src) store.updatePage(page.id, { cover: src });
@@ -451,6 +452,7 @@ function PageView({ page }: { page: Page }) {
               />
             )}
           </span>
+          <Button size="sm" variant="ghost" icon="type" aria-label="Formatting toolbar" title={showToolbar ? "Hide formatting toolbar" : "Show formatting toolbar"} aria-pressed={showToolbar} onClick={() => setToolbarPref(!showToolbar)} />
           <Button size="sm" variant="ghost" icon="image" aria-label={page.cover ? "Change cover" : "Add cover"} title={page.cover ? "Change cover" : "Add cover"} onClick={setCover} />
           <Button
             size="sm"

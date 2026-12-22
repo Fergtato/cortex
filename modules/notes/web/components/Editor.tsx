@@ -35,8 +35,11 @@ import { MathBlock, MathInline, TableOfContents, Underline } from "./editor/Extr
 import { SlashCommands } from "./editor/SlashCommands";
 import type { BlockHost } from "./editor/blocks";
 import { PageMentionNode, PageMentions, type MentionHost, type MentionTarget } from "./editor/PageMention";
-import { AiBubble, AiPanel, type AiRequestState } from "./editor/AiAssist";
-import { pickImage } from "../lib/image";
+import { AiPanel, type AiRequestState } from "./editor/AiAssist";
+import { FormatBubble } from "./editor/Format";
+import { LinkPopover, type LinkEditRequest } from "./editor/LinkPopover";
+import { FindPanel } from "./editor/FindReplace";
+import { Behaviors, type BehaviorHost } from "./editor/Behaviors";
 
 interface Props {
   page: Page;
@@ -104,9 +107,21 @@ export function Editor({
     },
   };
   const [aiReq, setAiReq] = useState<AiRequestState | null>(null);
+  const [linkReq, setLinkReq] = useState<LinkEditRequest | null>(null);
+  const [find, setFind] = useState<{ replace: boolean; n: number } | null>(null);
+  const showToolbar = useToolbarPref();
+  const behaviorRef = useRef<BehaviorHost>({ editLink: () => {}, openFind: () => {} });
+  behaviorRef.current = {
+    editLink: (r) => setLinkReq(r),
+    openFind: (replace) => setFind((f) => ({ replace: replace || !!f?.replace, n: (f?.n ?? 0) + 1 })),
+  };
   const aiAvailable = !!useAiStatus().data?.available;
   // An open AI panel belongs to the page it was opened on.
-  useEffect(() => setAiReq(null), [page.id]);
+  useEffect(() => {
+    setAiReq(null);
+    setLinkReq(null);
+    setFind(null);
+  }, [page.id]);
 
   // The editor is created ONCE and reused for every page. Switching pages swaps
   // its content (below) rather than tearing down and rebuilding the instance —
@@ -128,8 +143,12 @@ export function Editor({
       SubpageLink,
       DatabaseEmbed,
       ResizableImage,
-      Link.configure({
-        openOnClick: true,
+      // Not inclusive: typing at the end of a link writes plain text (Link
+      // makes autolinks inclusive by default, so links grew as you typed).
+      Link.extend({ inclusive: false }).configure({
+        // A click puts the caret in the link (its card offers Open);
+        // Ctrl/⌘-click opens it (Behaviors).
+        openOnClick: false,
         autolink: true,
         defaultProtocol: "https",
         HTMLAttributes: { target: "_blank", rel: "noopener noreferrer nofollow" },
@@ -142,6 +161,7 @@ export function Editor({
       TableHeader,
       TableCell,
       Structure,
+      Behaviors.configure({ host: () => behaviorRef.current }),
       Toggle,
       Columns,
       Column,
@@ -238,13 +258,6 @@ export function Editor({
     editor.chain().focus().insertContent({ type: "databaseEmbed", attrs: { dbId: null } }).run();
   }
 
-  async function insertImage() {
-    if (!editor) return;
-    const src = await pickImage();
-    if (!src) return;
-    editor.chain().focus().insertContent({ type: "resizableImage", attrs: { src } }).run();
-  }
-
   slashActionsRef.current = {
     insertSubpage,
     insertPageLink,
@@ -287,13 +300,12 @@ export function Editor({
 
   return (
     <div className="editor">
-      <Toolbar
-        editor={editor}
-        onInsertSubpage={insertSubpage}
-        onInsertPageLink={insertPageLink}
-        onInsertDatabase={insertDatabase}
-        onInsertImage={insertImage}
-      />
+      {showToolbar && <Toolbar editor={editor} host={slashActionsRef.current} onLink={setLinkReq} onFind={() => setFind((f) => (f ? null : { replace: false, n: 1 }))} findOpen={!!find} />}
+      {find && (
+        <div className="nx-find-anchor">
+          <FindPanel key={find.n} editor={editor} replaceFirst={find.replace} onClose={() => setFind(null)} />
+        </div>
+      )}
       <div className="editor-content" ref={contentRef} onMouseDown={(e) => {
           // Keep the caret where clickEmptyArea puts it.
           if (e.target === e.currentTarget) e.preventDefault();
@@ -306,17 +318,50 @@ export function Editor({
             element out of this list of siblings, or React would try to insert
             TableControls before a node that has left (insertBefore crash). */}
         <div className="notes-ai-bubble-host">
-          <AiBubble
+          <FormatBubble
             editor={editor}
-            hidden={!!aiReq}
+            hidden={!!aiReq || !!linkReq || !!find}
+            onLink={setLinkReq}
             onAsk={() => {
               const { from, to } = editor.state.selection;
               setAiReq({ mode: "rewrite", from, to });
             }}
           />
         </div>
+        <LinkPopover editor={editor} request={linkReq} onRequestDone={() => setLinkReq(null)} onEdit={setLinkReq} />
         {aiReq && <AiPanel key={`${aiReq.mode}${aiReq.from}`} editor={editor} request={aiReq} title={page.title} containerRef={contentRef} onClose={() => setAiReq(null)} />}
       </div>
     </div>
   );
+}
+
+/** The formatting toolbar is optional, remembered per device. */
+export const TOOLBAR_KEY = "cortex.notes.toolbar";
+export function readToolbarPref(): boolean {
+  try {
+    return localStorage.getItem(TOOLBAR_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+export function setToolbarPref(on: boolean) {
+  try {
+    localStorage.setItem(TOOLBAR_KEY, on ? "on" : "off");
+  } catch {
+    /* private mode: session only */
+  }
+  window.dispatchEvent(new Event("cortex:notes-toolbar"));
+}
+export function useToolbarPref(): boolean {
+  const [on, setOn] = useState(readToolbarPref);
+  useEffect(() => {
+    const sync = () => setOn(readToolbarPref());
+    window.addEventListener("cortex:notes-toolbar", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("cortex:notes-toolbar", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  return on;
 }

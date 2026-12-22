@@ -356,3 +356,114 @@ body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select
 }
 .nx-math-edit__input:focus { border-color: var(--focus); }
 .nx-math-edit__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink-300); font-size: 12px; }
+
+/* ---------------------------------------------- colours (theme following) */
+/* Highlights are the selection palette mixed down so text stays readable.
+   On :root because the bubble and its popovers live on <body>. */
+:root {
+  --nx-hl-gray: color-mix(in oklab, var(--sel-gray) 28%, transparent);
+  --nx-hl-red: color-mix(in oklab, var(--sel-red) 28%, transparent);
+  --nx-hl-orange: color-mix(in oklab, var(--sel-orange) 28%, transparent);
+  --nx-hl-yellow: color-mix(in oklab, var(--sel-yellow) 32%, transparent);
+  --nx-hl-green: color-mix(in oklab, var(--sel-green) 28%, transparent);
+  --nx-hl-cyan: color-mix(in oklab, var(--sel-cyan) 28%, transparent);
+  --nx-hl-blue: color-mix(in oklab, var(--sel-blue) 28%, transparent);
+  --nx-hl-purple: color-mix(in oklab, var(--sel-purple) 28%, transparent);
+  --nx-hl-pink: color-mix(in oklab, var(--sel-pink) 28%, transparent);
+}
+.editor-content mark { background: var(--nx-hl-yellow); color: inherit; border-radius: 2px; padding: 0 1px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+/* ------------------------------------------- format buttons (bar + bubble) */
+.nx-fbtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 28px; height: 28px; padding: 0 6px; flex: none;
+  border: 0; border-radius: var(--radius-sm); background: none;
+  color: var(--ink-200); font: 500 13px/1 var(--font-sans); white-space: nowrap; cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.nx-fbtn:hover:not(:disabled) { background: var(--bg-400); color: var(--ink-100); }
+.nx-fbtn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.nx-fbtn[aria-expanded="true"] { background: var(--bg-400); color: var(--ink-100); }
+.nx-fbtn:disabled { opacity: .35; cursor: default; }
+.nx-fbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+.nx-fbtn--wide { padding: 0 6px 0 8px; }
+.nx-fbtn--wide .nx-icon:last-child, .nx-fbtn--color .nx-icon:last-child { color: var(--ink-300); }
+.nx-fbtn__text { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.nx-fbtn__a { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 3px; font: 600 13px/1 var(--font-sans); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.nx-fbtn--ai { color: var(--accent); }
+.nx-fbtn--ai:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
+.nx-sep { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--line-200); }
+
+/* The toolbar: optional, sticky, quiet. */
+.nx-toolbar {
+  position: sticky; top: calc(-1 * var(--space-5)); z-index: 20;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px;
+  margin: 0 0 var(--space-5); padding: 4px;
+  background: var(--bg-200); border: 1px solid var(--line-100); border-radius: var(--radius-md);
+}
+.nx-toolbar__group { display: flex; align-items: center; gap: 1px; }
+.nx-toolbar__spacer { flex: 1; }
+@media (max-width: 768px) {
+  .nx-toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; top: 0; }
+  .nx-toolbar::-webkit-scrollbar { display: none; }
+  .nx-toolbar__spacer { display: none; }
+}
+.nx-mlist--tall { max-height: min(72vh, 560px); }
+
+/* The selection bubble (tippy moves it to <body>). */
+.nx-bubble {
+  display: flex; align-items: center; gap: 1px; padding: 3px;
+  background: color-mix(in oklab, var(--bg-300) 94%, transparent);
+  -webkit-backdrop-filter: var(--blur-pop); backdrop-filter: var(--blur-pop);
+  border: 1px solid var(--line-200); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop); color: var(--ink-100); font-family: var(--font-sans);
+}
+.nx-bubble .nx-sep { height: 16px; margin: 0 3px; }
+
+/* Colour picker */
+.nx-colors { padding: 8px; width: 252px; }
+.nx-colors__head { padding: 2px 2px 6px; color: var(--ink-300); font: var(--text-label); text-transform: uppercase; letter-spacing: .08em; }
+.nx-colors__head:not(:first-child) { padding-top: 10px; }
+.nx-colors__row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.nx-swatch {
+  display: grid; place-items: center; aspect-ratio: 1; width: 100%; padding: 0;
+  border: 1px solid var(--line-200); border-radius: var(--radius-sm); background: var(--bg-100);
+  color: var(--ink-300); cursor: pointer; font: 600 13px/1 var(--font-sans);
+  transition: transform var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+}
+.nx-swatch--text { color: var(--ink-100); }
+.nx-swatch:hover { border-color: var(--line-300); transform: scale(1.08); }
+.nx-swatch[aria-pressed="true"] { border-color: var(--ink-100); box-shadow: 0 0 0 1px var(--ink-100); }
+.nx-swatch:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* Link card and editor */
+.nx-linkcard { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; max-width: min(420px, calc(100vw - 24px)); }
+.nx-linkcard__glyph { color: var(--ink-300); }
+.nx-linkcard__url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-100); font-size: 13px; text-decoration: none; }
+.nx-linkcard__url:hover { text-decoration: underline; text-underline-offset: 3px; }
+.nx-linkcard__actions { display: flex; gap: 1px; padding-left: 4px; border-left: 1px solid var(--line-200); }
+.nx-linkedit { display: flex; flex-direction: column; gap: 6px; padding: 8px; width: min(380px, calc(100vw - 24px)); }
+.nx-linkedit__row { display: flex; gap: 6px; }
+.nx-linkedit__error { margin: 0; color: var(--negative); font-size: 12px; }
+.nx-linkedit__remove { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 4px 2px; border: 0; background: none; color: var(--ink-300); font: 12px/1 var(--font-sans); cursor: pointer; }
+.nx-linkedit__remove:hover { color: var(--negative); }
+
+/* Find and replace */
+/* A zero-height sticky anchor, so the panel floats over the page instead of
+   pushing it down. */
+.nx-find-anchor { position: sticky; top: calc(-1 * var(--space-5) + 48px); z-index: 21; height: 0; }
+.nx-find-panel {
+  position: absolute; right: 0; top: calc(-1 * var(--space-3));
+  display: flex; flex-direction: column; gap: 4px;
+  width: min(460px, 100%); padding: 6px;
+  background: color-mix(in oklab, var(--bg-300) 94%, transparent);
+  -webkit-backdrop-filter: var(--blur-pop); backdrop-filter: var(--blur-pop);
+  border: 1px solid var(--line-200); border-radius: var(--radius-md); box-shadow: var(--shadow-pop);
+  animation: nx-pop-in var(--dur-2) var(--ease-out);
+}
+.nx-find-panel__row { display: flex; align-items: center; gap: 4px; }
+.nx-find-panel__row--replace { padding-left: 30px; }
+.nx-find-panel__count { flex: none; min-width: 64px; color: var(--ink-300); font: var(--text-data); font-size: 11px; text-align: right; }
+.nx-find { background: var(--nx-hl-yellow); border-radius: 2px; }
+.nx-find--current { background: color-mix(in oklab, var(--sel-orange) 55%, transparent); box-shadow: 0 0 0 1px var(--sel-orange); }
+@media (prefers-reduced-motion: reduce) { .nx-find-panel { animation: none; } }
