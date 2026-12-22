@@ -27,7 +27,7 @@ export const SIMPLE_WIDGETS: WidgetDef[] = [
     keywords: ["tasks", "todo", "today", "overdue", "upcoming", "priority"],
     icon: "calendar",
     minSize: { w: 2, h: 2 },
-    preview: "list",
+    preview: "live",
     defaultSize: { w: 3, h: 4 },
     defaultConfig: {},
     Component: L("TodayWidget"),

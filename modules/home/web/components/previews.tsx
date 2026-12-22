@@ -65,7 +65,7 @@ function LivePreview({ def }: { def: WidgetDef }) {
       className="wg-preview__live"
     >
       {seen && scale > 0 && (
-        <div className="wg-preview__frame dash-widget dash-widget--panel" style={{ width, height, transform: `scale(${scale})` } as CSSProperties} {...{ inert: "" }} aria-hidden>
+        <div className="wg-preview__frame dash-widget dash-widget--panel" style={{ width, height, transform: `translate(-50%, -50%) scale(${scale})` } as CSSProperties} {...{ inert: "" }} aria-hidden>
           <div className="dash-widget-body">
             <WidgetChromeProvider value={chrome}>
               <Suspense fallback={<WidgetSkeleton />}>

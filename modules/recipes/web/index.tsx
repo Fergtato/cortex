@@ -25,8 +25,8 @@ type W = typeof import("./widgets");
 const L = (name: keyof W) => lazy(() => import("./widgets").then((m) => ({ default: m[name] as ComponentType<WidgetProps> })));
 
 const widgets: WidgetDef[] = [
-  { type: "recipes.tonight", label: "Tonight", description: "Today's planned meal with its photo, or an idea when nothing's planned.", keywords: ["dinner", "meal", "recipe of the day", "cooking"], icon: "pot", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 1 }, preview: "media", defaultConfig: {}, Component: L("TonightWidget"), ConfigForm: L("TonightConfig") },
-  { type: "recipes.week", label: "Meal plan", description: "The week's planned meals, day by day.", keywords: ["meals", "week", "plan", "dinner"], icon: "calendar", defaultSize: { w: 4, h: 4 }, minSize: { w: 2, h: 2 }, preview: "list", defaultConfig: {}, Component: L("WeekWidget"), ConfigForm: L("WeekConfig") },
+  { type: "recipes.tonight", label: "Tonight", description: "Today's planned meal with its photo, or an idea when nothing's planned.", keywords: ["dinner", "meal", "recipe of the day", "cooking"], icon: "pot", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 1 }, preview: "live", defaultConfig: {}, Component: L("TonightWidget"), ConfigForm: L("TonightConfig") },
+  { type: "recipes.week", label: "Meal plan", description: "The week's planned meals, day by day.", keywords: ["meals", "week", "plan", "dinner"], icon: "calendar", defaultSize: { w: 4, h: 4 }, minSize: { w: 2, h: 2 }, preview: "live", defaultConfig: {}, Component: L("WeekWidget"), ConfigForm: L("WeekConfig") },
 ];
 
 interface RecipesBackup {

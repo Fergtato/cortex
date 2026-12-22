@@ -29,7 +29,7 @@ type W = typeof import("./widgets");
 const L = (name: keyof W) => lazy(() => import("./widgets").then((m) => ({ default: m[name] as ComponentType<WidgetProps> })));
 
 const widgets: WidgetDef[] = [
-  { type: "notes.recent", label: "Recent notes", description: "Pages you edited or made lately, with their first line if you like.", keywords: ["pages", "notes", "recent", "documents"], icon: "note", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 2 }, preview: "list", defaultConfig: {}, Component: L("RecentNotesWidget"), ConfigForm: L("RecentNotesConfig") },
+  { type: "notes.recent", label: "Recent notes", description: "Pages you edited or made lately, with their first line if you like.", keywords: ["pages", "notes", "recent", "documents"], icon: "note", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 2 }, preview: "live", defaultConfig: {}, Component: L("RecentNotesWidget"), ConfigForm: L("RecentNotesConfig") },
   { type: "notes.favourites", label: "Favourite notes", description: "Your starred pages, one click away.", keywords: ["pages", "pinned", "starred", "bookmarks"], icon: "star", defaultSize: { w: 3, h: 3 }, minSize: { w: 2, h: 2 }, preview: "list", defaultConfig: {}, Component: L("FavouriteNotesWidget"), ConfigForm: L("FavouriteNotesConfig") },
   { type: "notes.capture", label: "Quick note", description: "Jot something down: it becomes a new page, or goes at the end of one you choose.", keywords: ["capture", "inbox", "write", "journal", "scratchpad"], icon: "pencil", defaultSize: { w: 4, h: 2 }, minSize: { w: 2, h: 1 }, preview: "text", defaultConfig: {}, Component: L("CaptureWidget"), ConfigForm: L("CaptureConfig") },
 ];

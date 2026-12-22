@@ -168,7 +168,8 @@ export function WidgetGallery({ onAdd, onClose }: Props) {
 function Card({ def, onAdd }: { def: WidgetDef; onAdd: Props["onAdd"] }) {
   return (
     <div className="wg-card-wrap">
-      <button type="button" className="wg-card" onClick={() => onAdd(def.type, false)} title={`Add ${def.label}`}>
+      {/* A div, not a button: live previews contain buttons of their own. The hit area overlays it. */}
+      <div className="wg-card">
         <WidgetPreview def={def} />
         <span className="wg-card__text">
           <span className="wg-card__name">{def.label}</span>
@@ -180,7 +181,8 @@ function Card({ def, onAdd }: { def: WidgetDef; onAdd: Props["onAdd"] }) {
             {def.defaultSize.w}×{def.defaultSize.h}
           </span>
         </span>
-      </button>
+        <button type="button" className="wg-card__hit" onClick={() => onAdd(def.type, false)} title={`Add ${def.label}`} aria-label={`Add ${def.label}`} />
+      </div>
       {def.ConfigForm && (
         <button type="button" className="wg-card__configure" title="Add and open its settings" aria-label={`Add ${def.label} and open its settings`} onClick={() => onAdd(def.type, true)}>
           <Icon name="sliders" size={14} />
