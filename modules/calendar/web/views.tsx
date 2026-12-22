@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageFrame, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, Icon, Segmented, Sidebar, Toggle } from "@cortex/ui";
+import { Button, Icon, Menu, MenuItem, MenuSeparator, Segmented, Sidebar, Toggle } from "@cortex/ui";
 import { SELECT_COLORS } from "@cortex/icons/colors";
 import "@cortex/ui/compat.css";
 import "./calendar.css";
@@ -248,7 +248,7 @@ export function CalendarSidebar(_props: ModuleViewProps) {
   const { prefs, setPrefs, loaded } = usePrefs();
   const fileRef = useRef<HTMLInputElement>(null);
   const [importTo, setImportTo] = useState<string | null>(null);
-  const [menu, setMenu] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ id: string; el: HTMLElement } | null>(null);
 
   const nextColor = () => SELECT_COLORS[(calendars.length + 2) % SELECT_COLORS.length];
   const addMenu = async () => {
@@ -329,49 +329,63 @@ export function CalendarSidebar(_props: ModuleViewProps) {
               {c.kind === "subscription" && <Icon name={c.lastError ? "x" : "link"} size={12} />}
             </label>
             <span className="cal-cals__menu">
-              <Button size="sm" variant="ghost" icon="more" aria-label={`${c.name} menu`} onClick={() => setMenu(menu === c.id ? null : c.id)} />
-              {menu === c.id && (
-                <>
-                  <div className="cal-menu-backdrop" onClick={() => setMenu(null)} />
-                  <div className="cal-menu" role="menu">
-                    <div className="cal-swatches" role="radiogroup" aria-label="Colour">
-                      {SELECT_COLORS.map((x) => (
-                        <button
-                          key={x}
-                          type="button"
-                          role="radio"
-                          aria-checked={c.color === x}
-                          aria-label={x[0].toUpperCase() + x.slice(1)}
-                          title={x[0].toUpperCase() + x.slice(1)}
-                          className={`cal-swatch${c.color === x ? " is-on" : ""}`}
-                          style={{ ["--cal-c" as string]: `var(--sel-${x})` }}
-                          onClick={() => void actions.updateCalendar(c.id, { color: x })}
-                        >
-                          {c.color === x && <Icon name="check" size={10} />}
-                        </button>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="more"
+                aria-label={`${c.name} menu`}
+                aria-haspopup="menu"
+                aria-expanded={menu?.id === c.id}
+                onClick={(e) => setMenu(menu?.id === c.id ? null : { id: c.id, el: e.currentTarget })}
+              />
+              <Menu open={menu?.id === c.id} anchor={menu?.el} placement="bottom-end" onClose={() => setMenu(null)} aria-label={`${c.name} menu`}>
+                <div className="cal-swatches" role="radiogroup" aria-label="Colour">
+                  {SELECT_COLORS.map((x) => (
+                    <button
+                      key={x}
+                      type="button"
+                      role="radio"
+                      aria-checked={c.color === x}
+                      aria-label={x[0].toUpperCase() + x.slice(1)}
+                      title={x[0].toUpperCase() + x.slice(1)}
+                      className={`cal-swatch${c.color === x ? " is-on" : ""}`}
+                      style={{ ["--cal-c" as string]: `var(--sel-${x})` }}
+                      onClick={() => void actions.updateCalendar(c.id, { color: x })}
+                    >
+                      {c.color === x && <Icon name="check" size={10} />}
+                    </button>
+                  ))}
+                </div>
+                {c.kind === "subscription" && (
+                  <label className="cal-menu__field">
+                    <span>Refresh</span>
+                    <select className="cx-select" value={c.refreshMinutes} onChange={(e) => void actions.updateCalendar(c.id, { refreshMinutes: Number(e.target.value) })}>
+                      {REFRESH_CHOICES.some(([m]) => m === c.refreshMinutes) ? null : <option value={c.refreshMinutes}>Every {c.refreshMinutes} min</option>}
+                      {REFRESH_CHOICES.map(([m, l]) => (
+                        <option key={m} value={m}>
+                          {l}
+                        </option>
                       ))}
-                    </div>
-                    {c.kind === "subscription" && (
-                      <label className="cal-menu__field">
-                        <span>Refresh</span>
-                        <select className="cx-input" value={c.refreshMinutes} onChange={(e) => void actions.updateCalendar(c.id, { refreshMinutes: Number(e.target.value) })}>
-                          {REFRESH_CHOICES.some(([m]) => m === c.refreshMinutes) ? null : <option value={c.refreshMinutes}>Every {c.refreshMinutes} min</option>}
-                          {REFRESH_CHOICES.map(([m, l]) => (
-                            <option key={m} value={m}>
-                              {l}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                    {[["rename", "Rename"], ...(c.kind === "subscription" ? [["refresh", "Refresh now"]] : []), ["export", "Export .ics"], ["delete", "Delete"]].map(([k, l]) => (
-                      <button key={k} type="button" role="menuitem" className={`cal-menu__item${k === "delete" ? " is-danger" : ""}`} onClick={() => void calMenu(c, k)}>
-                        {l}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
+                    </select>
+                  </label>
+                )}
+                <MenuSeparator />
+                <MenuItem icon="pencil" onClick={() => void calMenu(c, "rename")}>
+                  Rename
+                </MenuItem>
+                {c.kind === "subscription" && (
+                  <MenuItem icon="repeat" onClick={() => void calMenu(c, "refresh")}>
+                    Refresh now
+                  </MenuItem>
+                )}
+                <MenuItem icon="download" onClick={() => void calMenu(c, "export")}>
+                  Export .ics
+                </MenuItem>
+                <MenuSeparator />
+                <MenuItem icon="trash" danger onClick={() => void calMenu(c, "delete")}>
+                  Delete
+                </MenuItem>
+              </Menu>
             </span>
             {c.kind === "subscription" && (c.lastError ? <p className="cal-cals__err">{c.lastError}</p> : <p className="cal-cals__sub">{updatedAgo(c.lastRefresh)}</p>)}
           </li>

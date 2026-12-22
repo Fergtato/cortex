@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { api, pickImage, useRouter } from "@cortex/core";
-import { Button, Icon, Input } from "@cortex/ui";
+import { Button, Icon, Input, Modal as UiModal } from "@cortex/ui";
 import { formatMinutes, searchText, totalMinutes, type Recipe } from "../shared/types";
 import { dishWords, hasPhoto, Hero } from "./hero";
 
@@ -11,25 +10,12 @@ import { BASE, usePatchRecipe, useRecipes, useTags } from "./data";
 
 export const recipePath = (r: { id: string }) => `${BASE}/r/${r.id}`;
 
+/** Recipes' dialogs: the shared Modal (portalled, blurred scrim, focus kept inside). */
 export function Modal({ title, onClose, children, actions, wide }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  // Portalled: a dialog opened from a topbar button must not inherit the topbar's compact styles.
-  return createPortal(
-    <div className="cx-dialog-scrim" onMouseDown={onClose}>
-      <div className={`cx-dialog rc-modal${wide ? " rc-modal--wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="rc-modal__head">
-          <p className="cx-dialog__message">{title}</p>
-          <Button size="sm" variant="ghost" icon="x" aria-label="Close" onClick={onClose} />
-        </div>
-        <div className="rc-modal__body">{children}</div>
-        {actions && <div className="cx-dialog__actions">{actions}</div>}
-      </div>
-    </div>,
-    document.body,
+  return (
+    <UiModal open onClose={onClose} title={title} size={wide ? "xl" : "md"} footer={actions} className="rc-modal">
+      {children}
+    </UiModal>
   );
 }
 

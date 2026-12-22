@@ -47,7 +47,7 @@
 [data-borders="thick"] { --edge-w: 2px; --edge-hi: var(--line-300); --edge-lo: var(--line-300); }
 
 /* Raised surfaces: light top-left, dark bottom-right. */
-:is([data-borders="bevel"], [data-borders="thick"]) :is(.cx-panel, .cx-dialog, .cx-btn--secondary, .cx-btn--primary, .cx-seg button[aria-pressed="false"]) {
+:is([data-borders="bevel"], [data-borders="thick"]) :is(.cx-panel, .cx-dialog, .cx-floating, .cx-btn--secondary, .cx-btn--primary, .cx-seg button[aria-pressed="false"]) {
   border-width: var(--edge-w);
   border-style: solid;
   border-color: var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi);
@@ -58,7 +58,14 @@
   border-style: solid;
   border-color: var(--edge-lo) var(--edge-hi) var(--edge-hi) var(--edge-lo);
 }
-[data-borders="bevel"] :is(.cx-panel, .cx-dialog) { border-radius: 0; }
+[data-borders="bevel"] :is(.cx-panel, .cx-dialog, .cx-floating) { border-radius: 0; }
+/* Retro edges are opaque: no frosted glass on floating layers. */
+:is([data-borders="bevel"], [data-borders="thick"]) .cx-floating { background: var(--bg-300); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* The sliding segmented thumb takes the sunken edge the pressed button had. */
+:is([data-borders="bevel"], [data-borders="thick"]) .cx-seg__thumb {
+  border-width: var(--edge-w); border-style: solid;
+  border-color: var(--edge-lo) var(--edge-hi) var(--edge-hi) var(--edge-lo);
+}
 [data-borders="bevel"] .cx-btn--primary { background: var(--bg-300); color: var(--ink-100); }
 [data-borders="bevel"] .cx-btn--primary:hover { background: var(--bg-400); }
 [data-borders="bevel"] :is(.cx-rail, .cx-side, .cx-top) { border-color: var(--edge-lo); }
@@ -88,7 +95,7 @@ html[data-scanlines="on"]::after { position: fixed; }
 /* ---------- capitals ---------- */
 [data-caps="off"] { --caps: none; --caps-track: normal; }
 [data-caps="on"] { --caps: uppercase; --caps-track: 0.06em; }
-[data-caps="on"] :is(.cx-btn__label, .cx-page-head h1, .page-title, .cx-side__title, .cx-crumbs, .cx-nav, .cx-seg button, .cx-panel__head, .cx-dialog__message) {
+[data-caps="on"] :is(.cx-btn__label, .cx-page-head h1, .page-title, .cx-side__title, .cx-crumbs, .cx-nav, .cx-seg button, .cx-panel__head, .cx-dialog__message, .cx-modal__title, .cx-menu__item) {
   text-transform: var(--caps);
   letter-spacing: var(--caps-track);
 }

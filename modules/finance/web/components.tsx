@@ -1,30 +1,18 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useDialog } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon, Modal as UiModal } from "@cortex/ui";
 import type { Account, Category, FinanceState, Transaction } from "../shared/types";
 import { currencyDigits, formatMoney, parseMoney } from "../shared/money";
 import { financeApi, useFinanceMutation } from "./data";
 
 /* ------------------------------------------------------------------ Modal */
 
-/** Overlay with a title and actions, on the design system's dialog styles. */
+/** Finance's dialogs: the shared Modal (portalled, blurred scrim, focus kept inside). */
 export function Modal({ title, onClose, children, actions, wide }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
   return (
-    <div className="cx-dialog-scrim" onMouseDown={onClose}>
-      <div className={`cx-dialog fin-modal${wide ? " fin-modal--wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="fin-modal__head">
-          <p className="cx-dialog__message">{title}</p>
-          <Button size="sm" variant="ghost" icon="x" aria-label="Close" onClick={onClose} />
-        </div>
-        <div className="fin-modal__body">{children}</div>
-        {actions && <div className="cx-dialog__actions">{actions}</div>}
-      </div>
-    </div>
+    <UiModal open onClose={onClose} title={title} size={wide ? "xl" : "md"} footer={actions} className="fin-modal">
+      {children}
+    </UiModal>
   );
 }
 
