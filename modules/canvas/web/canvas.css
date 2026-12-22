@@ -1,4 +1,4 @@
-/* Canvas. Design-system tokens only: machined radii, no shadows, one accent. */
+/* Canvas. Design-system tokens only: machined radii, one accent; depth (pop shadow, blur) only on chrome floating over the board. */
 @import "@fontsource/caveat/400.css";
 @import "@fontsource/caveat/700.css";
 
