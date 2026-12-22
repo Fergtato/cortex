@@ -323,7 +323,7 @@ export function PeekModal({ media, onClose }: { media: MediaSummary; onClose: ()
   const genreList = d ? d.genres : media.genreIds.map((id) => ({ id, name: genres.get(id) ?? "" })).filter((g) => g.name);
   const statuses: TrackStatus[] = media.mediaType === "tv" ? ["watchlist", "watching", "completed", "dropped"] : ["watchlist", "completed"];
   const progress = entry && media.mediaType === "tv" && entry.airedEpisodes ? `${entry.watchedCount} of ${entry.airedEpisodes} episodes watched` : null;
-  const regional = media.mediaType === "movie" && r ? regionalDates(r.theatrical, r.digital) : null;
+  const regional = media.mediaType === "movie" && r ? regionalDates(r.theatrical, r.digital, releaseDate) : null;
 
   const choose = async (s: TrackStatus) => {
     if (entry?.status !== s) return setStatus.mutate(s);
@@ -334,7 +334,8 @@ export function PeekModal({ media, onClose }: { media: MediaSummary; onClose: ()
   return createPortal(
     <div className="wl-modal-scrim" onMouseDown={onClose}>
       <div className="wl-peek" role="dialog" aria-modal="true" aria-label={media.title} onMouseDown={(e) => e.stopPropagation()}>
-        <div className={`wl-peek__hero${heroLoaded ? " is-loaded" : ""}`}>
+        <div className={`wl-peek__hero${heroLoaded ? " is-loaded" : ""}${!backdropPath && media.posterPath ? " is-fallback" : ""}`}>
+          {!backdropPath && media.posterPath && <img src={img(media.posterPath, "w342")!} alt="" onLoad={() => setHeroLoaded(true)} />}
           {backdropPath && (
             <img
               src={img(backdropPath, "w780")!}
@@ -413,10 +414,10 @@ export function PeekModal({ media, onClose }: { media: MediaSummary; onClose: ()
 }
 
 /** "In cinemas 3 Mar · Digital 18 Apr" from regional release dates (only the ones that add something). */
-export function regionalDates(theatrical: string | null, digital: string | null): string | null {
+export function regionalDates(theatrical: string | null, digital: string | null, skip?: string): string | null {
   const bits: string[] = [];
   const day = todayIso();
-  if (theatrical) bits.push(`${theatrical > day ? "Cinemas" : "In cinemas"} ${fmtDateShort(theatrical)}`);
+  if (theatrical && theatrical !== skip) bits.push(`${theatrical > day ? "Cinemas" : "In cinemas"} ${fmtDateShort(theatrical)}`);
   if (digital) bits.push(`${digital > day ? "Digital" : "On digital"} ${fmtDateShort(digital)}`);
   return bits.length ? bits.join(" · ") : null;
 }

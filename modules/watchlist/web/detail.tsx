@@ -80,8 +80,7 @@ function Detail({ d }: { d: MediaDetails }) {
                 </span>
               )}
               {releases?.certification && <span className="wl-cert">{releases.certification}</span>}
-              <span title="Release date">{releaseLabel(d.mediaType, d.releaseDate)}</span>
-              {regional && <span>{regional}</span>}
+              {regional ? <span title="Release dates in your region">{regional}</span> : <span title="Release date">{releaseLabel(d.mediaType, d.releaseDate)}</span>}
               {d.runtime > 0 && <span>{d.mediaType === "tv" ? `${fmtRuntime(d.runtime)} episodes` : fmtRuntime(d.runtime)}</span>}
               {d.mediaType === "tv" && d.numberOfEpisodes !== null && (
                 <span>

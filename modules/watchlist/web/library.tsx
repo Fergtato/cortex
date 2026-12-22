@@ -1,5 +1,5 @@
 import { useRouter } from "@cortex/core";
-import { BarChart, Button, Grid, Panel, RankedBars, Segmented, Stat } from "@cortex/ui";
+import { BarChart, Button, Grid, Icon, Panel, RankedBars, Segmented, Stat } from "@cortex/ui";
 import { isAnime, isCaughtUp, LIBRARY_SORTS, STATUS_LABELS, type LibraryEntry, type MediaType, type TrackStatus, type TypeStats } from "../shared/types";
 import { BASE, entryToMedia, MediaGrid, titlePath } from "./components";
 import { useGenreNames, useLibrary, usePrefs, useStats, useUpcoming } from "./data";
@@ -159,21 +159,24 @@ export function LibraryPage() {
   const params = new URLSearchParams(search);
   const defaultSort = prefs.defaultSort && SORTS[prefs.defaultSort] ? prefs.defaultSort : "updated";
   const status = (params.get("status") as TrackStatus | null) ?? "watching";
-  const shelf = (params.get("type") as Shelf | null) ?? "movie";
+  const entries = lib.data?.entries ?? [];
+  const onType = (t: Shelf) => entries.filter((e) => (t === "anime" ? isAnime(e) : e.mediaType === t && !isAnime(e)));
+  // Without an explicit type, open the first shelf that has something with this status.
+  const autoShelf = (["movie", "tv", "anime"] as Shelf[]).find((t) => onType(t).some((e) => e.status === status)) ?? "movie";
+  const shelf = (params.get("type") as Shelf | null) ?? autoShelf;
   const sort = params.get("sort") && SORTS[params.get("sort")!] ? params.get("sort")! : defaultSort;
   const stream = (params.get("stream") as StreamFilter | null) ?? "all";
   const go = (next: { status?: string; type?: string; sort?: string; stream?: string }) => {
     const p = new URLSearchParams({ status: next.status ?? status });
     const t = next.type ?? shelf;
-    if (t !== "movie") p.set("type", t);
+    if (next.status === undefined || next.type !== undefined) p.set("type", t);
     const so = next.sort ?? sort;
     if (so !== defaultSort) p.set("sort", so);
     const st = next.stream ?? stream;
     if (st !== "all") p.set("stream", st);
     navigate(`${BASE}/library?${p}`, { replace: true });
   };
-  const entries = lib.data?.entries ?? [];
-  const onShelf = entries.filter((e) => (shelf === "anime" ? isAnime(e) : e.mediaType === shelf && !isAnime(e)));
+  const onShelf = onType(shelf);
   const byKey = new Map(entries.map((e) => [`${e.mediaType}:${e.tmdbId}`, e]));
   const shelfEntries = onShelf.filter((e) => e.status === status).sort(SORTS[sort] ?? SORTS.updated);
   const streaming = useStreaming(shelfEntries.map(entryToMedia), stream);
@@ -199,7 +202,16 @@ export function LibraryPage() {
         : `Everything on this shelf is streaming in ${streaming.region}.`
       : caughtUp.length
         ? "You're up to date with everything you're watching."
-        : `Nothing on your ${STATUS_LABELS[status].toLowerCase()} shelf yet.`;
+        : (
+            <div className="wl-blank">
+              <Icon name={status === "completed" ? "check" : status === "watching" ? "play" : "bookmark"} size={20} />
+              <strong>Nothing on your {STATUS_LABELS[status].toLowerCase()} shelf yet</strong>
+              <p>{status === "watchlist" ? "Use the status buttons on any poster or title page to save things for later." : "Titles you mark from a poster or title page land here."}</p>
+              <Button size="sm" variant="secondary" icon="pulse" onClick={() => navigate(`${BASE}/discover`)}>
+                Discover something
+              </Button>
+            </div>
+          );
 
   return (
     <Frame

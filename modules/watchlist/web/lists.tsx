@@ -186,6 +186,7 @@ export function ListPage({ id }: { id: string }) {
         </>
       }
     >
+      <section className="wl-section">
       {list.items.length > 0 && (
         <div className="wl-shelfbar">
           <SortSelect value={sort} options={LIST_SORTS} onChange={setSort} />
@@ -212,6 +213,7 @@ export function ListPage({ id }: { id: string }) {
           )
         }
       />
+      </section>
     </Frame>
   );
 }
