@@ -109,12 +109,14 @@ export interface WidgetHeaderProps {
   meta?: ReactNode;
   /** Opens the full page: an app path. */
   to?: string;
+  /** Opens the full page another way (when the path isn't known up front). */
+  onOpen?: () => void;
   /** Controls on the right (icon buttons). */
   action?: ReactNode;
 }
 
 /** The one header every widget uses: mono label, optional link, meta and actions. */
-export function WidgetHeader({ title, meta, to, action }: WidgetHeaderProps) {
+export function WidgetHeader({ title, meta, to, onOpen, action }: WidgetHeaderProps) {
   const shown = useWidgetTitle(title);
   const { navigate } = useRouter();
   const { preview } = useContext(ChromeContext);
@@ -122,8 +124,8 @@ export function WidgetHeader({ title, meta, to, action }: WidgetHeaderProps) {
   return (
     <header className="wg-head">
       {shown !== null &&
-        (to && !preview ? (
-          <button type="button" className="wg-head__title wg-head__title--link" onClick={() => navigate(to)} title={`Open ${shown}`}>
+        ((to || onOpen) && !preview ? (
+          <button type="button" className="wg-head__title wg-head__title--link" onClick={() => (onOpen ? onOpen() : navigate(to!))} title={`Open ${shown}`}>
             <span>{shown}</span>
             <Icon name="arrow-up-right" size={12} />
           </button>

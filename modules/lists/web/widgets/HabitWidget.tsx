@@ -1,4 +1,4 @@
-import type { WidgetProps } from "@cortex/core";
+import { useWidgetSize, WidgetEmpty, WidgetHeader, type WidgetProps } from "@cortex/core";
 import { useStoreContext } from "../context";
 import { DbSelect, ViewSelect, PropSelect, strConf } from "./dbShared";
 import { viewRows } from "../components/database/viewRows";
@@ -34,13 +34,22 @@ export function HabitWidget({ widget }: WidgetProps) {
   const datePropId = strConf(widget.config, "datePropId");
   const viewId = strConf(widget.config, "viewId");
   const label = strConf(widget.config, "label");
-  const weeks = weeksOf(widget.config);
+  const wanted = weeksOf(widget.config);
   const db = dbId ? store.getDatabase(dbId) : undefined;
   const dateProp = db?.properties.find((p) => p.id === datePropId);
+  const { width, height } = useWidgetSize();
 
   if (!db || !dateProp) {
-    return <div className="dw-unconfigured">Choose a list + date property in settings</div>;
+    return <WidgetEmpty icon="calendar" title="Choose a list and a date" hint="Pick a table-style list and its date column in this widget's settings." />;
   }
+
+  // Square cells as large as the box allows; when narrow, show the latest weeks that fit.
+  const GAP = 3;
+  const availW = Math.max(0, (width || 400) - 32);
+  const availH = Math.max(0, (height || 200) - 36 - 14);
+  const byHeight = Math.max(6, Math.min(18, (availH - 6 * GAP) / 7));
+  const weeks = Math.max(1, Math.min(wanted, Math.floor((availW + GAP) / (Math.max(6, Math.min(byHeight, 10)) + GAP))));
+  const cell = Math.max(5, Math.min(byHeight, (availW - (weeks - 1) * GAP) / weeks));
 
   const view = db.views.find((v) => v.id === viewId); // undefined = all rows
   const rows = viewRows(db, view);
@@ -75,14 +84,9 @@ export function HabitWidget({ widget }: WidgetProps) {
   const max = cells.reduce((m, c) => Math.max(m, c.count), 0);
 
   return (
-    <div className="dw-habit">
-      <div className="dw-habit-head">
-        <span className="dw-habit-label">{label || db.name || "habit"}</span>
-        <span className="dw-habit-total">
-          {total} in {weeks}w
-        </span>
-      </div>
-      <div className="dw-habit-grid" style={{ gridTemplateColumns: `repeat(${weeks}, 1fr)` }}>
+    <>
+      <WidgetHeader title={label || db.name || "Habit"} meta={`${total} in ${weeks} wk`} />
+      <div className="dw-habit-grid lw-habit" style={{ gridTemplateColumns: `repeat(${weeks}, ${cell}px)`, gridTemplateRows: `repeat(7, ${cell}px)`, gap: GAP }}>
         {cells.map((c) => (
           <span
             key={c.key}
@@ -93,7 +97,7 @@ export function HabitWidget({ widget }: WidgetProps) {
           />
         ))}
       </div>
-    </div>
+    </>
   );
 }
 

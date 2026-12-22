@@ -9,8 +9,12 @@ const L = (name: keyof Loaded) => lazy(() => chunk().then((m) => ({ default: m[n
 export const SIMPLE_WIDGETS: WidgetDef[] = [
   {
     type: "lists.items",
-    label: "Simple list",
+    label: "List",
+    description: "One of your lists: tick items off and add new ones. Filter by date, priority or label.",
+    keywords: ["tasks", "todo", "checklist", "simple list"],
     icon: "checklist",
+    minSize: { w: 2, h: 2 },
+    preview: "list",
     defaultSize: { w: 3, h: 4 },
     defaultConfig: { listId: "" },
     Component: L("SimpleListWidget"),
@@ -18,10 +22,15 @@ export const SIMPLE_WIDGETS: WidgetDef[] = [
   },
   {
     type: "lists.today",
-    label: "Today",
+    label: "Due today",
+    description: "Items due today and overdue from every list; or upcoming, or priority.",
+    keywords: ["tasks", "todo", "today", "overdue", "upcoming", "priority"],
     icon: "calendar",
+    minSize: { w: 2, h: 2 },
+    preview: "list",
     defaultSize: { w: 3, h: 4 },
     defaultConfig: {},
     Component: L("TodayWidget"),
+    ConfigForm: L("TodayConfigForm"),
   },
 ];

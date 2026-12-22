@@ -1,5 +1,5 @@
 import type { AggOp } from "../types";
-import type { WidgetProps } from "@cortex/core";
+import { useWidgetTitle, WidgetEmpty, WidgetStat, type WidgetProps } from "@cortex/core";
 import { useStoreContext } from "../context";
 import { DbSelect, ViewSelect, PropSelect, strConf } from "./dbShared";
 import { viewRows } from "../components/database/viewRows";
@@ -30,9 +30,10 @@ export function MetricWidget({ widget }: WidgetProps) {
   const matchValue = strConf(widget.config, "matchValue");
   const label = strConf(widget.config, "label");
   const db = dbId ? store.getDatabase(dbId) : undefined;
+  const title = useWidgetTitle(label || db?.name || "Metric");
 
   if (!db) {
-    return <div className="dw-unconfigured">Choose a list in settings</div>;
+    return <WidgetEmpty icon="grid" title="Choose a list" hint="Pick a table-style list in this widget's settings." />;
   }
 
   const view = db.views.find((v) => v.id === viewId); // undefined = all rows
@@ -65,14 +66,7 @@ export function MetricWidget({ widget }: WidgetProps) {
     auto = `${opOf(widget.config)} of ${prop.name} · ${db.name}`;
   }
 
-  const caption = label || auto;
-
-  return (
-    <div className="dw-metric">
-      <div className="dw-metric-value">{value}</div>
-      <div className="dw-metric-label">{caption}</div>
-    </div>
-  );
+  return <WidgetStat label={title} value={value} foot={label ? auto : auto.replace(` · ${db.name}`, "")} />;
 }
 
 export function MetricConfigForm({ widget, dash }: WidgetProps) {

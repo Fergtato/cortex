@@ -1,6 +1,6 @@
 import type { ChartAgg, ChartConfig, ChartKind } from "../types";
 import { CHART_KINDS } from "../types";
-import type { WidgetProps } from "@cortex/core";
+import { WidgetEmpty, WidgetHeader, type WidgetProps } from "@cortex/core";
 import { useStoreContext } from "../context";
 import { DbSelect, ViewSelect, PropSelect, strConf } from "./dbShared";
 import { viewRows } from "../components/database/viewRows";
@@ -35,17 +35,19 @@ export function ChartWidget({ widget }: WidgetProps) {
   const cfg = chartConfigOf(widget.config);
 
   if (!db || !cfg.xPropId) {
-    return <div className="dw-unconfigured">Choose a list + x axis in settings</div>;
+    return <WidgetEmpty icon="arrow-up-right" title="Choose a list and an axis" hint="Pick a table-style list and what to chart in this widget's settings." />;
   }
 
   const view = db.views.find((v) => v.id === viewId); // undefined = all rows
   const rows = viewRows(db, view);
 
   return (
-    <div className="dw-chart">
-      {label && <div className="dw-chart-label">{label}</div>}
-      <ChartBody db={db} rows={rows} config={cfg} />
-    </div>
+    <>
+      <WidgetHeader title={label || db.name || "Chart"} />
+      <div className="dw-chart">
+        <ChartBody db={db} rows={rows} config={cfg} />
+      </div>
+    </>
   );
 }
 

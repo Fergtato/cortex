@@ -441,9 +441,10 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 6px 8px;
-  font-size: 12px;
+  padding: 0 var(--space-4) var(--space-3);
+  font: var(--text-body-sm);
 }
+.dw-list > .wg-head { margin: 0 calc(var(--space-4) * -1); }
 .dw-list-title {
   color: var(--accent);
   font-size: 11px;
@@ -463,8 +464,9 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
 .dw-list-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 0;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0;
   position: relative;
 }
 .dw-list-item.drop-before::before,
@@ -509,18 +511,20 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   visibility: visible;
 }
 .dw-list-input {
-  margin-top: 4px;
-  padding: 3px 4px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  color: var(--fg);
-  font: inherit;
-  font-size: 11px;
+  flex: none;
+  height: 30px;
+  margin-top: var(--space-2);
+  padding: 0 var(--space-2);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line-100);
+  border-radius: 0;
+  color: var(--ink-100);
+  font: var(--text-body-sm);
   outline: none;
 }
-.dw-list-input:focus {
-  border-color: var(--accent);
-}
+.dw-list-input::placeholder { color: var(--ink-300); }
+.dw-list-input:focus { border-top-color: var(--line-300); }
 
 /* db-connected widgets: shared bits */
 .dw-unconfigured {
@@ -713,6 +717,13 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   visibility: hidden;
 }
 
+.dw-habit-grid.lw-habit { flex: 1; min-height: 0; align-content: center; justify-content: center; padding: 0 var(--space-4) var(--space-3); }
+.lw-habit .dw-habit-cell { border-radius: 2px; background: var(--bg-400); box-shadow: none; opacity: 1; }
+.lw-habit .dw-habit-cell.lvl-1 { background: color-mix(in srgb, var(--wg-accent) 30%, var(--bg-400)); }
+.lw-habit .dw-habit-cell.lvl-2 { background: color-mix(in srgb, var(--wg-accent) 52%, var(--bg-400)); }
+.lw-habit .dw-habit-cell.lvl-3 { background: color-mix(in srgb, var(--wg-accent) 76%, var(--bg-400)); }
+.lw-habit .dw-habit-cell.lvl-4 { background: var(--wg-accent); }
+.lw-habit .dw-habit-cell.today { box-shadow: 0 0 0 1px var(--ink-200); }
 
 /* ---------- form widget ---------- */
 .dw-form {
@@ -847,7 +858,7 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   height: clamp(11px, 14cqmin, 22px);
 }
 .dw-button.scale-s .dw-button-label {
-  font-size: clamp(9px, 9cqmin, 13px);
+  font-size: clamp(12px, 15cqmin, 15px);
 }
 .dw-button.scale-s .dw-button-status {
   font-size: clamp(8px, 7cqmin, 11px);
@@ -857,7 +868,7 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   height: clamp(14px, 24cqmin, 38px);
 }
 .dw-button.scale-m .dw-button-label {
-  font-size: clamp(10px, 13cqmin, 18px);
+  font-size: clamp(13px, 19cqmin, 20px);
 }
 .dw-button.scale-m .dw-button-status {
   font-size: clamp(9px, 9cqmin, 13px);
@@ -867,7 +878,7 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   height: clamp(20px, 38cqmin, 64px);
 }
 .dw-button.scale-l .dw-button-label {
-  font-size: clamp(12px, 19cqmin, 28px);
+  font-size: clamp(14px, 26cqmin, 30px);
 }
 .dw-button.scale-l .dw-button-status {
   font-size: clamp(10px, 12cqmin, 17px);
