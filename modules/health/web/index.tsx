@@ -1,7 +1,6 @@
 import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, PageFrame, useOnRestored, type CortexModule, type ModuleBackup, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
-import { useWorkouts } from "./data";
 
 /*
  * Health: workouts (templates of blocks, a full-screen workout mode, logs,
@@ -38,7 +37,8 @@ type HealthBackup = Record<string, unknown[] | undefined>;
 
 const backup: ModuleBackup = {
   useBackup: () => {
-    const q = useWorkouts();
+    // Its own small query (not ./data) so the main bundle stays free of Health code.
+    const q = useQuery({ queryKey: ["health", "workouts", "count"], queryFn: () => api<{ workouts: unknown[] }>("/health/workouts").then((r) => r.workouts) });
     const qc = useQueryClient();
     return {
       ready: q.isSuccess,
