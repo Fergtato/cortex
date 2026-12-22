@@ -52,10 +52,10 @@ export function SeerrRequest({ type, id, size = "md" }: { type: MediaType; id: n
           <span className="wl-seerr__dot" aria-hidden />
           {s.link ? (
             <a href={s.link} target="_blank" rel="noreferrer" title="Open in Seerr">
-              {SEERR_LABELS[s.state]}
+              Seerr · {SEERR_LABELS[s.state]}
             </a>
           ) : (
-            SEERR_LABELS[s.state]
+            `Seerr · ${SEERR_LABELS[s.state]}`
           )}
         </span>
       )}
