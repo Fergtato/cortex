@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Icon } from "@cortex/ui";
+import { Popover } from "../Popover";
 import type { Database, DbSort, FilterCondition, FilterOp } from "../../types";
 import {
   chipSummary,
@@ -169,6 +171,7 @@ function FilterChip({
   onChangeValues,
   onRemove,
 }: ChipProps) {
+  const chipRef = useRef<HTMLSpanElement>(null);
   const prop = db.properties.find((p) => p.id === cond.propId);
   if (!prop) return null;
   const ops = operatorsForType(prop.type);
@@ -177,7 +180,7 @@ function FilterChip({
 
   return (
     <span className="filter-chip-wrap">
-      <span className={`filter-chip${open ? " open" : ""}`} onClick={onToggle}>
+      <span ref={chipRef} className={`filter-chip${open ? " open" : ""}`} role="button" tabIndex={0} aria-expanded={open} onClick={onToggle} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}>
         <span className="filter-chip-name">{prop.name}</span>
         {summary && <span className="filter-chip-val">: {summary}</span>}
         <span
@@ -193,9 +196,7 @@ function FilterChip({
       </span>
 
       {open && (
-        <>
-          <div className="filter-pop-backdrop" onMouseDown={onClose} />
-          <div className="filter-pop" onMouseDown={(e) => e.stopPropagation()}>
+        <Popover anchor={chipRef} onClose={onClose} className="filter-pop" aria-label={`Filter on ${prop.name}`}>
             <div className="filter-pop-head">
               <select
                 className="filter-pop-select"
@@ -219,8 +220,8 @@ function FilterChip({
                   </option>
                 ))}
               </select>
-              <button className="filter-pop-del" title="Remove filter" onClick={onRemove}>
-                ×
+              <button type="button" className="select-opt-icon is-danger" title="Remove filter" aria-label="Remove filter" onClick={onRemove}>
+                <Icon name="trash" size={13} />
               </button>
             </div>
 
@@ -281,8 +282,7 @@ function FilterChip({
                 <span className="filter-hint">No value needed</span>
               )}
             </div>
-          </div>
-        </>
+        </Popover>
       )}
     </span>
   );

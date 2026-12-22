@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState, type DragEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Icon, Segmented, Toggle } from "@cortex/ui";
 import { Icon as CatalogueIcon, IconPicker } from "@cortex/icons";
@@ -12,6 +12,7 @@ import { QuickAdd, useLabelMap, useQuickEdit } from "./parts";
 import { ItemRow, zoneOf, type DropZone, type RowDnd } from "./rows";
 import { PickBar, usePicker } from "./selection";
 import { ListActions, ListTitle, type MenuEntry } from "../components/ListChrome";
+import { Popover } from "../components/Popover";
 
 /*
  * A simple list: items above the first section, then each section. Rows edit
@@ -65,6 +66,14 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
     const id = newId();
     setFocusId(id);
     await actions.create({ id, listId: list.id, sectionId: it.sectionId, parentId: it.parentId, title: "", position: between(it.position, next?.position) });
+  }
+
+  /** Enter on an empty item: a subtask moves out a level, a top-level item ends the run (blur removes it). */
+  function finishEmpty(it: ListItem) {
+    if (it.parentId) {
+      indent(it, true);
+      setFocusId(it.id);
+    } else (document.activeElement as HTMLElement | null)?.blur();
   }
 
   function indent(it: ListItem, outdent: boolean) {
@@ -198,7 +207,7 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
             onToggle={() => actions.complete(item.id, !item.done, today)}
             onOpen={() => setOpenId(item.id)}
             onTitle={async (title, ignore) => actions.update(item.id, await quickEdit(item, title, today, ignore))}
-            onEnter={() => void addAfter(item)}
+            onEnter={(t) => (t.trim() ? void addAfter(item) : finishEmpty(item))}
             onTab={(out) => indent(item, out)}
             onBackspaceEmpty={() => removeAndFocusPrev(item)}
             onEmptyBlur={() => actions.remove(item.id)}
@@ -219,7 +228,7 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
               onToggle={() => actions.complete(s.id, !s.done, today)}
               onOpen={() => setOpenId(s.id)}
               onTitle={async (title, ignore) => actions.update(s.id, await quickEdit(s, title, today, ignore))}
-              onEnter={() => void addAfter(s)}
+              onEnter={(t) => (t.trim() ? void addAfter(s) : finishEmpty(s))}
               onTab={(out) => indent(s, out)}
               onBackspaceEmpty={() => removeAndFocusPrev(s)}
               onEmptyBlur={() => actions.remove(s.id)}
@@ -376,6 +385,7 @@ function SectionBlock({
 }) {
   const dialog = useDialog();
   const [name, setName] = useState(section.name);
+  const menuRef = useRef<HTMLSpanElement>(null);
   const [menu, setMenu] = useState(false);
   const [picking, setPicking] = useState(false);
   useEffect(() => setName(section.name), [section.name]);
@@ -440,12 +450,10 @@ function SectionBlock({
         />
         <span className="ls-section__count">{count || ""}</span>
         <Button size="sm" variant="ghost" icon="plus" aria-label={`Add item to ${section.name || "section"}`} title="Add item" onClick={onAdd} />
-        <span className="ls-menu-wrap">
-          <Button size="sm" variant="ghost" icon="more" aria-label="Section menu" onClick={() => setMenu(!menu)} />
+        <span className="ls-menu-wrap" ref={menuRef}>
+          <Button size="sm" variant="ghost" icon="more" aria-label="Section menu" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(!menu)} />
           {menu && (
-            <>
-              <div className="ls-menu-backdrop" onClick={() => setMenu(false)} />
-              <div className="ls-menu" role="menu">
+            <Popover anchor={menuRef} onClose={() => setMenu(false)} placement="bottom-end" className="ls-menu" role="menu" aria-label="Section menu">
                 {items.map(([label, fn, danger]) => (
                   <button
                     key={label}
@@ -460,8 +468,7 @@ function SectionBlock({
                     {label}
                   </button>
                 ))}
-              </div>
-            </>
+            </Popover>
           )}
         </span>
       </header>

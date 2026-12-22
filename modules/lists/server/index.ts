@@ -5,6 +5,7 @@ import type { AppEnv, CortexServerModule, ServerContext } from "@cortex/core/ser
 import { DAY, ID, itemBulk, itemCreate, itemMove, itemPatch, labelCreate, labelPatch, sectionCreate, sectionPatch } from "../shared/schema";
 import type { SmartView } from "../shared/types";
 import { ListsError, listsService, T } from "./service";
+import { imageRoutes } from "./images";
 
 /*
  * Lists. One row per list or folder (`lists_lists`; an advanced list's
@@ -230,6 +231,9 @@ function routes(ctx: ServerContext) {
     await svc(c).deleteLabel(param(c));
     return c.json({ ok: true });
   });
+
+  /* pictures for image columns and covers (link, search) */
+  app.route("/images", imageRoutes(ctx));
 
   /* backup */
   app.get("/backup", async (c) => c.json(await svc(c).exportAll()));

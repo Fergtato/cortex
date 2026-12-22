@@ -1,0 +1,42 @@
+/*
+ * Floating layer for every Lists popover (components/Popover.tsx). It sits on
+ * <body>, under dialogs (z 1000) and over the item panel (z 61). Floating
+ * layers are the one place with depth: translucent, blurred, soft shadow.
+ */
+.ls-pop-layer { display: contents; }
+.ls-pop {
+  z-index: 900;
+  box-sizing: border-box;
+  min-width: var(--anchor-w, auto);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-1);
+  background: color-mix(in oklab, var(--bg-300) 90%, transparent);
+  -webkit-backdrop-filter: var(--blur-pop);
+  backdrop-filter: var(--blur-pop);
+  border: 1px solid var(--line-200);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink-100);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: ls-pop-in var(--dur-1) var(--ease-out) both;
+}
+@keyframes ls-pop-in { from { opacity: 0; transform: translateY(-2px) scale(0.98); } to { opacity: 1; transform: none; } }
+.ls-pop:focus { outline: none; }
+
+/* Menu rows inside a popover */
+.ls-pop .ls-menu__item {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%;
+  min-height: 30px; padding: 0 var(--space-2); text-align: left;
+  border: 0; border-radius: var(--radius-sm); background: none;
+  color: var(--ink-100); font: inherit; font-size: 13px; cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out);
+}
+.ls-pop .ls-menu__item:hover, .ls-pop .ls-menu__item:focus-visible, .ls-pop .ls-menu__item.is-active { background: color-mix(in oklab, var(--ink-100) 8%, transparent); outline: none; }
+.ls-pop .ls-menu__item.is-danger { color: var(--negative); }
+.ls-pop .ls-menu__item > svg { flex: none; color: var(--ink-300); }
+.ls-pop .ls-menu__item.is-danger > svg { color: inherit; }
+.ls-pop-sep { height: 1px; margin: var(--space-1) calc(var(--space-1) * -1); background: var(--line-100); }
+.ls-pop-label { padding: 6px var(--space-2) 2px; font: var(--text-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-300); }

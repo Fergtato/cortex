@@ -2,7 +2,8 @@ import type { Database, DatabaseRow, DatabaseView, PropertyDef } from "../../typ
 import { Icon } from "@cortex/ui";
 import type { Store } from "../../store";
 import { Cell } from "./Cell";
-import { pickImage } from "../../lib/image";
+import { useRef, useState } from "react";
+import { ImagePicker } from "../ImagePicker";
 import { StoredImg } from "@cortex/core";
 
 interface Props {
@@ -93,6 +94,7 @@ export function GalleryView({ db, store, rows, view, minimal }: Props) {
       </div>
       {!minimal && (
         <button className="add-row-btn" onClick={() => store.addRow(db.id)}>
+          <Icon name="plus" size={13} />
           New card
         </button>
       )}
@@ -116,30 +118,36 @@ function Cover({
   const v = row.cells[prop.id];
   const src = typeof v === "string" ? v : "";
 
-  const pick = async () => {
-    const url = await pickImage();
-    if (url) store.updateCell(db.id, row.id, prop.id, url);
-  };
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const set = (v: string | null) => store.updateCell(db.id, row.id, prop.id, v);
 
   return (
-    <div className="gallery-cover" onClick={pick} title="Click to set image">
+    <div
+      ref={ref}
+      className={`gallery-cover${open ? " is-open" : ""}`}
+      role="button"
+      tabIndex={0}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      title={src ? "Change image" : "Add image"}
+      onClick={() => setOpen((o) => !o)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setOpen(true);
+        }
+      }}
+    >
       {src ? (
-        <>
-          <StoredImg src={src} className={`gallery-cover-img cover-${fit}`} alt="" />
-          <button
-            className="gallery-cover-del"
-            title="Remove image"
-            onClick={(e) => {
-              e.stopPropagation();
-              store.updateCell(db.id, row.id, prop.id, null);
-            }}
-          >
-            ×
-          </button>
-        </>
+        <StoredImg src={src} className={`gallery-cover-img cover-${fit}`} alt="" />
       ) : (
-        <span className="gallery-cover-empty">+ Image</span>
+        <span className="gallery-cover-empty">
+          <Icon name="image" size={16} />
+          Add image
+        </span>
       )}
+      {open && <ImagePicker anchor={ref} current={src} onPick={set} onClear={() => set(null)} onClose={() => setOpen(false)} />}
     </div>
   );
 }

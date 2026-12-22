@@ -9,6 +9,7 @@ import { PRIORITY_NAMES, type Label, type Priority, type Section } from "../../s
 import { useStoreContext } from "../context";
 import { isSimple } from "../types";
 import { refresh } from "./api";
+import { Popover } from "../components/Popover";
 
 type ItemBulk = z.infer<typeof itemBulk>;
 
@@ -136,15 +137,14 @@ interface Choice {
 
 function BarMenu({ icon, label, choices, children }: { icon: IconName; label: string; choices: Choice[]; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
   return (
-    <span className="ls-menu-wrap">
+    <span className="ls-menu-wrap" ref={wrap}>
       <Button size="sm" variant="ghost" icon={icon} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
         {label}
       </Button>
       {open && (
-        <>
-          <div className="ls-menu-backdrop" onClick={() => setOpen(false)} />
-          <div className="ls-menu ls-menu--up" role="menu" aria-label={label}>
+        <Popover anchor={wrap} onClose={() => setOpen(false)} placement="top-start" gap={8} className="ls-menu" role="menu" aria-label={label}>
             {choices.map((c) => (
               <button
                 key={c.label}
@@ -162,8 +162,7 @@ function BarMenu({ icon, label, choices, children }: { icon: IconName; label: st
               </button>
             ))}
             {children}
-          </div>
-        </>
+        </Popover>
       )}
     </span>
   );

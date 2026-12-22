@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useRef,
   useState,
   type DragEvent as ReactDragEvent,
 } from "react";
@@ -9,6 +10,7 @@ import { isFolder, isSimple, type AnyList, type DbItem, type Folder } from "../t
 import type { Store } from "../store";
 import { useDialog } from "@cortex/core";
 import { InlineRename } from "./InlineRename";
+import { Popover } from "./Popover";
 
 type DropZone = "before" | "inside" | "after";
 
@@ -132,6 +134,7 @@ function DbRow({
   const dnd = useContext(DbDnd)!;
   const dialog = useDialog();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
   const [renaming, setRenaming] = useState(false);
   const count = useContext(CountsContext)?.[db.id];
   const dragging = dnd.draggingId === db.id;
@@ -215,7 +218,7 @@ function DbRow({
       )}
       {!!count && <span className="lists-count">{count}</span>}
       <span className="tree-actions">
-        <span className="tree-menu-wrap">
+        <span className="tree-menu-wrap" ref={menuRef}>
           <button
             className="row-btn row-btn-menu"
             title="List menu"
@@ -228,17 +231,11 @@ function DbRow({
             ⋯
           </button>
           {menuOpen && (
-            <>
-              <div
-                className="tree-menu-backdrop"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMenuOpen(false);
-                }}
-              />
-              <div className="tree-menu">
+            <Popover anchor={menuRef} onClose={() => setMenuOpen(false)} placement="bottom-end" className="ls-menu" role="menu" aria-label="List menu">
                 <button
-                  className="tree-menu-item"
+                  type="button"
+                  role="menuitem"
+                  className="ls-menu__item"
                   onClick={(e) => {
                     e.stopPropagation();
                     setMenuOpen(false);
@@ -248,7 +245,9 @@ function DbRow({
                   Rename
                 </button>
                 <button
-                  className="tree-menu-item danger"
+                  type="button"
+                  role="menuitem"
+                  className="ls-menu__item is-danger"
                   onClick={async (e) => {
                     e.stopPropagation();
                     setMenuOpen(false);
@@ -261,8 +260,7 @@ function DbRow({
                 >
                   Delete
                 </button>
-              </div>
-            </>
+            </Popover>
           )}
         </span>
       </span>
@@ -289,6 +287,7 @@ function FolderRow({
   const dialog = useDialog();
   const [open, setOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
   const [renaming, setRenaming] = useState(false);
   const editing = renaming || autoRename;
   const endRename = () => {
@@ -404,7 +403,7 @@ function FolderRow({
           </span>
         )}
         <span className="tree-actions">
-          <span className="tree-menu-wrap">
+          <span className="tree-menu-wrap" ref={menuRef}>
             <button
               className="row-btn row-btn-menu"
               title="Folder menu"
@@ -417,20 +416,19 @@ function FolderRow({
               ⋯
             </button>
             {menuOpen && (
-              <>
-                <div className="tree-menu-backdrop" onClick={() => setMenuOpen(false)} />
-                <div className="tree-menu">
+              <Popover anchor={menuRef} onClose={() => setMenuOpen(false)} placement="bottom-end" className="ls-menu" role="menu" aria-label="Folder menu">
                   {menuItems.map((item) => (
                     <button
                       key={item.key}
-                      className={`tree-menu-item${item.danger ? " danger" : ""}`}
+                      type="button"
+                      role="menuitem"
+                      className={`ls-menu__item${item.danger ? " is-danger" : ""}`}
                       onClick={item.action}
                     >
                       {item.label}
                     </button>
                   ))}
-                </div>
-              </>
+              </Popover>
             )}
           </span>
         </span>

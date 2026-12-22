@@ -21,6 +21,8 @@ function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode
   );
 }
 
+const LazySettings = lazy(() => import("./settings").then((m) => ({ default: m.BooksSettings })));
+
 const ReadingWidget = lazy(() => import("./widgets").then((m) => ({ default: m.ReadingWidget as ComponentType<WidgetProps> })));
 
 const widgets: WidgetDef[] = [{ type: "books.reading", label: "Currently reading", icon: "book", defaultSize: { w: 4, h: 3 }, defaultConfig: {}, Component: ReadingWidget }];
@@ -54,4 +56,5 @@ export const booksModule: CortexModule = {
   Page: withSuspense<ModuleViewProps>(LazyPage, <PageFrame crumbs={["Books"]} />),
   widgets,
   backup,
+  settings: [{ id: "library", label: "Books", icon: "book", Component: withSuspense(LazySettings, <PageFrame crumbs={["Settings", "Books"]} />) }],
 };

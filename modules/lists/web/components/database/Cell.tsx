@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { CellValue, DatabaseRow, PropertyDef } from "../../types";
 import type { Store } from "../../store";
-import { pickImage } from "../../lib/image";
+import { ImagePicker } from "../ImagePicker";
+import { Icon } from "@cortex/ui";
 import { computedCellValue, formatComputed } from "../../lib/formula";
 import { SelectCell } from "./SelectCell";
 import { StoredImg } from "@cortex/core";
@@ -44,6 +45,35 @@ function WrapTextCell({
       value={value}
       onChange={(e) => onChange(e.target.value || null)}
     />
+  );
+}
+
+/** Image column: a thumbnail (or an add button) that opens the picker. */
+function ImageCell({ value, onChange }: { value: string; onChange: (v: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  return (
+    <span className="cell-image">
+      <button
+        ref={ref}
+        type="button"
+        className={value ? "cell-image-btn" : "cell-image-add"}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={value ? "Change image" : "Add image"}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {value ? (
+          <StoredImg src={value} className="cell-image-thumb" alt="" />
+        ) : (
+          <>
+            <Icon name="image" size={13} />
+            Add
+          </>
+        )}
+      </button>
+      {open && <ImagePicker anchor={ref} current={value} onPick={onChange} onClear={() => onChange(null)} onClose={() => setOpen(false)} />}
+    </span>
   );
 }
 
@@ -125,27 +155,8 @@ export function Cell({ dbId, prop, value, store, onChange, row, autoFocus }: Pro
         <SelectCell dbId={dbId} prop={prop} value={value} store={store} onChange={onChange} />
       );
 
-    case "image": {
-      const pick = async () => {
-        const url = await pickImage();
-        if (url) onChange(url);
-      };
-      return typeof value === "string" && value ? (
-        <span className="cell-image">
-          <StoredImg src={value} className="cell-image-thumb" alt="" />
-          <button className="cell-image-btn" onClick={pick}>
-            change
-          </button>
-          <button className="cell-image-btn" onClick={() => onChange(null)}>
-            ×
-          </button>
-        </span>
-      ) : (
-        <button className="cell-image-add" onClick={pick}>
-          + image
-        </button>
-      );
-    }
+    case "image":
+      return <ImageCell value={typeof value === "string" ? value : ""} onChange={onChange} />;
 
     case "text":
     default:

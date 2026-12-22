@@ -24,18 +24,8 @@
 
 /* menus */
 .ls-menu-wrap { position: relative; display: inline-flex; }
-.ls-menu-backdrop { position: fixed; inset: 0; z-index: 40; }
-.ls-menu {
-  position: absolute; right: 0; top: calc(100% + 4px); z-index: 41; min-width: 200px;
-  display: flex; flex-direction: column; padding: var(--space-1);
-  background: var(--bg-300); border: 1px solid var(--line-200); border-radius: var(--radius-sm);
-}
-.ls-menu__item {
-  text-align: left; padding: 6px var(--space-2); border: 0; border-radius: var(--radius-xs);
-  background: none; color: var(--ink-100); font: inherit; font-size: 13px; cursor: pointer;
-}
-.ls-menu__item:hover, .ls-menu__item:focus-visible { background: var(--bg-400); }
-.ls-menu__item.is-danger { color: var(--negative); }
+/* Menus are Popovers (components/Popover.tsx, pop.css); this only sizes them. */
+.ls-pop.ls-menu { display: flex; flex-direction: column; gap: 1px; min-width: 200px; }
 
 /* ---------- items ---------- */
 .ls-group, .ls-section { display: flex; flex-direction: column; border-radius: var(--radius-sm); }
@@ -236,7 +226,7 @@
 .ls-section__head:hover .cx-btn, .ls-section__head .cx-btn:focus-visible { opacity: 1; }
 
 /* ---------- advanced table: column settings ---------- */
-.ls-colmenu { width: 240px; max-height: calc(100vh - 16px); overflow: auto; z-index: 41; }
+.ls-colmenu { width: 248px; }
 .ls-colmenu__name { margin: 2px 2px var(--space-1); height: 30px; color: var(--ink-100); }
 .ls-colmenu__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 4px var(--space-2); font-size: 13px; color: var(--ink-200); }
 .ls-colmenu__row .cx-input { height: 26px; width: 136px; font-size: 12px; }
@@ -245,7 +235,7 @@
 .ls-colmenu__item.is-danger .cx-icon { color: inherit; }
 .ls-colmenu__item > span { flex: 1; }
 .ls-colmenu__item .ls-colmenu__tick { color: var(--ink-100); }
-.ls-colmenu__sep { height: 1px; margin: 4px 2px; background: var(--line-100); }
+
 
 /* ---------- multi-select ---------- */
 .ls-item.is-picked { background: var(--accent-soft); }
@@ -262,6 +252,5 @@
   background: var(--bg-300); border: 1px solid var(--line-300); border-radius: var(--radius-sm);
 }
 .ls-pickbar__count { padding: 0 var(--space-2); font: var(--text-data); color: var(--ink-200); white-space: nowrap; }
-.ls-menu--up { top: auto; bottom: calc(100% + 4px); right: auto; left: 0; max-height: 50vh; overflow: auto; }
 .ls-pickbar__choice { display: flex; align-items: center; gap: 8px; }
 .ls-pickbar__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }

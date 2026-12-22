@@ -20,7 +20,8 @@ export interface RowDnd {
 }
 
 /**
- * One item. The title edits in place (Enter adds the next item, Tab and
+ * One item. The title edits in place (Enter adds the next item, or on an
+ * empty item lifts a subtask out / finishes adding; Tab and
  * Shift+Tab nest and un-nest, Backspace on an empty title deletes it); the
  * arrow opens the details panel.
  */
@@ -61,7 +62,8 @@ export function ItemRow({
   onOpen: () => void;
   /** Saves an edited title; `ignore` lists quick-add words kept as text. */
   onTitle?: (title: string, ignore: ReadonlySet<string>) => void;
-  onEnter?: () => void;
+  /** Enter in the title; gets what was typed (empty means "done adding"). */
+  onEnter?: (title: string) => void;
   onTab?: (outdent: boolean) => void;
   onBackspaceEmpty?: () => void;
   /** Leaving a row with an empty title (a blank new row) removes it. */
@@ -96,7 +98,7 @@ export function ItemRow({
     if (e.key === "Enter") {
       e.preventDefault();
       commit();
-      onEnter?.();
+      onEnter?.(title);
     } else if (e.key === "Tab" && onTab) {
       e.preventDefault();
       commit();
