@@ -24,7 +24,40 @@ export type Results = Map<string, StepLog>;
 type SaveState = { kind: "idle" } | { kind: "dirty" } | { kind: "saving" } | { kind: "saved"; at: number } | { kind: "error"; message: string };
 
 const blank = (kind: FlowKind): FlowDraft => ({ name: "Untitled flow", kind, enabled: false, graph: { nodes: [], edges: [] }, tz: localZone() });
-const toDraft = (f: Flow): FlowDraft => ({ name: f.name, kind: f.kind, enabled: f.enabled, graph: f.graph, tz: f.tz });
+const toDraft = (f: Flow): FlowDraft => ({ name: f.name, kind: f.kind, enabled: f.enabled, graph: f.kind === "advanced" && overlapping(f.graph) ? autoLayout(f.graph) : f.graph, tz: f.tz });
+
+/** Whether cards sit on top of each other (a flow made by the API or an import, without positions). */
+function overlapping(g: FlowGraph): boolean {
+  const seen = new Set<string>();
+  for (const n of g.nodes) {
+    const k = `${Math.round(n.x / 40)}:${Math.round(n.y / 40)}`;
+    if (seen.has(k)) return true;
+    seen.add(k);
+  }
+  return false;
+}
+
+/** Columns by longest path from the triggers, rows in graph order, each column centred. */
+export function autoLayout(g: FlowGraph): FlowGraph {
+  const depth = new Map(g.nodes.map((n) => [n.id, 0]));
+  const indeg = new Map(g.nodes.map((n) => [n.id, 0]));
+  for (const e of g.edges) indeg.set(e.to, (indeg.get(e.to) ?? 0) + 1);
+  const queue = g.nodes.filter((n) => !indeg.get(n.id)).map((n) => n.id);
+  while (queue.length) {
+    const id = queue.shift()!;
+    for (const e of g.edges) {
+      if (e.from !== id) continue;
+      depth.set(e.to, Math.max(depth.get(e.to) ?? 0, (depth.get(id) ?? 0) + 1));
+      indeg.set(e.to, (indeg.get(e.to) ?? 1) - 1);
+      if (!indeg.get(e.to)) queue.push(e.to);
+    }
+  }
+  const cols = new Map<number, string[]>();
+  for (const n of g.nodes) cols.set(depth.get(n.id)!, [...(cols.get(depth.get(n.id)!) ?? []), n.id]);
+  const pos = new Map<string, { x: number; y: number }>();
+  for (const [d, ids] of cols) ids.forEach((id, i) => pos.set(id, { x: d * 320, y: Math.round((i - (ids.length - 1) / 2) * 144) }));
+  return { ...g, nodes: g.nodes.map((n) => ({ ...n, ...pos.get(n.id)! })) };
+}
 
 /** Picks template choices by label (their "To do" list) once the choices load. */
 async function applyMatches(graph: FlowGraph, match: Record<number, Record<string, string>> | undefined): Promise<FlowGraph> {
@@ -237,10 +270,10 @@ export function FlowEditor({ id, kind, template }: { id: string | null; kind: Fl
         {save.kind === "error" && <Icon name="x" size={12} />}
         {status}
       </span>
-      <Button size="sm" variant="ghost" icon="eye" onClick={() => void test()} disabled={testing || !hasTrigger} title="Walk the flow with sample values; nothing runs">
+      <Button size="sm" variant="ghost" icon="eye" aria-label="Test" onClick={() => void test()} disabled={testing || !hasTrigger} title="Walk the flow with sample values; nothing runs">
         Test
       </Button>
-      <Button size="sm" variant="ghost" icon="play" onClick={() => void runNow()} disabled={testing || !idRef.current || !hasTrigger} title="Run every step for real now">
+      <Button size="sm" variant="ghost" icon="play" aria-label="Run" onClick={() => void runNow()} disabled={testing || !idRef.current || !hasTrigger} title="Run every step for real now">
         Run
       </Button>
       <span className="fl-top__toggle" title={draft.enabled ? "On" : "Off"}>
@@ -304,7 +337,7 @@ export function FlowEditor({ id, kind, template }: { id: string | null; kind: Fl
     <PageFrame crumbs={crumbs} actions={actions}>
       <div className="fl-editor">
         <input className="fl-name" value={draft.name} onChange={(e) => change({ name: e.target.value.slice(0, 120) })} onBlur={(e) => !e.target.value.trim() && change({ name: "Untitled flow" })} aria-label="Flow name" />
-        <p className="fl-sentence">{sentence(draft.graph, phrases, formatClock)}</p>
+        <p className="fl-sentence">{draft.graph.nodes.length ? sentence(draft.graph, phrases, formatClock) : "Choose what starts the flow, then what it should do."}</p>
         {banner}
         {resultBar}
         <SimpleEditor graph={draft.graph} onGraph={setGraph} cat={cat} tz={draft.tz} hookPath={flow?.hookPath ?? null} onRegenerateHook={idRef.current ? () => void act.regenerateHook(idRef.current!).then(() => remote.refetch()) : undefined} results={results?.map ?? null} />
@@ -443,6 +476,14 @@ export function ResultDetail({ step }: { step: StepLog }) {
   if (step.error) return <p className="fl-card__error">{step.error}</p>;
   const shown = step.kind === "action" ? step.input : step.kind === "trigger" ? step.output : (step.input ?? step.output);
   if (!shown || (typeof shown === "object" && !Object.keys(shown as object).length)) return null;
+  if (step.kind === "trigger" && typeof shown === "object") {
+    return (
+      <details className="fl-values">
+        <summary>Values it started with ({Object.keys(shown as object).length})</summary>
+        <KeyValues value={shown} />
+      </details>
+    );
+  }
   return <KeyValues value={shown} />;
 }
 

@@ -87,6 +87,8 @@ export default function Canvas(p: CanvasProps) {
   const [pending, setPending] = useState<{ from: string; port: string; to: Pt } | null>(null);
   const [panning, setPanning] = useState(false);
   const gesture = useRef<{ kind: "pan" | "node" | "wire"; sx: number; sy: number; ox: number; oy: number; id?: string; port?: string; moved: boolean } | null>(null);
+  const touches = useRef(new Map<number, Pt>());
+  const pinch = useRef<{ dist: number; zoom: number; world: Pt } | null>(null);
   const vpRef = useRef(vp);
   vpRef.current = vp;
 
@@ -106,8 +108,11 @@ export default function Canvas(p: CanvasProps) {
     if (!el) return;
     if (!b) return setVp({ x: 80, y: 120, zoom: 1 });
     const pad = 72;
-    const zoom = Math.min(1.1, Math.max(MIN_Z, Math.min((el.clientWidth - pad * 2) / b.w, (el.clientHeight - pad * 2) / b.h)));
-    setVp({ zoom, x: el.clientWidth / 2 - (b.x + b.w / 2) * zoom, y: el.clientHeight / 2 - (b.y + b.h / 2) * zoom });
+    const want = Math.min((el.clientWidth - pad * 2) / b.w, (el.clientHeight - pad * 2) / b.h);
+    const zoom = Math.min(1.1, Math.max(0.5, want));
+    // Too big to fit legibly (a phone): start from the left, where the triggers are.
+    const x = want < 0.5 ? 24 - b.x * zoom : el.clientWidth / 2 - (b.x + b.w / 2) * zoom;
+    setVp({ zoom, x, y: el.clientHeight / 2 - (b.y + b.h / 2) * zoom });
   }, [graph.nodes]);
   // Fit once the stage has a size.
   const fitted = useRef(false);
@@ -186,14 +191,40 @@ export default function Canvas(p: CanvasProps) {
 
   /* ----------------------------------------------------------- gestures */
 
+  const capture = (id: number) => {
+    try {
+      stage.current!.setPointerCapture(id);
+    } catch {
+      /* the pointer is already gone */
+    }
+  };
+  const pinchState = () => {
+    const [a, b] = [...touches.current.values()];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    return { dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mid };
+  };
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button === 1 || e.button === 2) e.preventDefault();
     const t = e.target as HTMLElement;
     if (t.closest(".fl-insp, .fl-tools, .fl-zoom, .fl-mini, .fl-result")) return;
+    if (e.pointerType === "touch") {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.current.size === 2) {
+        // Two fingers: pinch to zoom (and pan) about their midpoint; drop whatever the first finger began.
+        const { dist, mid } = pinchState();
+        pinch.current = { dist, zoom: vpRef.current.zoom, world: toWorld(mid.x, mid.y) };
+        gesture.current = null;
+        setMoving(null);
+        setPending(null);
+        setPanning(false);
+        capture(e.pointerId);
+        return;
+      }
+    }
     const port = t.closest<HTMLElement>("[data-port]");
     const card = t.closest<HTMLElement>("[data-node]");
     const edge = t.closest<SVGElement>("[data-edge]");
-    stage.current!.setPointerCapture(e.pointerId);
+    capture(e.pointerId);
     if (port && e.button === 0) {
       const w = toWorld(e.clientX, e.clientY);
       gesture.current = { kind: "wire", sx: e.clientX, sy: e.clientY, ox: 0, oy: 0, id: port.dataset.node, port: port.dataset.port, moved: false };
@@ -215,6 +246,15 @@ export default function Canvas(p: CanvasProps) {
     setPanning(true);
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.current && touches.current.size >= 2) {
+      const { dist, mid } = pinchState();
+      const p0 = pinch.current;
+      const r = stage.current!.getBoundingClientRect();
+      const zoom = Math.min(MAX_Z, Math.max(MIN_Z, (p0.zoom * dist) / p0.dist));
+      setVp({ zoom, x: mid.x - r.left - p0.world.x * zoom, y: mid.y - r.top - p0.world.y * zoom });
+      return;
+    }
     const g = gesture.current;
     if (!g) return;
     const dx = e.clientX - g.sx;
@@ -226,6 +266,11 @@ export default function Canvas(p: CanvasProps) {
     else setPending((pp) => (pp ? { ...pp, to: toWorld(e.clientX, e.clientY) } : pp));
   };
   const onPointerUp = (e: React.PointerEvent) => {
+    touches.current.delete(e.pointerId);
+    if (pinch.current) {
+      if (touches.current.size < 2) pinch.current = null;
+      return;
+    }
     const g = gesture.current;
     gesture.current = null;
     setPanning(false);
@@ -264,7 +309,7 @@ export default function Canvas(p: CanvasProps) {
       <div
         ref={stage}
         className={`fl-stage${panning ? " is-panning" : ""}`}
-        style={{ backgroundPosition: `${vp.x}px ${vp.y}px`, backgroundSize: `${16 * vp.zoom}px ${16 * vp.zoom}px` }}
+        style={{ backgroundPosition: `${vp.x}px ${vp.y}px`, backgroundSize: `${(vp.zoom < 0.6 ? 32 : 16) * vp.zoom}px ${(vp.zoom < 0.6 ? 32 : 16) * vp.zoom}px` }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -350,7 +395,7 @@ export default function Canvas(p: CanvasProps) {
                 <li>Add cards from the toolbar. With a card selected, a new card is wired after it.</li>
                 <li>Drag from a port on the right of a card onto another card to wire them.</li>
                 <li>Conditions continue on yes or no; an action's error port catches failures.</li>
-                <li>Drag the background to pan, scroll to zoom, Delete removes the selection.</li>
+                <li>Drag the background to pan; scroll or pinch to zoom. Delete removes the selection.</li>
               </ul>
             </div>
           </div>
@@ -365,7 +410,7 @@ function NodeCard({ node, cat, selected, result, dimmed, wiring }: { node: FlowN
   const missing = incomplete(node, cat);
   const ports = portsOf(node.kind);
   return (
-    <div className={`fl-node fl-node--${node.kind}${selected ? " is-sel" : ""}${dimmed ? " is-dim" : ""}${wiring && hasInput(node.kind) ? " is-target" : ""}`} data-node={node.id} style={{ transform: `translate(${node.x}px, ${node.y}px)`, width: W, height: H }}>
+    <div className={`fl-node fl-node--${node.kind}${ports.some((pp) => PORT_LABEL[pp]) ? " has-labels" : ""}${selected ? " is-sel" : ""}${dimmed ? " is-dim" : ""}${wiring && hasInput(node.kind) ? " is-target" : ""}`} data-node={node.id} style={{ transform: `translate(${node.x}px, ${node.y}px)`, width: W, height: H }}>
       {hasInput(node.kind) && <span className="fl-port fl-port--in" aria-hidden style={{ top: H / 2 }} />}
       <div className="fl-node__head">
         <span className={`fl-tile fl-tile--${node.kind}`}>
@@ -377,8 +422,13 @@ function NodeCard({ node, cat, selected, result, dimmed, wiring }: { node: FlowN
           </span>
           <strong className="fl-node__title">{meta.label}</strong>
         </span>
-        {result ? <ResultBadge step={result} /> : missing ? <span className="fl-node__warn" title={missing}><Icon name="flag" size={12} /></span> : null}
+        {!result && missing ? <span className="fl-node__warn" title={missing}><Icon name="flag" size={12} /></span> : null}
       </div>
+      {result && (
+        <span className="fl-node__result">
+          <ResultBadge step={result} />
+        </span>
+      )}
       <p className="fl-node__sum" title={summary(node, cat)}>
         {summary(node, cat) || " "}
       </p>

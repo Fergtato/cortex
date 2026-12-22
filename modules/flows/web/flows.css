@@ -122,6 +122,9 @@
 .fl-card__btn:hover { color: var(--ink-100); border-color: var(--line-300); }
 .fl-card__body { padding: 0 var(--space-4) var(--space-4); }
 .fl-card__error { margin: 0; padding: 0 var(--space-4) var(--space-3); color: var(--negative); font-size: 12px; line-height: 1.45; }
+.fl-values { margin: 0 var(--space-4) var(--space-3); }
+.fl-values summary { cursor: pointer; color: var(--ink-300); font: var(--text-data); font-size: 11px; padding: 2px 0 6px; }
+.fl-values summary:hover { color: var(--ink-100); }
 .fl-card > .fl-kv { margin: 0 var(--space-4) var(--space-3); }
 .fl-insp .fl-card__error, .fl-step .fl-card__error { padding: 0; }
 
@@ -335,7 +338,8 @@
 .fl-node__title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fl-node__warn { color: var(--negative); }
 .fl-node__sum { margin: 0; color: var(--ink-200); font-size: 12px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fl-node .cx-badge { flex: none; }
+.fl-node.has-labels .fl-node__head, .fl-node.has-labels .fl-node__sum { padding-right: 30px; }
+.fl-node__result { position: absolute; right: 10px; top: -11px; display: flex; border-radius: var(--radius-xs); background: var(--bg-000); animation: fl-pop-in var(--dur-2, 180ms) var(--ease-spring, ease-out); }
 
 .fl-port {
   position: absolute; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%;
@@ -403,7 +407,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fl-pop, .fl-flow--skeleton, .fl-run--skeleton { animation: none; }
+  .fl-pop, .fl-node__result, .fl-flow--skeleton, .fl-run--skeleton { animation: none; }
   .fl-wire.is-hot .fl-wire__line { animation: none; stroke-dasharray: none; }
   .fl-flow, .fl-tpl, .fl-card, .fl-add, .fl-node, .fl-port--out, .fl-day { transition: none; }
 }
