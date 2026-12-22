@@ -1650,3 +1650,43 @@
 .lists-root .gallery-cover:hover .gallery-cover-empty { color: var(--ink-100); }
 .lists-root .gallery-cover::after { content: ""; position: absolute; inset: 0; background: var(--ink-100); opacity: 0; transition: opacity var(--dur-1) var(--ease-out); pointer-events: none; }
 .lists-root .gallery-cover:hover::after, .lists-root .gallery-cover.is-open::after { opacity: 0.05; }
+
+/* ---------- polish: view tabs, select chips, calc row ---------- */
+.lists-root .view-tab { gap: 6px; transition: color var(--dur-1) var(--ease-out); }
+.lists-root .view-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; border-radius: var(--radius-sm); }
+.lists-root .view-icon { flex: none; opacity: 0.75; }
+.lists-root .view-del {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0 -6px 0 0; padding: 0;
+  border: 0; border-radius: var(--radius-xs); background: none; color: var(--ink-300); cursor: pointer;
+  opacity: 0; transition: opacity var(--dur-1) var(--ease-out);
+}
+.lists-root .view-tab:hover .view-del, .lists-root .view-tab:focus-within .view-del, .lists-root .view-del:focus-visible { opacity: 1; }
+.lists-root .view-del:hover { color: var(--negative); background: color-mix(in srgb, var(--ink-100) 8%, transparent); }
+@media (hover: none) { .lists-root .view-tab.active .view-del { opacity: 1; } }
+
+/* Single select: a chip in the option's colour, not a tinted cell. */
+.lists-root .cell-select-display.tinted { background: none; box-shadow: none; color: inherit; }
+.lists-root .cell-select-display.tinted:hover, .lists-root .cell-select-display:hover { background: color-mix(in srgb, var(--ink-100) 5%, transparent); }
+.lists-root .cell-select-display.tinted.is-open { background: color-mix(in srgb, var(--ink-100) 7%, transparent); }
+.lists-root .cell-select-display.tinted .cell-select-name {
+  display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 0 8px; line-height: 20px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500;
+  color: var(--selc); background: color-mix(in srgb, var(--selc) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--selc) 28%, transparent);
+}
+.lists-root .cell-pill { border-radius: var(--radius-sm); line-height: 20px; padding: 0 8px; font-size: 12px; font-weight: 500; border-color: color-mix(in srgb, var(--selc) 28%, transparent); }
+@media (prefers-reduced-motion: reduce) { .lists-root .view-tab, .lists-root .view-del { transition: none; } }
+/* The calculation row stays quiet until it's used or pointed at. */
+.lists-root .agg-pick.is-empty { opacity: 0; transition: opacity var(--dur-1) var(--ease-out); }
+.lists-root .db-table:hover .agg-pick.is-empty, .lists-root .agg-pick.is-empty:focus-within { opacity: 1; }
+@media (hover: none) { .lists-root .agg-pick.is-empty { opacity: 1; } }
+.lists-root .kanban-add, .lists-root .gallery-add { display: inline-flex; align-items: center; gap: 6px; }
+.lists-root .tgroup-toggle { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: var(--ink-300); cursor: pointer; vertical-align: middle; }
+.lists-root .tgroup-toggle:hover { color: var(--ink-100); background: color-mix(in srgb, var(--ink-100) 8%, transparent); }
+.lists-root .tgroup-toggle svg { transition: transform var(--dur-1) var(--ease-out); }
+.lists-root .tgroup-toggle.is-collapsed svg { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .lists-root .tgroup-toggle svg { transition: none; } }
+.lists-root .export-btn { display: inline-flex; align-items: center; gap: 4px; }
+/* No browser spinners in number cells; arrow keys move between rows. */
+.lists-root .db-table input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.lists-root .db-table input[type="number"]::-webkit-inner-spin-button, .lists-root .db-table input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

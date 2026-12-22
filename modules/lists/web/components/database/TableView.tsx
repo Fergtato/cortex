@@ -392,10 +392,13 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
                   <tr className="tgroup-row">
                     <td colSpan={colSpan}>
                       <button
-                        className="tgroup-toggle"
+                        type="button"
+                        className={`tgroup-toggle${collapsed.has(g.key) ? " is-collapsed" : ""}`}
+                        aria-expanded={!collapsed.has(g.key)}
+                        aria-label={`${collapsed.has(g.key) ? "Expand" : "Collapse"} ${g.label}`}
                         onClick={() => toggleGroup(g.key)}
                       >
-                        {collapsed.has(g.key) ? "▸" : "▾"}
+                        <Icon name="chevron-down" size={14} />
                       </button>
                       {g.color ? (
                         <span className={`cell-pill selc-${g.color}`}>{g.label}</span>
@@ -416,11 +419,12 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
             <tr className="agg-row">
               {cols.map((prop) => (
                 <td key={prop.id} className="agg-cell">
-                  <span className="agg-pick">
+                  <span className={`agg-pick${aggs[prop.id] ? "" : " is-empty"}`}>
                     <select
                       className="agg-select"
                       value={aggs[prop.id] ?? ""}
                       title="Column calculation"
+                      aria-label={`Calculation for ${prop.name}`}
                       onChange={(e) => setAgg(prop.id, e.target.value)}
                     >
                       <option value="">Calc</option>

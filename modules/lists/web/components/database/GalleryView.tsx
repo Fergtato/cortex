@@ -94,6 +94,7 @@ export function GalleryView({ db, store, rows, view, minimal }: Props) {
       </div>
       {!minimal && (
         <button className="add-row-btn" onClick={() => store.addRow(db.id)}>
+          <Icon name="plus" size={13} />
           New card
         </button>
       )}

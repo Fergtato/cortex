@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Icon } from "@cortex/ui";
+import { Icon, type IconName } from "@cortex/ui";
 import { Popover } from "../Popover";
 import {
   VIEW_TYPES,
@@ -35,13 +35,13 @@ interface Props {
   noHead?: boolean;
 }
 
-const VIEW_ICON: Record<ViewType, string> = {
-  table: "▦",
-  gallery: "▤",
-  timeline: "▭",
-  kanban: "▥",
-  calendar: "▧",
-  chart: "▨",
+const VIEW_ICON: Record<ViewType, IconName> = {
+  table: "grid",
+  gallery: "image",
+  timeline: "timeline",
+  kanban: "template",
+  calendar: "calendar",
+  chart: "pulse",
 };
 
 export function DatabaseBlock({
@@ -107,29 +107,53 @@ export function DatabaseBlock({
       )}
 
       {!minimal && (
-        <div className="db-views">
+        <div className="db-views" role="tablist" aria-label="Views">
           {db.views.map((v) => (
             <div
               key={v.id}
+              role="tab"
+              tabIndex={v.id === active.id ? 0 : -1}
+              aria-selected={v.id === active.id}
               className={`view-tab${v.id === active.id ? " active" : ""}`}
-              title={lockSchema ? undefined : "double-click to rename"}
+              title={lockSchema ? undefined : "Double-click to rename"}
               onClick={() => selectView(v.id)}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                const i = db.views.findIndex((x) => x.id === v.id);
+                const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                if (step) {
+                  e.preventDefault();
+                  const next = db.views[(i + step + db.views.length) % db.views.length];
+                  const list = e.currentTarget.parentElement;
+                  selectView(next.id);
+                  requestAnimationFrame(() => list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus());
+                } else if (e.key === "F2" && !lockSchema) {
+                  e.preventDefault();
+                  renameViewPrompt(v.id, v.name);
+                } else if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  selectView(v.id);
+                }
+              }}
               onDoubleClick={() => {
                 if (!lockSchema) renameViewPrompt(v.id, v.name);
               }}
             >
-              <span className="view-icon">{VIEW_ICON[v.type]}</span>
-              {v.name}
+              <Icon name={VIEW_ICON[v.type]} size={13} className="view-icon" />
+              <span className="view-tab__name">{v.name}</span>
               {!lockSchema && db.views.length > 1 && (
                 <button
+                  type="button"
                   className="view-del"
                   title="Remove view"
-                  onClick={(e) => {
+                  aria-label={`Remove view ${v.name}`}
+                  onClick={async (e) => {
                     e.stopPropagation();
-                    store.deleteView(db.id, v.id);
+                    const ok = await dialog.confirm(`Remove the view "${v.name}"? Its filters and sorting go with it; the rows stay.`, { confirmLabel: "Remove", danger: true });
+                    if (ok) store.deleteView(db.id, v.id);
                   }}
                 >
-                  ×
+                  <Icon name="x" size={12} />
                 </button>
               )}
             </div>
@@ -153,7 +177,7 @@ export function DatabaseBlock({
                           store.addView(db.id, t);
                         }}
                       >
-                        <span className="view-icon">{VIEW_ICON[t]}</span> {t[0].toUpperCase() + t.slice(1)}
+                        <Icon name={VIEW_ICON[t]} size={14} className="view-icon" /> {t[0].toUpperCase() + t.slice(1)}
                       </button>
                     ))}
                 </Popover>
