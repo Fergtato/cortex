@@ -165,7 +165,7 @@
   height: 36px; padding: 0 var(--space-3) 0 var(--space-4);
 }
 .wg-head__title {
-  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+  flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0;
   font: var(--text-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-300);
 }
 .wg-head__title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -174,7 +174,7 @@
 .wg-head__title--link:hover { color: var(--ink-100); }
 .wg-head__title--link:hover .cx-icon, .wg-head__title--link:focus-visible .cx-icon { opacity: 1; transform: none; }
 .wg-head__title--link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.wg-head__meta { margin-left: auto; font: var(--text-data); color: var(--ink-300); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wg-head__meta { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: auto; font: var(--text-data); color: var(--ink-300); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .wg-head__action { display: inline-flex; gap: 2px; margin-left: auto; }
 .wg-head__meta + .wg-head__action { margin-left: 0; }
 @container wg (max-height: 96px) { .wg-head { height: 28px; } }
@@ -212,6 +212,25 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
 .wg-row__sub { flex: none; font: var(--text-data); color: var(--ink-300); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .wg-row__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--wg-accent); }
 .wg-more { flex: none; padding: 4px var(--space-2) 0; font: var(--text-data); color: var(--ink-300); }
+
+/* One big figure (WidgetStat): sized in JS to the box, detail drops as it shrinks. */
+.wg-stat { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: var(--space-3) var(--space-4); overflow: hidden; }
+.wg-stat--chart { justify-content: flex-start; padding-bottom: 0; }
+.wg-stat__label { font: var(--text-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-300); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-stat__value { font-family: var(--font-display); font-weight: 400; line-height: 1.05; letter-spacing: -0.01em; font-variant-numeric: tabular-nums lining-nums; font-size: clamp(18px, min(30cqh, 12cqw), 64px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-100); }
+.wg-stat__value small { margin-left: .3em; font-family: var(--font-mono); font-size: max(11px, .3em); color: var(--ink-300); letter-spacing: 0; }
+.wg-stat__foot { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; font: var(--text-data); color: var(--ink-300); white-space: nowrap; }
+.wg-stat__footText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wg-delta { flex: none; font-variant-numeric: tabular-nums; }
+.wg-delta.is-good { color: var(--positive); }
+.wg-delta.is-bad { color: var(--negative); }
+.wg-stat > .wg-spark { flex: 1; min-height: 16px; margin: var(--space-2) calc(var(--space-4) * -1) 0; width: calc(100% + var(--space-4) * 2); }
+@container wg (max-height: 100px) { .wg-stat { gap: 2px; padding-block: var(--space-2); } .wg-stat__foot { display: none; } }
+@container wg (max-height: 70px) { .wg-stat__label { display: none; } }
+
+.wg-spark { display: block; width: 100%; overflow: visible; }
+.wg-spark__line { fill: none; stroke: var(--wg-accent); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.wg-spark__area { fill: color-mix(in srgb, var(--wg-accent) 12%, transparent); stroke: none; }
 
 /* ======================================================= settings controls */
 .ws-section { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) 0; border-top: 1px solid var(--line-100); }

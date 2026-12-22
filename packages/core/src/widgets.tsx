@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { Children, createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Icon, Segmented, Toggle, cx, type IconName } from "@cortex/ui";
 import type { ActionDef, EmbedDef, WidgetDef, WidgetFrameConfig } from "./module";
 import { useRouter } from "./router";
@@ -172,6 +172,72 @@ export function WidgetSkeleton({ rows = 3 }: { rows?: number }) {
         <span key={i} style={{ width: `${[72, 56, 64, 44, 60][i % 5]}%` }} />
       ))}
     </div>
+  );
+}
+
+/**
+ * Font size (px) that fits a one-line figure in the body: bounded by height
+ * and by the text's width at ~0.6em a character. Undefined before measure.
+ */
+export function statFont(text: string, width: number, height: number, max = 72, reserved = 0): number | undefined {
+  if (!width || !height) return undefined;
+  const chars = Math.max(3, text.length);
+  return Math.round(Math.max(16, Math.min(max, (height - reserved) * 0.8, (width - 32) / (chars * 0.6))));
+}
+
+export interface WidgetStatProps {
+  /** Mono label above (pass `useWidgetTitle(...)` so the person can rename or hide it). */
+  label?: string | null;
+  value: string;
+  /** Small mono text after the value (a unit). */
+  unit?: string;
+  /** "+12%": coloured by `good`. */
+  delta?: string | null;
+  good?: boolean;
+  /** Quiet line under the value; hidden when the box is short. */
+  foot?: ReactNode;
+  /** Under everything, takes the remaining height (a sparkline). */
+  children?: ReactNode;
+}
+
+/** One big figure that scales to the box. */
+export function WidgetStat({ label, value, unit, delta, good, foot, children }: WidgetStatProps) {
+  const { width, height } = useWidgetSize();
+  const chart = Children.toArray(children).length > 0;
+  // Mirror the CSS: the foot hides under 100px tall, the label under 70px.
+  const reserved = (label && height >= 70 ? 22 : 0) + ((foot || delta) && height >= 100 ? 22 : 0) + (chart ? Math.min(height * 0.38, 72) : 0) + 20;
+  const size = statFont(value + (unit ? `  ${unit}` : ""), width, height, 72, reserved);
+  return (
+    <div className={cx("wg-stat", chart && "wg-stat--chart")}>
+      {label && <span className="wg-stat__label">{label}</span>}
+      <span className="wg-stat__value" style={size ? { fontSize: size } : undefined} title={value}>
+        {value}
+        {unit && <small>{unit}</small>}
+      </span>
+      {(foot || delta) && (
+        <span className="wg-stat__foot">
+          {delta && <span className={cx("wg-delta", good === true && "is-good", good === false && "is-bad")}>{delta}</span>}
+          {foot && <span className="wg-stat__footText">{foot}</span>}
+        </span>
+      )}
+      {children}
+    </div>
+  );
+}
+
+/** A filled line that stretches to its box; coloured by the widget accent. */
+export function WidgetSparkline({ values, className, baseline }: { values: number[]; className?: string; baseline?: number }) {
+  if (values.length < 2) return null;
+  const lo = Math.min(...values, baseline ?? Infinity);
+  const hi = Math.max(...values, baseline ?? -Infinity);
+  const span = hi - lo || 1;
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * 100, 38 - ((v - lo) / span) * 34] as const);
+  const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`).join(" ");
+  return (
+    <svg className={cx("wg-spark", className)} viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden>
+      <path className="wg-spark__area" d={`${line} L100 40 L0 40 Z`} />
+      <path className="wg-spark__line" d={line} vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }
 

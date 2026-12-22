@@ -1,0 +1,17 @@
+/* Finance widgets on Home dashboards (fw-*). Layout comes from Home's wg-* toolkit. */
+.fw-faint { color: var(--ink-400, var(--ink-300)); opacity: .7; }
+.fw-date { min-width: 52px; text-align: left; }
+.fw-budgetbar { position: relative; flex: none; height: 6px; margin-top: var(--space-2); border-radius: 3px; background: var(--bg-400); overflow: hidden; }
+.fw-budgetbar--thin { height: 4px; margin-top: 6px; border-radius: 2px; }
+.fw-budgetbar > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--data-1, var(--wg-accent)); transition: width var(--dur-3) var(--ease-out); }
+.fw-budgetbar > span.is-near { background: var(--data-2, var(--wg-accent)); }
+.fw-budgetbar > span.is-over { background: var(--negative); }
+
+.fw-meter { flex: none; height: 44px; display: flex; flex-direction: column; justify-content: center; padding: 0 var(--space-2); }
+.fw-meter__top, .fw-cat__top { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.fw-cat { flex: none; height: 36px; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 var(--space-2); }
+.fw-cat__bar { height: 3px; min-width: 3px; border-radius: 2px; background: var(--data-1, var(--wg-accent)); }
+.fw-cat:first-child .fw-cat__bar { background: var(--data-2, var(--wg-accent)); }
+
+.fw-chart { flex: 1; min-height: 0; padding: 0 var(--space-3) var(--space-2); overflow: hidden; }
+.wg-row .fin-amount { flex: none; font: var(--text-data); font-variant-numeric: tabular-nums; }

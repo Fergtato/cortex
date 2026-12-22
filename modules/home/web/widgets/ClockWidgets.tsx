@@ -112,7 +112,7 @@ export function WorldClockWidget({ widget }: WidgetProps) {
   // Wide and short: cities sit side by side (see widgets.css), as many as fit across.
   const across = height > 0 && height < 200 && width / height >= 2.5;
   const down = useFitCount(52, height < 120 ? 12 : 40, { min: 1, fallback: zones.length });
-  const fit = across ? Math.max(1, Math.floor(width / 130)) : down;
+  const fit = across ? Math.max(1, Math.floor((width - 32) / 112)) : down;
   if (!zones.length) return <WidgetEmpty icon="clock" title="No cities yet" hint="Add cities in the widget's settings." />;
   const today = zoned(now, "");
   const rows = zones.map((tz) => {
@@ -143,7 +143,7 @@ export function WorldClockWidget({ widget }: WidgetProps) {
           </li>
         ))}
       </ul>
-      {rows.length > fit && <span className="wg-more hw-world__more">+{rows.length - fit} more</span>}
+      {rows.length > fit && !across && <span className="wg-more hw-world__more">+{rows.length - fit} more</span>}
     </div>
   );
 }

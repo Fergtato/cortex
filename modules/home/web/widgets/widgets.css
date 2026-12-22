@@ -62,8 +62,8 @@
 
 /* --------------------------------------------------------- world clocks */
 .hw-world { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.hw-world__list { list-style: none; margin: 0; padding: 0 var(--space-4) var(--space-3); flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
-.hw-world__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; border-top: 1px solid var(--line-100); }
+.hw-world__list { list-style: none; margin: 0; padding: 0 var(--space-4) var(--space-3); flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.hw-world__row { flex: 1; max-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; border-top: 1px solid var(--line-100); }
 .hw-world__row:first-child { border-top: 0; }
 .hw-world__place { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .hw-world__city { display: flex; align-items: center; gap: 8px; font: var(--text-body-sm); font-weight: 500; color: var(--ink-100); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -74,7 +74,8 @@
 .hw-world__time small { margin-left: 4px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-300); }
 .hw-world__more { padding: 0 var(--space-4) var(--space-3); }
 /* Wide and short: cities side by side. */
-.hw-world--across .hw-world__list { padding-top: var(--space-3); }
+.hw-world--across .hw-world__list { padding-top: var(--space-3); flex-direction: row; gap: var(--space-4); }
+.hw-world--across .hw-world__row { max-height: none; min-height: 0; }
 @container wg (min-aspect-ratio: 5/2) and (max-height: 200px) {
   .hw-world__list { flex-direction: row; align-items: stretch; gap: var(--space-4); padding-bottom: var(--space-4); }
   .hw-world__row { flex: 1; flex-direction: column-reverse; align-items: flex-start; justify-content: center; border-top: 0; border-left: 1px solid var(--line-100); padding-left: var(--space-4); min-width: 0; }

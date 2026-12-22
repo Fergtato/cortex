@@ -26,12 +26,14 @@ type W = typeof import("./widgets");
 const L = (name: keyof W) => lazy(() => widgetChunk().then((m) => ({ default: m[name] as ComponentType<WidgetProps> })));
 
 const widgets: WidgetDef[] = [
-  { type: "finance.balance", label: "Balance", icon: "wallet", defaultSize: { w: 3, h: 2 }, defaultConfig: { accountId: "", label: "" }, Component: L("BalanceWidget"), ConfigForm: L("BalanceConfig") },
-  { type: "finance.spending", label: "Spending this month", icon: "arrow-down", defaultSize: { w: 3, h: 2 }, defaultConfig: {}, Component: L("SpendingWidget") },
-  { type: "finance.budgets", label: "Budgets", icon: "calendar", defaultSize: { w: 4, h: 3 }, defaultConfig: { limit: 5 }, Component: L("BudgetsWidget") },
-  { type: "finance.recent", label: "Recent transactions", icon: "list", defaultSize: { w: 4, h: 3 }, defaultConfig: { limit: 6, accountId: "" }, Component: L("RecentWidget") },
-  { type: "finance.upcoming", label: "Upcoming payments", icon: "repeat", defaultSize: { w: 4, h: 3 }, defaultConfig: {}, Component: L("UpcomingPaymentsWidget") },
-  { type: "finance.trend", label: "Spending chart", icon: "arrow-up-right", defaultSize: { w: 6, h: 3 }, defaultConfig: {}, Component: L("TrendWidget") },
+  { type: "finance.balance", label: "Balance", description: "Net worth or one account's balance as a single figure.", keywords: ["money", "account", "total"], icon: "wallet", defaultSize: { w: 3, h: 2 }, minSize: { w: 2, h: 1 }, preview: "stat", defaultConfig: { accountId: "", label: "" }, Component: L("BalanceWidget"), ConfigForm: L("BalanceConfig") },
+  { type: "finance.networth", label: "Net worth", description: "Everything you have, with a line of how it changed.", keywords: ["money", "savings", "trend", "sparkline"], icon: "wallet", defaultSize: { w: 4, h: 2 }, minSize: { w: 2, h: 2 }, preview: "chart", defaultConfig: { months: 12 }, Component: L("NetWorthWidget"), ConfigForm: L("NetWorthConfig") },
+  { type: "finance.spending", label: "Spending", description: "This or last month's spending, income or savings against the month before.", keywords: ["money", "income", "saved", "month"], icon: "arrow-down", defaultSize: { w: 3, h: 2 }, minSize: { w: 2, h: 1 }, preview: "stat", defaultConfig: {}, Component: L("SpendingWidget"), ConfigForm: L("SpendingConfig") },
+  { type: "finance.budgets", label: "Budgets", description: "How much of each monthly budget is used.", keywords: ["money", "limits", "categories"], icon: "flag", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 2 }, preview: "progress", defaultConfig: {}, Component: L("BudgetsWidget"), ConfigForm: L("BudgetsConfig") },
+  { type: "finance.categories", label: "Where it went", description: "This month's spending by category.", keywords: ["money", "categories", "breakdown"], icon: "arrow-down", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 2 }, preview: "progress", defaultConfig: {}, Component: L("CategoriesWidget"), ConfigForm: L("CategoriesConfig") },
+  { type: "finance.recent", label: "Recent transactions", description: "The latest money in and out, from all accounts or one.", keywords: ["money", "payments", "activity"], icon: "list", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 2 }, preview: "list", defaultConfig: { accountId: "" }, Component: L("RecentWidget"), ConfigForm: L("RecentConfig") },
+  { type: "finance.upcoming", label: "Upcoming payments", description: "Regular payments due soon, with the total.", keywords: ["money", "bills", "subscriptions", "recurring"], icon: "repeat", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 2 }, preview: "list", defaultConfig: { days: 14 }, Component: L("UpcomingWidget"), ConfigForm: L("UpcomingConfig") },
+  { type: "finance.trend", label: "Monthly chart", description: "Spending, income or savings for each of the last months.", keywords: ["money", "bar chart", "history"], icon: "arrow-up-right", defaultSize: { w: 6, h: 3 }, minSize: { w: 3, h: 2 }, preview: "chart", defaultConfig: { months: 6 }, Component: L("TrendWidget"), ConfigForm: L("TrendConfig") },
 ];
 
 interface FinanceBackup {
