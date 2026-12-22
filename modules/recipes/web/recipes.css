@@ -485,7 +485,7 @@
 .rc-cook__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .rc-cook__body.has-side { grid-template-columns: minmax(0, 1fr) 340px; }
 .rc-cook__main { min-height: 0; overflow: auto; display: flex; justify-content: center; padding: var(--space-8) var(--space-6); touch-action: pan-y; }
-.rc-cook__step { width: 100%; max-width: 780px; display: flex; flex-direction: column; gap: var(--space-5); animation: cx-rise .25s cubic-bezier(.2, .8, .2, 1) both; }
+.rc-cook__step { width: 100%; max-width: 780px; display: flex; flex-direction: column; gap: var(--space-5); animation: cx-rise .25s cubic-bezier(.2, .8, .2, 1) backwards; }
 .rc-cook__head { display: flex; align-items: center; gap: var(--space-4); }
 .rc-cook__n { font-family: var(--font-display); font-size: 72px; line-height: 64px; color: var(--accent); }
 .rc-cook__title { margin: 0; font: var(--text-label); font-size: 16px; letter-spacing: .12em; text-transform: uppercase; }

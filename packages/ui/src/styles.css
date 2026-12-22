@@ -661,9 +661,9 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
 @keyframes cx-spin { to { transform: rotate(360deg); } }
 @keyframes cx-tick { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 @keyframes cx-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
-.cx-enter > * { animation: cx-rise var(--dur-3) var(--ease-out) both; }
+.cx-enter > * { animation: cx-rise var(--dur-3) var(--ease-out) backwards; }
 /* Panels in a grid arrive one after another along the reading order. */
-.cx-enter .cx-grid > * { animation: cx-rise .32s var(--ease-out) both; }
+.cx-enter .cx-grid > * { animation: cx-rise .32s var(--ease-out) backwards; }
 .cx-enter .cx-grid > :nth-child(2) { animation-delay: 30ms; }
 .cx-enter .cx-grid > :nth-child(3) { animation-delay: 60ms; }
 .cx-enter .cx-grid > :nth-child(4) { animation-delay: 90ms; }
@@ -671,7 +671,7 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
 .cx-enter .cx-grid > :nth-child(6) { animation-delay: 150ms; }
 .cx-enter .cx-grid > :nth-child(n + 7) { animation-delay: 180ms; }
 /* Any list can opt into the same cascade with .cx-cascade. */
-.cx-cascade > * { animation: cx-rise var(--dur-3) var(--ease-out) both; }
+.cx-cascade > * { animation: cx-rise var(--dur-3) var(--ease-out) backwards; }
 .cx-cascade > :nth-child(2) { animation-delay: 25ms; }
 .cx-cascade > :nth-child(3) { animation-delay: 50ms; }
 .cx-cascade > :nth-child(4) { animation-delay: 75ms; }
