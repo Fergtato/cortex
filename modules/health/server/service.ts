@@ -627,6 +627,8 @@ export async function agenda(db: Kysely<any>, uid: string, range: AgendaRange): 
       if (!scheduledOn(m, d)) continue;
       for (const t of m.times) {
         const st = doseKey.get(`${m.id}|${d}|${t}`);
+        // Past doses show only when logged: misses live on the Medication page, not as clutter here.
+        if (!st && d < range.today) continue;
         out.push({
           source: "health",
           id: `d:${m.id}:${d}:${t}`,
