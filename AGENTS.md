@@ -462,6 +462,25 @@ its last commit if you need to look something up.
   (planned workouts, tickable doses, movable appointments; past doses only
   when logged). `web/index.tsx` must not import `./data` or the views.
   Styles `hl-*` in `web/health.css`.
+- **Outfits** (`modules/outfits`): pieces (`outfits_items`) and outfits
+  (`outfits_outfits`) are name + favourite columns plus one JSON `data`
+  column, validated whole by zod in `server/index.ts` (a PATCH merges, then
+  validates). Wears (`outfits_wears`), plans (`outfits_plans`) and trips
+  (`outfits_trips`) are rows. An outfit wear snapshots the outfit's
+  `itemIds`, so editing or deleting the outfit never rewrites history;
+  deleting an outfit trashes its plans with it. The whole wardrobe loads at
+  once (`GET /wardrobe`); stats (`wearStats`, cost per wear, "not worn in 6
+  months") are worked out in the browser. Prices are integer minor units
+  with a currency per piece; Stats counts only the prefs currency
+  (`UserSettings.modules.outfits`: `currency`, defaulting to Finance's base,
+  and `wearToWash`). Photos are `cortex-file:` refs (`storeImageFile`,
+  2000px); an outfit without its own photo shows a flat lay of its pieces
+  (`OutfitPicture`). Status owned / wishlist / archived (reason + date);
+  laundry clean / laundry / dry-cleaning. Plans are a Calendar source
+  (`outfits`); trips build a packing list from their outfits plus extras
+  (`packingList`) and send it through `lists.addItems`. Widget
+  `outfits.today`. Styles `of-*` in `web/outfits.css`. Later: AI image
+  clean-up and outfit previews, weather/season suggestions.
 - **Agenda hook**: `CortexServerModule.agenda(ctx, userId, range)` returns
   `AgendaItem`s (core `shared.ts`); `ctx.agenda` gathers every module's
   and drops a failing one. Calendar shows them by source (Lists items with
@@ -526,8 +545,8 @@ its last commit if you need to look something up.
 - **Sidebar**: the topbar toggle (Ctrl+\) hides it on wide screens,
   remembered per device (`cortex.sidebarHidden`); narrow screens open it
   as an overlay. Pages must keep `.cx-top` as the toggle's next sibling.
-- **Placeholder apps**: Outfits and Music are
-  `comingSoon` rail entries (`apps/web/src/placeholders.tsx`, web only, no
+- **Placeholder apps**: Music is a
+  `comingSoon` rail entry (`apps/web/src/placeholders.tsx`, web only, no
   server half) showing a "Coming soon" page; on by default like every app.
   Building one = a real module under `modules/` replacing its entry there,
   keeping the same id.
@@ -694,4 +713,5 @@ docker compose up -d --build   # the one-container image on :8080
 - `modules/flows`: `server/` (index.ts routes + tick, engine.ts, builtins.ts, db.ts, schema.ts), `shared/` (types, schedule), `web/` (`views.tsx`, `editor.tsx` simple editor, `advanced/` node editor, `templates.ts`)
 - `modules/bookmarks`: `server/` (service.ts, unfurl.ts, html.ts, copies.ts, ytdlp.ts), `shared/schema.ts`, `web/` (library, reader, sanitize.ts)
 - `modules/health`: `server/` (service.ts, food.ts), `shared/` (schema, types, plan.ts, habit.ts, exercises.json), `web/` (pages, play mode, widgets)
+- `modules/outfits`: `server/index.ts` (tables, API, agenda, search, backup), `shared/types.ts` (catalogues, `wearStats`, `packingList`), `web/` (`views.tsx` sidebar + router + wardrobe, `item.tsx`, `outfit.tsx` builder + page, `plan.tsx` plan + trips, `admin.tsx` care pages + stats + settings, `widgets.tsx`)
 - `modules/lists`: `server/` (index.ts routes + migrations, service.ts all logic), `shared/` (types + dates/repeat, schema, quickadd, templates), `web/` (`store.ts` collection, `views.tsx` sidebar + router, `simple/` simple lists, `components/database/` advanced lists, `embed.tsx`, `widgets/`)

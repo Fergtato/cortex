@@ -17,6 +17,7 @@
     "@cortex/module-home": "*",
     "@cortex/module-lists": "*",
     "@cortex/module-notes": "*",
+    "@cortex/module-outfits": "*",
     "@cortex/module-books": "*",
     "@cortex/module-bookmarks": "*",
     "@cortex/module-calendar": "*",

@@ -21,6 +21,7 @@ COPY modules/health/package.json modules/health/
 COPY modules/home/package.json modules/home/
 COPY modules/lists/package.json modules/lists/
 COPY modules/notes/package.json modules/notes/
+COPY modules/outfits/package.json modules/outfits/
 COPY modules/recipes/package.json modules/recipes/
 COPY modules/watchlist/package.json modules/watchlist/
 # --ignore-scripts: better-sqlite3 has a binding.gyp, so npm 11 would try to

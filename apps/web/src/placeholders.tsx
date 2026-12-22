@@ -17,13 +17,6 @@ interface Placeholder {
 
 const PLACEHOLDERS: Placeholder[] = [
   {
-    id: "outfits",
-    name: "Outfits",
-    icon: "shirt",
-    summary: "Your wardrobe and the outfits you make from it.",
-    planned: ["Every item of clothing you own", "Build and save outfits", "Plan what to wear"],
-  },
-  {
     id: "music",
     name: "Music",
     icon: "music",

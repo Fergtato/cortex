@@ -21,6 +21,7 @@
     "@cortex/module-home": "*",
     "@cortex/module-lists": "*",
     "@cortex/module-notes": "*",
+    "@cortex/module-outfits": "*",
     "@cortex/module-recipes": "*",
     "@cortex/module-watchlist": "*",
     "@cortex/ui": "*",
