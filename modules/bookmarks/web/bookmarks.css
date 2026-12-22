@@ -511,6 +511,7 @@ button.bm-chip:hover { border-color: var(--line-300); color: var(--ink-100); }
   .bm-card__title { font-size: 12.5px; }
   .bm-card__body { padding: 8px 10px 10px; }
   .bm-card__quote { font-size: 14px; line-height: 20px; }
+  .bm-card__host { font-size: 17px; line-height: 22px; }
   .bm-reader__head h1 { font-size: 26px; }
   .bm-taglist__row { grid-template-columns: minmax(0, 1fr) 60px 32px 28px; }
 }
