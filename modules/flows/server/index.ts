@@ -256,7 +256,7 @@ function routes(ctx: ServerContext) {
     let sel = u.selectFrom(T.notifications).selectAll();
     const since = c.req.query("since");
     if (since) sel = sel.where("created_at", ">", since);
-    const rows = await sel.orderBy("created_at", "desc").limit(since ? 20 : 100).execute();
+    const rows = await sel.orderBy("created_at", "desc").limit(Math.max(1, Math.min(100, Number(c.req.query("limit")) || (since ? 20 : 100)))).execute();
     const unread: any = await u.selectFrom(T.notifications).select((eb: any) => eb.fn.countAll().as("n")).where("read", "=", 0).executeTakeFirst();
     return c.json({ items: rows.map(toNotification), unread: num(unread?.n) });
   });
