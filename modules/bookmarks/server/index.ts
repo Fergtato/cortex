@@ -173,6 +173,15 @@ const migrations = {
       await db.schema.createIndex("bookmarks_pinterest_pins_board").on(T.pins).columns(["user_id", "board_id"]).execute();
     },
   },
+  "0003_pinterest_daily": {
+    async up(db: Kysely<any>) {
+      // a daily check for new pins: on/off, whether new boards join in, the last check, and a quick read
+      await db.schema.alterTable(T.pinterest).addColumn("auto_sync", "integer", (c) => c.notNull().defaultTo(0)).execute();
+      await db.schema.alterTable(T.pinterest).addColumn("auto_new", "integer", (c) => c.notNull().defaultTo(0)).execute();
+      await db.schema.alterTable(T.pinterest).addColumn("auto_at", "text").execute();
+      await db.schema.alterTable(T.pinterest).addColumn("sync_quick", "integer", (c) => c.notNull().defaultTo(0)).execute();
+    },
+  },
 };
 
 /* One copier per server; created with the routes (ctx is ready then). */
@@ -385,6 +394,11 @@ function routes(ctx: ServerContext) {
     await pin.startSync(ctx, uid(c), b.boardIds);
     return c.json(await pin.state(ctx, uid(c)), 202);
   });
+  app.put("/pinterest/daily", async (c) => {
+    const b = await body(c, z.object({ on: z.boolean(), newBoards: z.boolean() }));
+    await pin.setDaily(ctx, uid(c), b.on, b.newBoards);
+    return c.json(await pin.state(ctx, uid(c)));
+  });
   app.post("/pinterest/sync/cancel", async (c) => {
     await pin.cancelSync(ctx, uid(c));
     return c.json(await pin.state(ctx, uid(c)));
@@ -455,12 +469,13 @@ export const bookmarksServer: CortexServerModule = {
   search,
   jobs: [
     {
-      // Pinterest imports waiting out a rate limit, and keeping sign-ins fresh
+      // Pinterest imports waiting out a rate limit, the daily check, and keeping sign-ins fresh
       id: "pinterest",
       everyMinutes: 5,
       run: async (ctx) => {
         getCopier(ctx);
         await pin.resumeDue(ctx);
+        await pin.autoDue(ctx);
       },
     },
     {

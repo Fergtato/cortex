@@ -190,6 +190,7 @@ export function usePinterestActions() {
       setState(await api<PinterestState>(`${B}/pinterest/sync`, { method: "POST", json: boardIds ? { boardIds } : {} }));
       void qc.invalidateQueries({ queryKey: [...PIN, "boards"] });
     },
+    daily: async (on: boolean, newBoards: boolean) => setState(await api<PinterestState>(`${B}/pinterest/daily`, { method: "PUT", json: { on, newBoards } })),
     cancel: async () => {
       setState(await api<PinterestState>(`${B}/pinterest/sync/cancel`, { method: "POST" }));
       after();

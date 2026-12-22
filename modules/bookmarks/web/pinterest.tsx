@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDialog, useRouter, uses12Hour } from "@cortex/core";
-import { Badge, Button, Checkbox, dateLocale, Grid, Icon, Input, Panel } from "@cortex/ui";
+import { Badge, Button, Checkbox, dateLocale, Grid, Icon, Input, Panel, Toggle } from "@cortex/ui";
 import "./bookmarks.css";
 import type { PinterestBoard, PinterestState } from "../shared/types";
 import { ago } from "./components";
@@ -330,6 +330,7 @@ function ImportPanel({ s }: { s: PinterestState }) {
           </>
         )}
         {error && <p className="bm-pin__error" role="alert">{error}</p>}
+        {anyImported && <Daily s={s} onError={setError} />}
         {list.length > 0 ? (
           <ul className={`bm-pin__boards${running ? " is-busy" : ""}`}>
             {list.map((b) => (
@@ -341,6 +342,31 @@ function ImportPanel({ s }: { s: PinterestState }) {
         )}
       </div>
     </Panel>
+  );
+}
+
+/** The daily check for new pins: off, or the selected boards (and new boards) once a day. */
+function Daily({ s, onError }: { s: PinterestState; onError: (m: string | null) => void }) {
+  const act = usePinterestActions();
+  const set = (on: boolean, newBoards: boolean) => {
+    onError(null);
+    act.daily(on, newBoards).catch((e) => onError(errText(e)));
+  };
+  const next = s.daily.nextAt ? new Date(s.daily.nextAt) : null;
+  const nextText = next ? `${next.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" })}, ${clock(s.daily.nextAt!)}` : null;
+  return (
+    <div className="bm-pin__daily">
+      <Toggle checked={s.daily.on} onChange={(v) => set(v, s.daily.newBoards)} label="Check for new pins every day" />
+      {s.daily.on && (
+        <>
+          <Toggle checked={s.daily.newBoards} onChange={(v) => set(true, v)} label="Bring over new boards too" />
+          <p className="settings-muted">
+            Once a day Cortex reads the boards ticked below and brings over pins added since the last import, stopping at the first page with nothing new, so a check uses a few calls.
+            {nextText ? ` Next check ${nextText}.` : ""}
+          </p>
+        </>
+      )}
+    </div>
   );
 }
 

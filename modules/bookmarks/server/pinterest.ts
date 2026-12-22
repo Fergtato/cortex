@@ -293,6 +293,12 @@ export async function state(ctx: ServerContext, uid: string): Promise<PinterestS
       total: Number(acc?.sync_total ?? 0),
       resumeAt: acc?.resume_at ?? null,
     },
+    daily: {
+      on: !!acc?.auto_sync,
+      newBoards: !!acc?.auto_new,
+      lastAt: acc?.auto_at ?? null,
+      nextAt: acc?.auto_sync && acc?.auto_at ? new Date(Date.parse(acc.auto_at) + DAY).toISOString() : null,
+    },
     lastSyncAt: acc?.last_sync_at ?? null,
     lastSyncAdded: acc?.last_sync_added === null || acc?.last_sync_added === undefined ? null : Number(acc.last_sync_added),
   };
@@ -401,7 +407,7 @@ async function boardCategory(ctx: ServerContext, uid: string, board: any): Promi
 const running = new Set<string>();
 
 /** Starts an import of the chosen boards (or carries on with the current selection). */
-export async function startSync(ctx: ServerContext, uid: string, boardIds?: string[]) {
+export async function startSync(ctx: ServerContext, uid: string, boardIds?: string[], quick = false) {
   const acc = await account(ctx.db, uid);
   if (!acc?.access_token) throw new PinterestError("Connect Pinterest first.", "auth");
   if (acc.sync_status === "running" || acc.sync_status === "waiting") throw new PinterestError("An import is already running.", "other");
@@ -421,6 +427,7 @@ export async function startSync(ctx: ServerContext, uid: string, boardIds?: stri
     sync_seen: 0,
     sync_added: 0,
     sync_total: boards.reduce((s, b) => s + Number(b.pin_count ?? 0), 0),
+    sync_quick: quick ? 1 : 0,
     resume_at: null,
   });
   kick(ctx, uid);
@@ -466,7 +473,8 @@ async function run(ctx: ServerContext, uid: string) {
       const fresh = await account(ctx.db, uid);
       if (!fresh || fresh.sync_status !== "running") return; // cancelled while the page loaded
       const set: Record<string, unknown> = { sync_seen: Number(fresh.sync_seen ?? 0) + pins.length, sync_added: Number(fresh.sync_added ?? 0) + added };
-      if (next && pins.length) set.sync_cursor = next.slice(0, 2000);
+      // a quick read (the daily check) stops at the first page with nothing new: new pins go on top
+      if (next && pins.length && !(fresh.sync_quick && added === 0)) set.sync_cursor = next.slice(0, 2000);
       else {
         Object.assign(set, { sync_cursor: null, sync_queue: JSON.stringify(queue.slice(1)) });
         await forUser(ctx.db, uid).updateTable(T.pinBoards).set({ last_synced_at: now(), imported: 1 }).where("board_id", "=", board.board_id).execute();
@@ -482,6 +490,40 @@ async function run(ctx: ServerContext, uid: string) {
       await update(ctx.db, uid, { sync_status: "failed", sync_error: msg.slice(0, 500) });
       return;
     }
+  }
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Turns the daily check on or off. Turning it on counts as a check, so the first runs a day later. */
+export async function setDaily(ctx: ServerContext, uid: string, on: boolean, newBoards: boolean) {
+  const acc = await account(ctx.db, uid);
+  if (!acc) throw new PinterestError("Add your Pinterest app first.", "other");
+  await update(ctx.db, uid, { auto_sync: on ? 1 : 0, auto_new: newBoards ? 1 : 0, ...(on && !acc.auto_sync ? { auto_at: now() } : {}) });
+}
+
+/** For the five-minute job: anyone whose daily check is due gets a quick import of their boards. */
+export async function autoDue(ctx: ServerContext) {
+  const rows = (await ctx.db.selectFrom(T.pinterest).selectAll().where("auto_sync", "=", 1).where("access_token", "is not", null).execute()) as any[];
+  for (const r of rows) {
+    if (r.sync_status === "running" || r.sync_status === "waiting") continue;
+    if (r.auto_at && Date.now() - Date.parse(r.auto_at) < DAY) continue;
+    if (await ctx.isDemo(r.user_id)) continue;
+    const since = r.auto_at ?? r.last_sync_at ?? r.connected_at ?? null;
+    await update(ctx.db, r.user_id, { auto_at: now() });
+    await ctx
+      .asUser(r.user_id, async () => {
+        await refreshBoards(ctx, r.user_id);
+        const u = forUser(ctx.db, r.user_id);
+        if (r.auto_new && since) await u.updateTable(T.pinBoards).set({ selected: 1 }).where("imported", "=", 0).where("gone", "=", 0).where("first_seen_at", ">", since).execute();
+        const any = await u.selectFrom(T.pinBoards).select("board_id").where("selected", "=", 1).where("gone", "=", 0).executeTakeFirst();
+        if (any) await startSync(ctx, r.user_id, undefined, true);
+      })
+      .catch(async (e) => {
+        // out of calls: try again in an hour rather than tomorrow
+        if (e instanceof PinterestError && e.kind === "rate") await update(ctx.db, r.user_id, { auto_at: new Date(Date.now() - DAY + 60 * 60 * 1000).toISOString() });
+        else console.error("[bookmarks] pinterest daily check:", e instanceof PinterestError ? e.message : e);
+      });
   }
 }
 

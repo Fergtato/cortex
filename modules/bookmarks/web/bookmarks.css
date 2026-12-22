@@ -549,6 +549,7 @@ a.cx-btn { text-decoration: none; }
 /* ---------- Pinterest connection ---------- */
 .bm-pin__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .bm-pin__row--between { justify-content: space-between; }
+.bm-pin__daily { display: grid; gap: var(--space-2); padding-block: var(--space-3); border-block: 1px solid var(--line-200); }
 .bm-pin__steps { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: var(--space-3); font-size: 13px; line-height: 19px; color: var(--ink-200); }
 .bm-pin__steps li { padding-left: 4px; }
 .bm-pin__steps a { color: var(--ink-100); text-decoration: underline; text-underline-offset: 2px; }

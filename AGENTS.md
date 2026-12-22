@@ -450,7 +450,10 @@ its last commit if you need to look something up.
   An import is a resumable job whose state is that row (`sync_queue` of
   boards, page cursor); calls through `ctx.outbound` inside `ctx.asUser`,
   about one a second, page size 250. A 429 parks it as `waiting` until the
-  reset; the `pinterest` job and boot carry on. Each board gets a collection
+  reset; the `pinterest` job and boot carry on. A daily check (`auto_sync`, `autoDue` in the same
+  job) quick-imports the ticked boards, plus boards first seen since the last
+  check when `auto_new`; a quick import (`sync_quick`) stops each board at the
+  first page with nothing new, since new pins go on top. Each board gets a collection
   (`bookmarks_pinterest_boards.category_id`); `bookmarks_pinterest_pins`
   maps pin → bookmark, so a re-import adds only new pins and a deleted pin
   stays deleted. Pins are inserted directly (no unfurl): remote https

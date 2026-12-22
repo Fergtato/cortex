@@ -284,6 +284,8 @@ export interface PinterestState {
     total: number;
     resumeAt: string | null;
   };
+  /** The daily check for new pins (selected boards, plus new boards when `newBoards`). */
+  daily: { on: boolean; newBoards: boolean; lastAt: string | null; nextAt: string | null };
   lastSyncAt: string | null;
   lastSyncAdded: number | null;
 }
