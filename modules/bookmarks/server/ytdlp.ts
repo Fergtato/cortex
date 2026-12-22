@@ -16,7 +16,7 @@ import { videoHost } from "../shared/types";
  * - no config files, plugins, cookies, cache or exec hooks; a clean
  *   environment whose HOME is the job's own temp dir;
  * - one video (`--no-playlist`; playlist and channel extractors are never
- *   enabled), no live streams, at most 720p, a size cap enforced both by
+ *   enabled), no live streams, at most 720p on the short side, a size cap enforced both by
  *   yt-dlp and by watching the bytes, and a wall-clock timeout;
  * - output only inside a fresh temp dir, which is always removed.
  * Callers refuse demo accounts and run one download at a time per person.
@@ -91,7 +91,7 @@ function reason(out: string): string {
   if (/sign in|log ?in|cookies|age|confirm your/i.test(err)) return "The site wants you to sign in to see this video.";
   if (/no video formats|no video could be found|there's no video/i.test(err)) return "No video found at this link.";
   if (/not available|removed|unavailable|404/i.test(err)) return "The video isn't available any more.";
-  if (/requested format is not available/i.test(err)) return "No downloadable format at 720p or below.";
+  if (/requested format is not available/i.test(err)) return "No downloadable format for this video.";
   return err ? err.slice(0, 240) : "The download failed.";
 }
 
@@ -113,9 +113,12 @@ export async function downloadVideo(url: string, onProgress: (share: number | nu
 
   const dir = await mkdtemp(join(tmpdir(), "cortex-video-"));
   const cap = VIDEO_MAX_MB * 1024 * 1024;
-  const format = t.ffmpeg
-    ? "bv*[height<=720][ext=mp4][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/b[height<=720][ext=webm]/b[height<=720]"
-    : "b[height<=720][ext=mp4]/b[height<=720][ext=webm]/b[height<=720]";
+  // Best up to 720 on the short side (portrait TikToks and reels are 720 wide,
+  // 1280 tall; a height filter refused them all), preferring H.264/AAC in mp4
+  // because browsers can't all play H.265. `res:720` falls back to the
+  // smallest format above when nothing is that small.
+  const format = t.ffmpeg ? "bv*+ba/b" : "b";
+  const sort = "vcodec:h264,res:720,acodec:aac,ext:mp4:m4a";
   const has = (f: string) => t.flags.has(f);
   const args = [
     "--ignore-config",
@@ -146,6 +149,8 @@ export async function downloadVideo(url: string, onProgress: (share: number | nu
     "download:BMPROG %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s",
     "-f",
     format,
+    "-S",
+    sort,
     ...(t.ffmpeg ? ["--ffmpeg-location", t.ffmpeg, "--merge-output-format", "mp4"] : []),
     "-P",
     dir,

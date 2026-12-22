@@ -65,6 +65,7 @@ function Media({ item }: { item: Bookmark }) {
   if (video) {
     return (
       <div className="bm-detail__media bm-detail__media--video">
+        {item.image && <img src={storedSrc(item.image)} alt="" className="bm-detail__backdrop" aria-hidden />}
         <video src={video} controls playsInline preload="metadata" poster={storedSrc(item.image)} />
       </div>
     );

@@ -314,10 +314,13 @@ button.bm-chip:hover { border-color: var(--line-300); color: var(--ink-100); }
 /* ---------- detail ---------- */
 .bm-detail { width: min(1180px, 100%); height: min(780px, calc(100vh - 2 * var(--space-5))); }
 .bm-detail--missing { width: 420px; height: auto; justify-content: center; }
-.bm-detail__media { position: relative; flex: 1.5; min-width: 0; display: grid; place-items: center; overflow: hidden; background: var(--bg-000); }
+.bm-detail__media { position: relative; flex: 1.5; min-width: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; background: var(--bg-000); }
 .bm-detail__backdrop { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(40px) saturate(1.2); opacity: .35; }
 .bm-detail__img { position: relative; max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
-.bm-detail__media--video video, .bm-detail__media--video iframe { width: 100%; height: 100%; border: 0; background: #000; }
+/* The player fills the media area and letterboxes inside it: portrait reels and TikToks fit whole. */
+.bm-detail__media--video { display: block; background: #000; }
+.bm-detail__media--video video, .bm-detail__media--video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; background: transparent; }
+.bm-detail__media--video .bm-detail__backdrop { opacity: .3; }
 .bm-detail__play {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border-radius: var(--radius-full);
