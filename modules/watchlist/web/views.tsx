@@ -1,16 +1,21 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api, PageFrame, useRouter, type Crumb, type ModuleViewProps } from "@cortex/core";
 import { Button, Grid, Icon, Input, Panel, Sidebar } from "@cortex/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import "./watchlist.css";
 import { isContinuing, LANGUAGES, STATUS_LABELS, type MediaSummary } from "../shared/types";
-import { BASE, entryToMedia, MediaRow, Popover, QuickAddMenu, titlePath, useImg, year } from "./components";
-import { useConfig, useDebounced, useEntryMap, useFirstPage, useLibrary, usePrefs, useQueue, useQuickSearch, useRecommended, useUpcoming, useWatchedFilter } from "./data";
+import { BASE, entryToMedia, MediaRow, PeekModal, Popover, QuickAddMenu, titlePath, useImg, year } from "./components";
+import { useConfig, useDebounced, useDetails, useEntryMap, useFirstPage, useLibrary, usePrefs, useQueue, useQuickSearch, useRecommended, useUpcoming, useWatchedFilter } from "./data";
+import { CollectionPage, KeywordPage } from "./collection";
+import { fmtRuntime } from "./format";
+import { ListPage, ListsPage } from "./lists";
+import { TrailerModal } from "./player";
+import { TrailerRow } from "./trailers";
 import { AnimePage, BrowsePage, SearchPage } from "./browse";
 import { DetailPage } from "./detail";
 import { DiscoverPage } from "./discover";
 import { ImportPage } from "./import";
-import { LibraryPage, ListPage, StatsPage } from "./library";
+import { LibraryPage, StatsPage } from "./library";
 import { PersonPage } from "./person";
 import { QueuePage } from "./queue";
 
@@ -30,13 +35,13 @@ export function WatchlistSidebar({ subpath }: ModuleViewProps) {
   const entries = lib.data?.entries ?? [];
   const count = (s: string) => entries.filter((e) => e.status === s).length;
   const status = new URLSearchParams(search).get("status");
-  const active = subpath.startsWith("/lists/")
-    ? subpath
+  const active = subpath.startsWith("/lists")
+    ? "/lists"
     : subpath === "/library" && status
       ? `/library?status=${status}`
       : subpath === "/queue"
         ? "/queue"
-        : (NAV.find((n) => n.id !== "/" && subpath === n.id)?.id ?? (/^\/(library|(movie|tv|person)\/\d+)/.test(subpath) ? "" : "/"));
+        : (NAV.find((n) => n.id !== "/" && subpath === n.id)?.id ?? (/^\/(library|collection|keyword|(movie|tv|person)\/\d+)/.test(subpath) ? "" : "/"));
   return (
     <Sidebar
       title="Watchlist"
@@ -50,9 +55,9 @@ export function WatchlistSidebar({ subpath }: ModuleViewProps) {
             { id: "/library?status=watchlist", label: "Watchlist", count: count("watchlist") },
             { id: "/library?status=completed", label: "Watched", count: count("completed") },
             ...(count("dropped") ? [{ id: "/library?status=dropped", label: "Stopped", count: count("dropped") }] : []),
+            { id: "/lists", label: "Lists", count: lib.data?.lists.length ?? 0 },
           ],
         },
-        ...(lib.data?.lists.length ? [{ label: "Lists", items: lib.data.lists.map((l) => ({ id: `/lists/${l.id}`, label: l.name, count: l.items.length })) }] : []),
       ]}
       active={active}
       onSelect={(id) => navigate(id === "/" ? BASE : BASE + id)}
@@ -206,6 +211,7 @@ export function FeedFilters() {
 }
 
 export function Frame({ crumbs, children, title, subtitle, actions, feed }: { crumbs: Crumb[]; children: ReactNode; title?: ReactNode; subtitle?: ReactNode; actions?: ReactNode; feed?: boolean }) {
+  const { prefs } = usePrefs();
   return (
     <PageFrame
       crumbs={crumbs}
@@ -219,7 +225,9 @@ export function Frame({ crumbs, children, title, subtitle, actions, feed }: { cr
         </>
       }
     >
-      <div className="wl-root">{children}</div>
+      <div className="wl-root" data-grid={prefs.gridSize ?? "m"}>
+        {children}
+      </div>
     </PageFrame>
   );
 }
@@ -237,7 +245,12 @@ export function WatchlistPage({ subpath }: ModuleViewProps) {
   if (subpath.startsWith("/tv")) return <BrowsePage type="tv" />;
   if (subpath.startsWith("/anime")) return <AnimePage />;
   if (subpath.startsWith("/search")) return <SearchPage />;
-  if (subpath.startsWith("/lists/")) return <ListPage id={subpath.split("/")[2]} />;
+  if (/^\/lists\/[^/]+/.test(subpath)) return <ListPage key={subpath} id={decodeURIComponent(subpath.split("/")[2])} />;
+  if (subpath.startsWith("/lists")) return <ListsPage />;
+  const collection = /^\/collection\/(\d+)/.exec(subpath);
+  if (collection) return <CollectionPage key={subpath} id={Number(collection[1])} />;
+  const keyword = /^\/keyword\/(\d+)/.exec(subpath);
+  if (keyword) return <KeywordPage key={subpath} id={Number(keyword[1])} />;
   if (subpath.startsWith("/library")) return <LibraryPage />;
   if (subpath.startsWith("/queue")) return <QueuePage />;
   if (subpath.startsWith("/stats")) return <StatsPage />;
@@ -314,35 +327,124 @@ function Setup({ canConfigure }: { canConfigure: boolean }) {
 
 /* ------------------------------------------------------------------- home */
 
-function Hero({ media }: { media: MediaSummary }) {
-  const { navigate } = useRouter();
+const HERO_SLIDES = 6;
+const HERO_MS = 9000;
+
+/**
+ * The home banner: this week's trending titles, one at a time. The backdrop
+ * is the 1280px rendition (not "original"), shown only once decoded so it
+ * fades in instead of painting in strips, and the next slide's image is
+ * fetched in advance so changing slides is instant.
+ */
+function Hero({ items, loading }: { items: MediaSummary[]; loading: boolean }) {
   const img = useImg();
-  const entry = useEntryMap().get(`${media.mediaType}:${media.id}`);
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const backdrop = img(media.backdropPath, "w1280");
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const slides = items.filter((m) => m.backdropPath).slice(0, HERO_SLIDES);
+  const media = slides[index % Math.max(1, slides.length)];
+  const nextSlide = slides[(index + 1) % Math.max(1, slides.length)];
+
+  useEffect(() => {
+    if (paused || slides.length < 2 || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setTimeout(() => setIndex((i) => (i + 1) % slides.length), HERO_MS);
+    return () => clearTimeout(t);
+  }, [index, paused, slides.length]);
+  useEffect(() => {
+    const src = nextSlide && img(nextSlide.backdropPath, "w1280");
+    if (src) new Image().src = src;
+  }, [nextSlide, img]);
+
+  if (!media) return loading ? <section className="wl-hero is-skeleton" aria-hidden><div className="wl-hero__body"><span className="wl-skel wl-skel--line wl-skel--short" /><span className="wl-skel wl-hero__skel-title" /><span className="wl-skel wl-skel--line" /><span className="wl-skel wl-skel--line" /></div></section> : null;
   return (
-    <section className="wl-hero">
-      {backdrop && <img className="wl-hero__img" src={backdrop} alt="" />}
+    <section className="wl-hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)} aria-roledescription="carousel" aria-label="Trending this week">
+      {slides.map((m, i) => (
+        <HeroImage key={`${m.mediaType}:${m.id}`} src={img(m.backdropPath, "w1280")!} active={i === index % slides.length} eager={i === 0} />
+      ))}
       <div className="wl-hero__shade" />
-      <div className="wl-hero__body">
-        <span className="cx-label">Trending this week</span>
-        <h1 className="wl-hero__title">{media.title}</h1>
-        <span className="wl-muted">
-          {media.mediaType === "movie" ? "Movie" : "TV"} · {year(media.releaseDate)}
-          {media.rating > 0 && ` · ★ ${media.rating.toFixed(1)}`}
-        </span>
-        <p className="wl-hero__overview">{media.overview}</p>
-        <div className="wl-hero__actions">
-          <Button variant="primary" onClick={() => navigate(titlePath(media))}>
-            Details
-          </Button>
-          <Button variant="secondary" icon={entry ? "check" : "plus"} onClick={(e) => setAnchor(e.currentTarget)}>
-            {entry ? "In your library" : "Add to list"}
-          </Button>
+      <HeroBody key={`${media.mediaType}:${media.id}`} media={media} />
+      {slides.length > 1 && (
+        <div className="wl-hero__dots" role="tablist" aria-label="Slides">
+          {slides.map((m, i) => (
+            <button
+              key={`${m.mediaType}:${m.id}`}
+              type="button"
+              role="tab"
+              aria-selected={i === index % slides.length}
+              aria-label={m.title}
+              className="wl-hero__dot"
+              style={{ "--wl-dur": `${HERO_MS}ms` } as CSSProperties}
+              data-paused={paused || undefined}
+              onClick={() => setIndex(i)}
+            />
+          ))}
         </div>
+      )}
+    </section>
+  );
+}
+
+/** One backdrop; mounted only once it's the current slide or has been, then kept for instant returns. */
+function HeroImage({ src, active, eager }: { src: string; active: boolean; eager: boolean }) {
+  const [seen, setSeen] = useState(active);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (active) setSeen(true);
+  }, [active]);
+  if (!seen) return null;
+  return (
+    <img
+      className={`wl-hero__img${active && loaded ? " is-on" : ""}`}
+      src={src}
+      alt=""
+      decoding="async"
+      // @ts-expect-error: fetchpriority is valid HTML; React 18's types don't know it yet.
+      fetchpriority={eager ? "high" : "low"}
+      ref={(el) => el?.complete && el.naturalWidth > 0 && !loaded && setLoaded(true)}
+      onLoad={() => setLoaded(true)}
+    />
+  );
+}
+
+function HeroBody({ media }: { media: MediaSummary }) {
+  const { navigate } = useRouter();
+  const entry = useEntryMap().get(`${media.mediaType}:${media.id}`);
+  const details = useDetails(media.mediaType, media.id).data;
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [peek, setPeek] = useState(false);
+  const [trailer, setTrailer] = useState(false);
+  const facts = [
+    media.mediaType === "movie" ? "Movie" : "TV",
+    year(media.releaseDate),
+    details?.runtime ? (media.mediaType === "movie" ? fmtRuntime(details.runtime) : `${details.runtime} min episodes`) : null,
+    details?.genres.slice(0, 2).map((g) => g.name).join(", ") || null,
+  ].filter(Boolean);
+  return (
+    <div className="wl-hero__body">
+      <span className="cx-label wl-hero__kicker">Trending this week</span>
+      <h1 className="wl-hero__title">{media.title}</h1>
+      <span className="wl-hero__facts">
+        {media.rating > 0 && <span className="wl-score">★ {media.rating.toFixed(1)}</span>}
+        {facts.join(" · ")}
+      </span>
+      <p className="wl-hero__overview">{media.overview}</p>
+      <div className="wl-hero__actions">
+        <Button variant="primary" onClick={() => navigate(titlePath(media))}>
+          Details
+        </Button>
+        {details && details.videos.length > 0 && (
+          <Button variant="secondary" icon="play" onClick={() => setTrailer(true)}>
+            Trailer
+          </Button>
+        )}
+        <Button variant="secondary" icon={entry ? "check" : "plus"} aria-haspopup="menu" onClick={(e) => setAnchor(e.currentTarget)}>
+          {entry ? STATUS_LABELS[entry.status] : "Add"}
+        </Button>
+        <Button variant="ghost" icon="eye" aria-label={`Peek at ${media.title}`} title="Peek" onClick={() => setPeek(true)} />
       </div>
       {anchor && <QuickAddMenu media={media} entry={entry} anchor={anchor} onClose={() => setAnchor(null)} />}
-    </section>
+      {peek && <PeekModal media={media} onClose={() => setPeek(false)} />}
+      {trailer && details && <TrailerModal title={media.title} videos={details.videos} initial={details.trailerKey ?? undefined} onClose={() => setTrailer(false)} />}
+    </div>
   );
 }
 
@@ -359,11 +461,10 @@ function Home() {
   const watching = lib.data?.entries.filter(isContinuing).map(entryToMedia);
   const queue = useQueue().map(entryToMedia);
   const visible = useWatchedFilter()(trending.data?.results ?? []);
-  const hero = visible.find((m) => m.backdropPath) ?? visible[0];
   return (
     <Frame crumbs={["Watchlist"]} feed>
+      <Hero items={visible} loading={trending.isPending} />
       {queue.length > 0 && <MediaRow title="Up next" items={queue} to={`${BASE}/queue`} keepWatched />}
-      {hero && <Hero media={hero} />}
       {watching && watching.length > 0 && <MediaRow title="Continue watching" items={watching} to={`${BASE}/library?status=watching`} />}
       {upcoming.data && upcoming.data.length > 0 && (
         <section className="wl-row">
@@ -377,6 +478,7 @@ function Home() {
           </div>
         </section>
       )}
+      <TrailerRow />
       {hasLibrary && <MediaRow title="Recommended for you" items={recommended.data} loading={recommended.isPending} />}
       <MediaRow title="Trending" items={trending.data?.results} loading={trending.isPending} to={`${BASE}/movies?category=trending`} />
       <MediaRow title="Popular movies" items={popularMovies.data?.results} loading={popularMovies.isPending} to={`${BASE}/movies`} />

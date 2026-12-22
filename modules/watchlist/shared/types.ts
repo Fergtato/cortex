@@ -82,6 +82,11 @@ export interface MediaDetails extends MediaSummary {
   imdbId: string | null;
   cast: CastMember[];
   trailerKey: string | null;
+  /** YouTube trailers, teasers and clips, best first. */
+  videos: Video[];
+  keywords: Keyword[];
+  /** The film series it belongs to (movies only). */
+  collection: CollectionRef | null;
   recommendations: MediaSummary[];
   seasons: SeasonSummary[];
   numberOfEpisodes: number | null;
@@ -167,9 +172,28 @@ export interface WatchlistPrefs extends Record<string, unknown> {
   hideWatched: boolean;
   /** Leave titles already on your watchlist out of feeds and rows. */
   hideWatchlist?: boolean;
+  /** Poster size in grids. */
+  gridSize?: GridSize;
+  /** How the library sorts when the address doesn't say (a LIBRARY_SORTS key). */
+  defaultSort?: string;
+  /** Show where each title streams on library and list posters. */
+  streamBadges?: boolean;
 }
 
-export const DEFAULT_PREFS: WatchlistPrefs = { region: "", languages: ["en"], hideForeign: false, hideWatched: false, hideWatchlist: false };
+export type GridSize = "s" | "m" | "l";
+
+export const DEFAULT_PREFS: WatchlistPrefs = { region: "", languages: ["en"], hideForeign: false, hideWatched: false, hideWatchlist: false, gridSize: "m", defaultSort: "updated", streamBadges: false };
+
+/** Library sort orders (the comparators live in the web code). */
+export const LIBRARY_SORTS: { value: string; label: string }[] = [
+  { value: "updated", label: "Recently changed" },
+  { value: "added", label: "Date added" },
+  { value: "watched", label: "Last watched" },
+  { value: "title", label: "Title A–Z" },
+  { value: "release", label: "Release date" },
+  { value: "rating", label: "Your rating" },
+  { value: "runtime", label: "Shortest first" },
+];
 
 export const LANGUAGES: { code: string; name: string }[] = [
   { code: "en", name: "English" },
@@ -357,3 +381,74 @@ export interface WatchlistConfig {
 
 /** Is it anime? (Japanese animation: kept out of Movies/TV, shown on its own page.) */
 export const isAnime = (m: { genreIds: number[]; originalLanguage: string }) => m.genreIds.includes(16) && m.originalLanguage === "ja";
+
+/* ------------------------------------------- videos, keywords, collections */
+
+export interface Video {
+  /** YouTube video id. */
+  key: string;
+  name: string;
+  /** TMDB type: Trailer, Teaser, Clip, Featurette… */
+  type: string;
+  official: boolean;
+  /** ISO time or null. */
+  publishedAt: string | null;
+}
+
+export interface Keyword {
+  id: number;
+  name: string;
+}
+
+export interface CollectionRef {
+  id: number;
+  name: string;
+  posterPath: string | null;
+  backdropPath: string | null;
+}
+
+export interface CollectionDetails extends CollectionRef {
+  overview: string;
+  /** Films in release order (unreleased and undated last). */
+  parts: MediaSummary[];
+}
+
+/** A recently published trailer and its title, for "New trailers". */
+export interface TrailerItem {
+  media: MediaSummary;
+  video: Video;
+}
+
+/** Release dates and age rating in one region. Dates are YYYY-MM-DD. */
+export interface ReleaseInfo {
+  region: string;
+  theatrical: string | null;
+  digital: string | null;
+  physical: string | null;
+  certification: string | null;
+}
+
+/* ------------------------------------------------------ streaming status */
+
+/** Whether a title streams in a region (JustWatch data via TMDB), boiled down for badges and filters. */
+export interface Availability {
+  /** Subscription services, then free and ad-supported ones. */
+  stream: Provider[];
+  /** Only free or ad-supported services carry it. */
+  freeOnly: boolean;
+  /** Can be rented or bought digitally. */
+  rentOrBuy: boolean;
+}
+
+export function availabilityOf(p: Pick<WatchProviders, "stream" | "free" | "ads" | "rent" | "buy">): Availability {
+  const seen = new Set<number>();
+  const stream = [...p.stream, ...p.free, ...p.ads].filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
+  return { stream, freeOnly: !p.stream.length && stream.length > 0, rentOrBuy: p.rent.length + p.buy.length > 0 };
+}
+
+/** "Streaming on Netflix", "Streaming on Netflix +2", "Free on Pluto TV", "Not streaming in IE". */
+export function availabilityLabel(a: Availability, region: string): string {
+  if (!a.stream.length) return `Not streaming in ${region}`;
+  const more = a.stream.length > 1 ? ` +${a.stream.length - 1}` : "";
+  return `${a.freeOnly ? "Free on" : "Streaming on"} ${a.stream[0].name}${more}`;
+}

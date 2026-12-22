@@ -5,6 +5,7 @@ import "./watchlist.css";
 import { LANGUAGES, REGIONS } from "../shared/types";
 import { useConfig, usePrefs } from "./data";
 import { TmdbKeyForm } from "./views";
+import { DisplayPanel } from "./display-settings";
 
 /**
  * Settings → Watchlist. Everyone: their region, languages and what feeds
@@ -90,6 +91,7 @@ export function WatchlistSettings() {
             <p className="settings-muted">{c.configured ? "TMDB is connected. One key serves everyone on this Cortex." : "Ask an admin to add a TMDB key here."}</p>
           )}
         </Panel>
+        <DisplayPanel />
         {c?.isAdmin && (
           <Panel span={5} label="Default region">
             <div className="settings-stack">

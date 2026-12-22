@@ -1,8 +1,9 @@
-import { useDialog, useRouter } from "@cortex/core";
-import { BarChart, Button, Grid, Panel, RankedBars, Segmented, Stat } from "@cortex/ui";
-import { isAnime, isCaughtUp, STATUS_LABELS, type LibraryEntry, type MediaType, type TrackStatus, type TypeStats } from "../shared/types";
-import { BASE, entryToMedia, MediaGrid, Poster, titlePath } from "./components";
-import { libApi, useGenreNames, useLibMutation, useLibrary, useStats, useUpcoming } from "./data";
+import { useRouter } from "@cortex/core";
+import { BarChart, Button, Grid, Icon, Panel, RankedBars, Segmented, Stat } from "@cortex/ui";
+import { isAnime, isCaughtUp, LIBRARY_SORTS, STATUS_LABELS, type LibraryEntry, type MediaType, type TrackStatus, type TypeStats } from "../shared/types";
+import { BASE, entryToMedia, MediaGrid, titlePath } from "./components";
+import { useGenreNames, useLibrary, usePrefs, useStats, useUpcoming } from "./data";
+import { GridSizePref, SortSelect, StreamFilterSelect, useStreaming, type StreamFilter } from "./shelf";
 import { Frame, UpcomingCard } from "./views";
 
 const hours = (min: number) => (min >= 600 ? `${Math.round(min / 60)}` : (Math.round(min / 6) / 10).toString());
@@ -139,42 +140,51 @@ export function StatsPage() {
 type Shelf = "movie" | "tv" | "anime";
 
 const time = (s: string | null) => (s ? Date.parse(s) : 0);
-const SORTS = {
-  updated: { label: "Recently changed", cmp: (a: LibraryEntry, b: LibraryEntry) => time(b.updatedAt) - time(a.updatedAt) },
-  added: { label: "Date added", cmp: (a: LibraryEntry, b: LibraryEntry) => time(b.addedAt) - time(a.addedAt) },
-  watched: { label: "Last watched", cmp: (a: LibraryEntry, b: LibraryEntry) => time(b.lastWatchedAt) - time(a.lastWatchedAt) },
-  title: { label: "Title A–Z", cmp: (a: LibraryEntry, b: LibraryEntry) => a.title.localeCompare(b.title) },
-  release: { label: "Release date", cmp: (a: LibraryEntry, b: LibraryEntry) => (b.releaseDate || "").localeCompare(a.releaseDate || "") },
-  rating: { label: "Your rating", cmp: (a: LibraryEntry, b: LibraryEntry) => (b.rating ?? -1) - (a.rating ?? -1) },
-  runtime: { label: "Shortest first", cmp: (a: LibraryEntry, b: LibraryEntry) => a.runtime * (a.airedEpisodes ?? 1) - b.runtime * (b.airedEpisodes ?? 1) },
-} satisfies Record<string, { label: string; cmp: (a: LibraryEntry, b: LibraryEntry) => number }>;
-type SortKey = keyof typeof SORTS;
+/** Comparators for LIBRARY_SORTS (shared/types.ts lists them for Settings). */
+const SORTS: Record<string, (a: LibraryEntry, b: LibraryEntry) => number> = {
+  updated: (a, b) => time(b.updatedAt) - time(a.updatedAt),
+  added: (a, b) => time(b.addedAt) - time(a.addedAt),
+  watched: (a, b) => time(b.lastWatchedAt) - time(a.lastWatchedAt),
+  title: (a, b) => a.title.localeCompare(b.title),
+  release: (a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""),
+  rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
+  runtime: (a, b) => a.runtime * (a.airedEpisodes ?? 1) - b.runtime * (b.airedEpisodes ?? 1),
+};
 
 export function LibraryPage() {
   const { search, navigate } = useRouter();
-  const dialog = useDialog();
+  const { prefs } = usePrefs();
   const lib = useLibrary();
   const upcoming = useUpcoming();
   const params = new URLSearchParams(search);
+  const defaultSort = prefs.defaultSort && SORTS[prefs.defaultSort] ? prefs.defaultSort : "updated";
   const status = (params.get("status") as TrackStatus | null) ?? "watching";
-  const shelf = (params.get("type") as Shelf | null) ?? "movie";
-  const sort = (params.get("sort") as SortKey | null) ?? "updated";
-  const go = (next: { status?: string; type?: string; sort?: string }) => {
+  const entries = lib.data?.entries ?? [];
+  const onType = (t: Shelf) => entries.filter((e) => (t === "anime" ? isAnime(e) : e.mediaType === t && !isAnime(e)));
+  // Without an explicit type, open the first shelf that has something with this status.
+  const autoShelf = (["movie", "tv", "anime"] as Shelf[]).find((t) => onType(t).some((e) => e.status === status)) ?? "movie";
+  const shelf = (params.get("type") as Shelf | null) ?? autoShelf;
+  const sort = params.get("sort") && SORTS[params.get("sort")!] ? params.get("sort")! : defaultSort;
+  const stream = (params.get("stream") as StreamFilter | null) ?? "all";
+  const go = (next: { status?: string; type?: string; sort?: string; stream?: string }) => {
     const p = new URLSearchParams({ status: next.status ?? status });
     const t = next.type ?? shelf;
-    if (t !== "movie") p.set("type", t);
+    if (next.status === undefined || next.type !== undefined) p.set("type", t);
     const so = next.sort ?? sort;
-    if (so !== "updated") p.set("sort", so);
+    if (so !== defaultSort) p.set("sort", so);
+    const st = next.stream ?? stream;
+    if (st !== "all") p.set("stream", st);
     navigate(`${BASE}/library?${p}`, { replace: true });
   };
-  const createList = useLibMutation((name: string) => libApi.createList(name));
-  const entries = lib.data?.entries ?? [];
-  const onShelf = entries.filter((e) => (shelf === "anime" ? isAnime(e) : e.mediaType === shelf && !isAnime(e)));
+  const onShelf = onType(shelf);
   const byKey = new Map(entries.map((e) => [`${e.mediaType}:${e.tmdbId}`, e]));
-  const shelfEntries = onShelf.filter((e) => e.status === status).sort(SORTS[sort]?.cmp ?? SORTS.updated.cmp);
+  const shelfEntries = onShelf.filter((e) => e.status === status).sort(SORTS[sort] ?? SORTS.updated);
+  const streaming = useStreaming(shelfEntries.map(entryToMedia), stream);
+  const visible = new Set(streaming.items.map((m) => `${m.mediaType}:${m.id}`));
+  const shown = shelfEntries.filter((e) => visible.has(`${e.mediaType}:${e.tmdbId}`));
   // Watching: shows with every aired episode watched wait in their own section.
-  const caughtUp = status === "watching" ? shelfEntries.filter(isCaughtUp).map(entryToMedia) : [];
-  const shelfItems = (status === "watching" ? shelfEntries.filter((e) => !isCaughtUp(e)) : shelfEntries).map(entryToMedia);
+  const caughtUp = status === "watching" ? shown.filter(isCaughtUp).map(entryToMedia) : [];
+  const shelfItems = (status === "watching" ? shown.filter((e) => !isCaughtUp(e)) : shown).map(entryToMedia);
   const subtitle = (m: { mediaType: string; id: number; releaseDate: string }) => {
     const e = byKey.get(`${m.mediaType}:${m.id}`);
     if (!e) return undefined;
@@ -185,6 +195,23 @@ export function LibraryPage() {
     return bits.join(" · ");
   };
   const counts = (s: TrackStatus) => onShelf.filter((e) => e.status === s).length;
+  const emptyText =
+    stream !== "all" && shelfEntries.length
+      ? stream === "on"
+        ? `Nothing on this shelf is streaming in ${streaming.region}.`
+        : `Everything on this shelf is streaming in ${streaming.region}.`
+      : caughtUp.length
+        ? "You're up to date with everything you're watching."
+        : (
+            <div className="wl-blank">
+              <Icon name={status === "completed" ? "check" : status === "watching" ? "play" : "bookmark"} size={20} />
+              <strong>Nothing on your {STATUS_LABELS[status].toLowerCase()} shelf yet</strong>
+              <p>{status === "watchlist" ? "Use the status buttons on any poster or title page to save things for later." : "Titles you mark from a poster or title page land here."}</p>
+              <Button size="sm" variant="secondary" icon="pulse" onClick={() => navigate(`${BASE}/discover`)}>
+                Discover something
+              </Button>
+            </div>
+          );
 
   return (
     <Frame
@@ -196,11 +223,13 @@ export function LibraryPage() {
       }
     >
       <section className="wl-section">
-        <header className="wl-row__head">
+        <div className="wl-shelfbar">
           <Segmented
             size="sm"
             aria-label="Status"
-            options={(["watching", "watchlist", "completed", "dropped"] as TrackStatus[]).filter((s) => s !== "dropped" || counts(s) > 0 || status === "dropped").map((s) => ({ value: s, label: `${STATUS_LABELS[s]} ${counts(s)}` }))}
+            options={(["watching", "watchlist", "completed", "dropped"] as TrackStatus[])
+              .filter((s) => s !== "dropped" || counts(s) > 0 || status === "dropped")
+              .map((s) => ({ value: s, label: <>{STATUS_LABELS[s]} <span className="wl-seg-count">{counts(s)}</span></> }))}
             value={status}
             onChange={(v) => go({ status: v })}
           />
@@ -215,68 +244,26 @@ export function LibraryPage() {
             value={shelf}
             onChange={(v) => go({ type: v })}
           />
-          <label className="wl-sort">
-            <span className="cx-label">Sort</span>
-            <select className="wl-select" value={sort} onChange={(e) => go({ sort: e.target.value })} aria-label="Sort">
-              {(Object.keys(SORTS) as SortKey[]).map((k) => (
-                <option key={k} value={k}>
-                  {SORTS[k].label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </header>
-        <MediaGrid
-          items={shelfItems}
-          subtitle={subtitle}
-          keepWatched
-          empty={caughtUp.length ? "You're up to date with everything you're watching." : `Nothing on your ${STATUS_LABELS[status].toLowerCase()} shelf yet.`}
-        />
+          <span className="wl-shelfbar__end">
+            <SortSelect value={sort} options={LIBRARY_SORTS} onChange={(v) => go({ sort: v })} />
+            <StreamFilterSelect value={stream} onChange={(v) => go({ stream: v })} region={streaming.region} />
+            <GridSizePref />
+          </span>
+        </div>
+        <MediaGrid items={shelfItems} subtitle={subtitle} corner={streaming.corner} loading={!lib.data || streaming.loading} keepWatched empty={emptyText} />
       </section>
 
       {caughtUp.length > 0 && (
         <section className="wl-section">
           <header className="wl-row__head">
-            <h2 className="cx-label">Caught up · {caughtUp.length}</h2>
+            <h2 className="cx-label">
+              Caught up<span className="wl-row__meta">{caughtUp.length}</span>
+            </h2>
             <span className="wl-muted wl-small wl-caught__hint">Every aired episode watched. Waiting for new ones.</span>
           </header>
-          <MediaGrid items={caughtUp} subtitle={subtitle} keepWatched />
+          <MediaGrid items={caughtUp} subtitle={subtitle} corner={streaming.corner} keepWatched />
         </section>
       )}
-
-      <section className="wl-section">
-        <header className="wl-row__head">
-          <h2 className="cx-label">Your lists</h2>
-          <Button
-            size="sm"
-            variant="ghost"
-            icon="plus"
-            onClick={async () => {
-              const name = await dialog.prompt("New list");
-              if (name?.trim()) createList.mutate(name.trim());
-            }}
-          >
-            New list
-          </Button>
-        </header>
-        {lib.data?.lists.length ? (
-          <div className="wl-lists">
-            {lib.data.lists.map((l) => (
-              <button key={l.id} type="button" className="wl-listcard" onClick={() => navigate(`${BASE}/lists/${l.id}`)}>
-                <span className="wl-listcard__posters">
-                  {l.items.slice(0, 4).map((i) => (
-                    <Poster key={`${i.mediaType}:${i.tmdbId}`} path={i.posterPath} title={i.title} size="w185" />
-                  ))}
-                </span>
-                <span className="wl-listcard__name">{l.name}</span>
-                <span className="wl-muted wl-small">{l.items.length} titles</span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="wl-empty">No lists yet. Use the ⋯ button on any poster to start one.</p>
-        )}
-      </section>
 
       {upcoming.data && upcoming.data.length > 0 && (
         <section className="wl-section">
@@ -290,51 +277,6 @@ export function LibraryPage() {
           </div>
         </section>
       )}
-    </Frame>
-  );
-}
-
-export function ListPage({ id }: { id: string }) {
-  const { navigate } = useRouter();
-  const dialog = useDialog();
-  const lib = useLibrary();
-  const list = lib.data?.lists.find((l) => l.id === id);
-  const rename = useLibMutation((name: string) => libApi.renameList(id, name));
-  const del = useLibMutation(() => libApi.deleteList(id));
-  if (!lib.data) return <Frame crumbs={["Watchlist", "Lists"]}>{null}</Frame>;
-  if (!list) return <Frame crumbs={["Watchlist", "Lists"]} title="List not found">{null}</Frame>;
-  return (
-    <Frame
-      crumbs={["Watchlist", { label: "Lists", to: "/watchlist/library" }, list.name]}
-      title={list.name}
-      subtitle={`${list.items.length} titles`}
-      actions={
-        <>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={async () => {
-              const name = await dialog.prompt("Rename list", list.name);
-              if (name?.trim()) rename.mutate(name.trim());
-            }}
-          >
-            Rename
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={async () => {
-              if (await dialog.confirm(`Delete the list "${list.name}"? The titles stay in your library.`, { confirmLabel: "Delete", danger: true })) {
-                del.mutate(undefined, { onSuccess: () => navigate(`${BASE}/library`) });
-              }
-            }}
-          >
-            Delete list
-          </Button>
-        </>
-      }
-    >
-      <MediaGrid items={list.items.map(entryToMedia)} keepWatched empty="This list is empty. Use the ⋯ button on any poster to add to it." />
     </Frame>
   );
 }
