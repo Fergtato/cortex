@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { PageFrame, useRouter, type ModuleViewProps } from "@cortex/core";
 import { Sidebar, type SidebarSection } from "@cortex/ui";
 import { authClient } from "../auth";
@@ -18,6 +18,12 @@ import { TrashSettings } from "./TrashSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
 import { ModuleSettings } from "./ModuleSettings";
 import { UserSettingsPanel } from "./UsersSettings";
+
+function Redirect({ to }: { to: string }) {
+  const { navigate } = useRouter();
+  useEffect(() => navigate(to, { replace: true }), [navigate, to]);
+  return null;
+}
 
 function useIsAdmin(): boolean {
   const session = authClient.useSession();
@@ -58,7 +64,7 @@ export function SettingsSidebar({ subpath }: ModuleViewProps) {
     <Sidebar
       title="Settings"
       sections={sections}
-      active={subpath}
+      active={subpath.startsWith("/connections") ? "/connections" : subpath}
       onSelect={(id) => navigate(id === "/" ? "/settings" : `/settings${id}`)}
     />
   );
@@ -68,6 +74,9 @@ export function SettingsPage({ subpath }: ModuleViewProps) {
   const admin = useIsAdmin();
   const mod = MODULE_SECTIONS.find((s) => s.path === subpath);
   if (mod) return <mod.Component />;
+  if (subpath === "/connections" || subpath.startsWith("/connections/")) return <ConnectionsSettings subpath={subpath} />;
+  // Media servers used to be a Watchlist settings page.
+  if (subpath === "/watchlist/media-servers") return <Redirect to="/settings/connections?category=media" />;
   switch (subpath) {
     case "/modules":
       return <ModuleSettings />;
@@ -75,8 +84,6 @@ export function SettingsPage({ subpath }: ModuleViewProps) {
       return <AccountSettings />;
     case "/ai":
       return <AiSettings />;
-    case "/connections":
-      return <ConnectionsSettings />;
     case "/backup":
       return <BackupSettings />;
     case "/trash":

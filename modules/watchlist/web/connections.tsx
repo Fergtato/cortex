@@ -1,15 +1,19 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, PageFrame, useDialog, useRouter } from "@cortex/core";
+import { useQueryClient } from "@tanstack/react-query";
+import { api, useDialog, useRouter } from "@cortex/core";
 import { Badge, Button, Grid, Input, Panel, Segmented, Toggle } from "@cortex/ui";
-import { JELLYFIN_INTERVALS, type JellyfinInfo, type SeerrInfo } from "../shared/integrations";
+import { JELLYFIN_INTERVALS, type IntegrationsState, type JellyfinInfo, type SeerrInfo } from "../shared/integrations";
+import { useConfig } from "./data";
+import { TmdbKeyForm } from "./tmdbkey";
 import { TaskMeter } from "./task";
 import { ago, errorMessage, useIntegrations, useRefreshIntegrations } from "./media";
 import "./watchlist.css";
 import "./integrations.css";
 
 /*
- * Settings → Watchlist → Media servers: Seerr (request what you add),
- * Jellyfin (sync what you watch) and the Plex import. Keys are write-only:
+ * Watchlist's pages in Settings → Connections: TMDB (the instance key),
+ * Seerr (request what you add), Jellyfin (sync what you watch) and the Plex
+ * import. Keys are write-only:
  * an empty key field keeps the stored one.
  */
 
@@ -37,60 +41,140 @@ function Status({ on, children }: { on: boolean; children?: ReactNode }) {
 
 const INTERVAL_LABEL: Record<number, string> = { 15: "15 min", 60: "Hourly", 360: "6 h", 1440: "Daily" };
 
-export function MediaServersSettings() {
+/** Loading, error and demo states shared by the media-server pages; renders `children` once the state is in. */
+function MediaGate({ label, children }: { label: string; children: (s: IntegrationsState) => ReactNode }) {
   const q = useIntegrations({ poll: true });
-  const { navigate } = useRouter();
   const s = q.data;
+  if (q.isError)
+    return (
+      <Grid>
+        <Panel span={8} label={label}>
+          <p className="settings-muted wl-error">{errorMessage(q.error)}</p>
+        </Panel>
+      </Grid>
+    );
+  if (!s)
+    return (
+      <Grid>
+        <Panel span={8} label={label}>
+          <p className="settings-muted">Loading…</p>
+        </Panel>
+      </Grid>
+    );
+  if (!s.allowed)
+    return (
+      <Grid>
+        <Panel span={8} label={label}>
+          <p className="settings-muted">The demo account can't connect media servers.</p>
+        </Panel>
+      </Grid>
+    );
+  return <Grid>{children(s)}</Grid>;
+}
+
+/** Settings → Connections → Seerr. */
+export function SeerrConnection() {
   return (
-    <PageFrame crumbs={["Settings", "Media servers"]} title="Media servers" subtitle="Request what you add on Seerr, and keep Watchlist in step with what you watch on Jellyfin or Plex.">
-      {q.isError ? (
-        <Grid>
-          <Panel span={12} label="Media servers">
-            <p className="settings-muted wl-error">{errorMessage(q.error)}</p>
-          </Panel>
-        </Grid>
-      ) : !s ? (
-        <Grid>
-          <Panel span={6} label="Seerr">
-            <p className="settings-muted">Loading…</p>
-          </Panel>
-          <Panel span={6} label="Jellyfin">
-            <p className="settings-muted">Loading…</p>
-          </Panel>
-        </Grid>
-      ) : !s.allowed ? (
-        <Grid>
-          <Panel span={12} label="Media servers">
-            <p className="settings-muted">The demo account can't connect media servers.</p>
-          </Panel>
-        </Grid>
-      ) : (
-        <Grid>
-          <Panel span={6} label="Seerr" meta="Jellyseerr · Overseerr">
-            <SeerrCard info={s.seerr} />
-          </Panel>
-          <Panel span={6} label="Jellyfin">
-            <JellyfinCard info={s.jellyfin} />
-          </Panel>
-          <Panel span={12} label="Plex">
-            <div className="wl-conn">
-              <div className="wl-conn__status">
-                <Badge tone="neutral">Manual import</Badge>
-                <span className="wl-muted">{s.plex ? `Last import ${ago(s.plex.lastImportAt)} from ${s.plex.serverName || "Plex"}: ${s.plex.movies} movies, ${s.plex.episodes} episodes` : "No import yet"}</span>
-              </div>
+    <MediaGate label="Seerr">
+      {(s) => (
+        <Panel span={8} label="Seerr" meta="Jellyseerr · Overseerr">
+          <SeerrCard info={s.seerr} />
+        </Panel>
+      )}
+    </MediaGate>
+  );
+}
+
+/** Settings → Connections → Jellyfin. */
+export function JellyfinConnection() {
+  return (
+    <MediaGate label="Jellyfin">
+      {(s) => (
+        <Panel span={8} label="Jellyfin">
+          <JellyfinCard info={s.jellyfin} />
+        </Panel>
+      )}
+    </MediaGate>
+  );
+}
+
+/** Settings → Connections → Plex: a manual import, since Cortex never keeps the Plex sign-in. */
+export function PlexConnection() {
+  const { navigate } = useRouter();
+  return (
+    <MediaGate label="Plex">
+      {(s) => (
+        <Panel span={8} label="Plex">
+          <div className="wl-conn">
+            <div className="wl-conn__status">
+              <Badge tone="neutral">Manual import</Badge>
+              <span className="wl-muted">{s.plex ? `Last import ${ago(s.plex.lastImportAt)} from ${s.plex.serverName || "Plex"}: ${s.plex.movies} movies, ${s.plex.episodes} episodes` : "No import yet"}</span>
+            </div>
+            <p className="settings-muted">
+              Plex is a manual import: reading Plex needs your Plex sign-in, and Cortex never stores it, so it can't check Plex in the background. Run the import again any time; nothing is added twice. Works on a friend's server too, without Plex Pass.
+            </p>
+            <div>
+              <Button variant="secondary" iconRight="arrow-up-right" onClick={() => navigate("/watchlist/import")}>
+                {s.plex ? "Import again" : "Import from Plex"}
+              </Button>
+            </div>
+          </div>
+        </Panel>
+      )}
+    </MediaGate>
+  );
+}
+
+/** Settings → Connections → TMDB: the instance's key (admins), and the attribution TMDB's terms ask for. */
+export function TmdbConnection() {
+  const qc = useQueryClient();
+  const config = useConfig();
+  const c = config.data;
+  const remove = async () => {
+    await api("/watchlist/config", { method: "PUT", json: { apiKey: "" } });
+    await qc.invalidateQueries({ queryKey: ["watchlist"] });
+  };
+  return (
+    <Grid>
+      <Panel span={8} label="TMDB key" meta={c ? (c.configured ? "Connected" : "Not set") : undefined}>
+        {!c ? (
+          <p className="settings-muted">Loading…</p>
+        ) : c.fromEnv ? (
+          <p className="settings-muted">The key is set by the server's TMDB_API_KEY environment variable.</p>
+        ) : c.canConfigure ? (
+          <div className="wl-setup">
+            {c.configured ? (
               <p className="settings-muted">
-                Plex is a manual import: reading Plex needs your Plex sign-in, and Cortex never stores it, so it can't check Plex in the background. Run the import again any time; nothing is added twice. Works on a friend's server too, without Plex Pass.
+                <Badge tone="positive">Key saved</Badge> Paste a new key to replace it.
               </p>
+            ) : (
+              <ol className="wl-steps">
+                <li>
+                  Create a free account at <a href="https://www.themoviedb.org/signup" target="_blank" rel="noreferrer">themoviedb.org</a>.
+                </li>
+                <li>
+                  Open <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">Settings → API</a> and copy the <strong>API Read Access Token</strong> (or the API key).
+                </li>
+                <li>Paste it below. One key serves everyone on this Cortex.</li>
+              </ol>
+            )}
+            <TmdbKeyForm />
+            {c.configured && (
               <div>
-                <Button variant="secondary" iconRight="arrow-up-right" onClick={() => navigate("/watchlist/import")}>
-                  {s.plex ? "Import again" : "Import from Plex"}
+                <Button size="sm" variant="ghost" onClick={() => void remove()}>
+                  Remove key
                 </Button>
               </div>
-            </div>
-          </Panel>
-        </Grid>
-      )}
-    </PageFrame>
+            )}
+          </div>
+        ) : (
+          <p className="settings-muted">{c.configured ? "TMDB is connected. One key serves everyone on this Cortex." : "Ask an admin to add a TMDB key here."}</p>
+        )}
+      </Panel>
+      <Panel span={4} label="About TMDB">
+        <p className="wl-help">Watchlist uses TMDB for titles, posters and episode data. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      </Panel>
+    </Grid>
   );
 }
 

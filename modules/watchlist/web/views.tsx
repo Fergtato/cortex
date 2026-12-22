@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { api, PageFrame, useRouter, type Crumb, type ModuleViewProps } from "@cortex/core";
+import { PageFrame, useRouter, type Crumb, type ModuleViewProps } from "@cortex/core";
 import { dateLocale, Button, Grid, Icon, Input, Panel, Sidebar } from "@cortex/ui";
-import { useQueryClient } from "@tanstack/react-query";
 import "./watchlist.css";
 import { isContinuing, LANGUAGES, STATUS_LABELS, type MediaSummary } from "../shared/types";
 import { BASE, entryToMedia, MediaRow, PeekModal, Popover, QuickAddMenu, titlePath, useImg, year } from "./components";
@@ -18,6 +17,8 @@ import { ImportPage } from "./import";
 import { LibraryPage, StatsPage } from "./library";
 import { PersonPage } from "./person";
 import { QueuePage } from "./queue";
+import { TmdbKeyForm } from "./tmdbkey";
+export { TmdbKeyForm };
 
 const NAV = [
   { id: "/", label: "Home", icon: "home" as const },
@@ -261,40 +262,6 @@ export function WatchlistPage({ subpath }: ModuleViewProps) {
 
 /* ------------------------------------------------------------------ setup */
 
-export function TmdbKeyForm({ onSaved }: { onSaved?: () => void }) {
-  const qc = useQueryClient();
-  const [key, setKey] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <form
-      className="wl-form"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        setError(null);
-        try {
-          await api("/watchlist/config", { method: "PUT", json: { apiKey: key.trim() } });
-          await qc.invalidateQueries({ queryKey: ["watchlist"] });
-          setKey("");
-          onSaved?.();
-        } catch (err) {
-          setError((err as Error).message);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <Input label="TMDB API key or read access token" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} invalid={!!error} hint={error ?? "Stored encrypted on this server. It's never sent to browsers."} />
-      <div>
-        <Button type="submit" variant="primary" disabled={!key.trim() || busy}>
-          {busy ? "Checking…" : "Save key"}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 function Setup({ canConfigure }: { canConfigure: boolean }) {
   return (
     <PageFrame crumbs={["Watchlist", "Set up"]} title="Set up Watchlist" subtitle="Watchlist uses The Movie Database (TMDB) for titles, posters and episode data.">
@@ -314,7 +281,7 @@ function Setup({ canConfigure }: { canConfigure: boolean }) {
               <TmdbKeyForm />
             </div>
           ) : (
-            <p className="wl-help">Ask the person who runs this Cortex to add a TMDB key in Settings, Watchlist.</p>
+            <p className="wl-help">Ask the person who runs this Cortex to add a TMDB key in Settings → Connections.</p>
           )}
         </Panel>
         <Panel span={5} label="About TMDB">

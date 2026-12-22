@@ -1,18 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { api, PageFrame } from "@cortex/core";
-import { Badge, Button, Grid, Panel, Toggle } from "@cortex/ui";
+import { api, PageFrame, useRouter } from "@cortex/core";
+import { Button, Grid, Panel, Toggle } from "@cortex/ui";
 import "./watchlist.css";
 import { LANGUAGES, REGIONS } from "../shared/types";
 import { useConfig, usePrefs } from "./data";
-import { TmdbKeyForm } from "./views";
 import { DisplayPanel } from "./display-settings";
 
 /**
  * Settings → Watchlist. Everyone: their region, languages and what feeds
- * hide. Admins: the instance's TMDB key and default region.
+ * hide. Admins: the default region. The TMDB key and media servers are in
+ * Settings → Connections.
  */
 export function WatchlistSettings() {
   const qc = useQueryClient();
+  const { navigate } = useRouter();
   const config = useConfig();
   const c = config.data;
   const { prefs, setPrefs, loaded } = usePrefs();
@@ -26,7 +27,7 @@ export function WatchlistSettings() {
   };
   const defaultName = REGIONS.find((r) => r.code === c?.region)?.name ?? c?.region ?? "";
   return (
-    <PageFrame crumbs={["Settings", "Watchlist"]} title="Watchlist" subtitle="Your region and languages, and this Cortex's TMDB connection.">
+    <PageFrame crumbs={["Settings", "Watchlist"]} title="Watchlist" subtitle="Your region, languages and how titles are shown.">
       <Grid>
         <Panel span={7} label="Your feed">
           <div className="settings-stack">
@@ -68,28 +69,15 @@ export function WatchlistSettings() {
             <Toggle checked={!!prefs.hideWatchlist} disabled={!loaded} onChange={(v) => setPrefs({ hideWatchlist: v })} label="Hide titles on your watchlist from feeds and rows" />
           </div>
         </Panel>
-        <Panel span={5} label="TMDB key" meta={c ? (c.configured ? "Connected" : "Not set") : undefined}>
-          {!c ? null : c.fromEnv ? (
-            <p className="settings-muted">The key is set by the server's TMDB_API_KEY environment variable.</p>
-          ) : c.canConfigure ? (
-            <div className="settings-stack">
-              {c.configured && (
-                <p className="settings-muted">
-                  <Badge tone="positive">Key saved</Badge> Paste a new key to replace it.
-                </p>
-              )}
-              <TmdbKeyForm />
-              {c.configured && (
-                <div>
-                  <Button size="sm" variant="ghost" onClick={() => save({ apiKey: "" })}>
-                    Remove key
-                  </Button>
-                </div>
-              )}
+        <Panel span={5} label="Connections" meta={c ? (c.configured ? "TMDB connected" : "TMDB not set") : undefined}>
+          <div className="settings-stack">
+            <p className="settings-muted">The TMDB key and media servers (Jellyfin, Plex, Seerr) live in Settings → Connections.</p>
+            <div>
+              <Button size="sm" variant="secondary" iconRight="arrow-up-right" onClick={() => navigate("/settings/connections?category=media")}>
+                Open Connections
+              </Button>
             </div>
-          ) : (
-            <p className="settings-muted">{c.configured ? "TMDB is connected. One key serves everyone on this Cortex." : "Ask an admin to add a TMDB key here."}</p>
-          )}
+          </div>
         </Panel>
         <DisplayPanel />
         {c?.isAdmin && (

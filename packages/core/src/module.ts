@@ -163,6 +163,40 @@ export interface ActionDef<I = any, O = any> {
   useRun: () => (input: I) => Promise<O>;
 }
 
+/** Groups in Settings → Connections. */
+export type ConnectionCategory = "media" | "productivity" | "calendar" | "email" | "smart-home" | "health" | "finance" | "server" | "notify" | "social" | "ai" | "developer";
+
+export interface ConnectionStatus {
+  connected: boolean;
+  /** A short line under the name, e.g. "Syncing hourly" or a last error. */
+  detail?: string;
+  /** Something needs attention (a failing sync). */
+  problem?: boolean;
+}
+
+/**
+ * Something outside Cortex that Cortex talks to (Jellyfin, a TMDB key), shown
+ * in Settings → Connections. `Component` is its setup page at
+ * `/settings/connections/<id>`; `to` instead links to a page elsewhere.
+ * `useStatus` is a hook: keep it light (it runs on the library page) and
+ * return undefined while loading.
+ */
+export interface ConnectionDef {
+  /** Namespaced, e.g. "watchlist.jellyfin". Stable: it's in the URL. */
+  id: string;
+  name: string;
+  category: ConnectionCategory;
+  /** One line: what connecting it does. */
+  description: string;
+  icon: IconName;
+  keywords?: string[];
+  useStatus?: () => ConnectionStatus | undefined;
+  Component?: ComponentType;
+  to?: string;
+  /** Only admins can set it up (an instance-wide key); others see its status. */
+  adminOnly?: boolean;
+}
+
 /**
  * The web half of a Cortex module. The shell reads the registry of these to
  * build the app rail, route `/<id>/…` to `Page`, and fill the widget picker.
@@ -191,6 +225,8 @@ export interface CortexModule {
    * widgets can read it. Keep it cheap: it mounts even if the module is off.
    */
   Provider?: ComponentType<{ children: ReactNode }>;
+  /** External services this module connects to, listed in Settings → Connections. */
+  connections?: ConnectionDef[];
   /** Sections this module adds to Settings, at `/settings/<module id>/<section id>`. */
   settings?: ModuleSettingsSection[];
   /** Hidden modules are registered but not on the rail (e.g. still being built). */

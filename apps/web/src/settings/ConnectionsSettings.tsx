@@ -1,208 +1,241 @@
-import { useState } from "react";
-import {
-  deleteConnection,
-  newId,
-  PageFrame,
-  proxyFetch,
-  saveConnection,
-  useConnections,
-  useDialog,
-  type ApiConnection,
-  type ConnectionAuth,
-} from "@cortex/core";
-import { Badge, Button, EmptyState, Grid, Input, Panel, Segmented } from "@cortex/ui";
+import { useDeferredValue } from "react";
+import { PageFrame, useAiStatus, useConnections, useRouter, useSettings, type ConnectionDef, type ConnectionStatus } from "@cortex/core";
+import { Badge, EmptyState, Icon } from "@cortex/ui";
+import { MODULES } from "../modules";
+import { CATEGORIES, COMING_SOON, type ComingSoon } from "./connections/catalogue";
+import { WebApiConnection } from "./connections/WebApi";
 
-/** Presets only prefill the form; every connection has the same generic shape. */
-const PRESETS: { key: string; label: string; name: string; baseUrl: string; auth: ConnectionAuth; authKey: string }[] = [
-  { key: "custom", label: "Custom", name: "", baseUrl: "", auth: "bearer", authKey: "" },
-  { key: "homey", label: "Homey Pro", name: "Homey", baseUrl: "http://homey.local/api/manager", auth: "bearer", authKey: "" },
-  // Docker's unix socket isn't reachable over HTTP; run a docker-socket-proxy container and point at it.
-  { key: "docker", label: "Docker", name: "Docker", baseUrl: "http://docker-socket-proxy:2375", auth: "none", authKey: "" },
+/*
+ * Settings → Connections: everything outside Cortex that Cortex talks to,
+ * as one library. Live entries come from the shell (Web API, AI) and from
+ * modules (`CortexModule.connections`); the rest of the catalogue is marked
+ * Coming soon. Each live entry has its own page at /settings/connections/<id>.
+ * Search and the category are kept in the address.
+ */
+
+const BASE = "/settings/connections";
+
+const SHELL: ConnectionDef[] = [
+  {
+    id: "web-api",
+    name: "Web API",
+    category: "developer",
+    icon: "code",
+    description: "Any HTTP API, for API widgets on your dashboards. Presets for Docker and Homey.",
+    keywords: ["http", "rest", "json", "proxy", "docker", "homey", "custom"],
+    Component: WebApiConnection,
+    useStatus: (): ConnectionStatus | undefined => {
+      const { connections, loading } = useConnections();
+      if (loading) return undefined;
+      return { connected: connections.length > 0, detail: connections.length ? `${connections.length} API${connections.length === 1 ? "" : "s"}` : undefined };
+    },
+  },
+  {
+    id: "ai",
+    name: "AI providers",
+    category: "ai",
+    icon: "sparkle",
+    description: "Claude, OpenAI, Gemini, OpenRouter or a local model, for AI features across Cortex.",
+    keywords: ["anthropic", "claude", "openai", "gpt", "gemini", "ollama", "lm studio", "llm"],
+    to: "/settings/ai",
+    useStatus: (): ConnectionStatus | undefined => {
+      const d = useAiStatus().data;
+      return d && { connected: d.available, detail: d.connection ? `${d.connection.name}${d.connection.shared ? ", shared" : ""}` : undefined };
+    },
+  },
 ];
 
-const AUTH_OPTIONS: { value: ConnectionAuth; label: string }[] = [
-  { value: "none", label: "None" },
-  { value: "bearer", label: "Bearer" },
-  { value: "header", label: "Header" },
-  { value: "query", label: "Query" },
-];
+type Live = ConnectionDef & { moduleId?: string };
+/** Fixed for the life of the app, so calling each `useStatus` in this order is a stable hook order. */
+const LIVE: Live[] = [...SHELL, ...MODULES.flatMap((m) => (m.connections ?? []).map((c) => ({ ...c, moduleId: m.id })))];
 
-interface Draft {
-  id: string;
-  name: string;
-  baseUrl: string;
-  auth: ConnectionAuth;
-  authKey: string;
-  token: string;
-  hasToken: boolean;
-  isNew: boolean;
+type Entry = { live: Live; status: ConnectionStatus | undefined } | { soon: ComingSoon };
+const nameOf = (e: Entry) => ("live" in e ? e.live.name : e.soon.name);
+const catOf = (e: Entry) => ("live" in e ? e.live.category : e.soon.category);
+
+function matches(e: Entry, q: string): boolean {
+  if (!q) return true;
+  const d = "live" in e ? e.live : e.soon;
+  const cat = CATEGORIES.find((c) => c.id === d.category)?.label ?? "";
+  return [d.name, d.description, cat, ...(d.keywords ?? [])].some((t) => t.toLowerCase().includes(q));
 }
 
-const blank = (): Draft => ({ id: newId(), name: "", baseUrl: "", auth: "bearer", authKey: "", token: "", hasToken: false, isNew: true });
+function StatusMark({ status, soon }: { status?: ConnectionStatus; soon?: boolean }) {
+  if (soon) return <span className="cn-soon">Coming soon</span>;
+  if (!status) return <span className="cn-wait" aria-label="Checking" />;
+  if (status.problem)
+    return (
+      <Badge tone="negative" dot>
+        Needs a look
+      </Badge>
+    );
+  if (status.connected)
+    return (
+      <Badge tone="positive" dot>
+        Connected
+      </Badge>
+    );
+  return (
+    <span className="cn-setup">
+      Set up <Icon name="chevron-right" size={12} />
+    </span>
+  );
+}
 
-/** Settings → Connections: external APIs that dashboard widgets can call through the server. */
-export function ConnectionsSettings() {
-  const { connections, error, refresh } = useConnections();
-  const dialog = useDialog();
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [tests, setTests] = useState<Record<string, { ok: boolean; text: string }>>({});
+function Row({ entry, onOpen }: { entry: Entry; onOpen: (d: Live) => void }) {
+  if ("soon" in entry) {
+    const s = entry.soon;
+    return (
+      <li className="cn-row is-soon" aria-label={`${s.name}, coming soon`}>
+        <span className="cn-row__tile">
+          <Icon name={s.icon} size={16} />
+        </span>
+        <span className="cn-row__text">
+          <span className="cn-row__name">{s.name}</span>
+          <span className="cn-row__desc">{s.description}</span>
+        </span>
+        <StatusMark soon />
+      </li>
+    );
+  }
+  const { live: d, status } = entry;
+  return (
+    <li>
+      <button type="button" className={`cn-row${status?.connected ? " is-on" : ""}`} onClick={() => onOpen(d)}>
+        <span className="cn-row__tile">
+          <Icon name={d.icon} size={16} />
+        </span>
+        <span className="cn-row__text">
+          <span className="cn-row__name">
+            {d.name}
+            {status?.detail && <span className={`cn-row__detail${status.problem ? " is-bad" : ""}`}>{status.detail}</span>}
+          </span>
+          <span className="cn-row__desc">{d.description}</span>
+        </span>
+        <StatusMark status={status} />
+      </button>
+    </li>
+  );
+}
 
-  const edit = (c: ApiConnection) =>
-    setDraft({ id: c.id, name: c.name, baseUrl: c.baseUrl, auth: c.auth, authKey: c.authKey, token: "", hasToken: c.hasToken, isNew: false });
+function useEntries(): { live: { live: Live; status: ConnectionStatus | undefined }[]; all: Entry[] } {
+  const { settings } = useSettings();
+  // One hook call per entry, in LIVE's fixed order (see LIVE).
+  const statuses = LIVE.map((d) => d.useStatus?.());
+  const live = LIVE.map((d, i) => ({ live: d, status: statuses[i] })).filter(({ live: d }) => !d.moduleId || !settings.disabledModules.includes(d.moduleId));
+  return { live, all: [...live, ...COMING_SOON.map((soon) => ({ soon }))] };
+}
 
-  const save = async () => {
-    if (!draft) return;
-    setSaveError(null);
-    try {
-      await saveConnection({
-        id: draft.id,
-        name: draft.name,
-        baseUrl: draft.baseUrl,
-        auth: draft.auth,
-        authKey: draft.authKey,
-        // An empty field on an existing connection keeps its stored token.
-        ...(draft.token || draft.isNew || draft.auth === "none" ? { token: draft.auth === "none" ? "" : draft.token } : {}),
-      });
-      setDraft(null);
-      await refresh();
-    } catch (e) {
-      setSaveError((e as Error).message);
-    }
+function Library() {
+  const { search, navigate } = useRouter();
+  const params = new URLSearchParams(search);
+  const category = params.get("category") ?? "";
+  const qRaw = params.get("q") ?? "";
+  const q = useDeferredValue(qRaw.trim().toLowerCase());
+  const { live, all } = useEntries();
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(search);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    const s = next.toString();
+    navigate(`${BASE}${s ? `?${s}` : ""}`, { replace: true });
   };
+  const open = (d: Live) => navigate(d.to ?? `${BASE}/${d.id}`);
 
-  const remove = async (c: ApiConnection) => {
-    if (!(await dialog.confirm(`Delete the connection "${c.name}"? Widgets using it stop updating.`, { confirmLabel: "Delete", danger: true }))) return;
-    await deleteConnection(c.id);
-    await refresh();
-  };
-
-  const test = async (c: ApiConnection) => {
-    setTests((t) => ({ ...t, [c.id]: { ok: true, text: "Testing…" } }));
-    try {
-      const res = await proxyFetch(c.id, "");
-      const body = await res.text();
-      let msg = `HTTP ${res.status}`;
-      if (!res.ok) {
-        try {
-          msg = JSON.parse(body).error ?? msg;
-        } catch {
-          /* not JSON */
-        }
-      }
-      setTests((t) => ({ ...t, [c.id]: { ok: res.ok, text: res.ok ? `Reachable · ${msg}` : msg } }));
-    } catch (e) {
-      setTests((t) => ({ ...t, [c.id]: { ok: false, text: String((e as Error).message) } }));
-    }
-  };
-
-  const needsKey = draft && (draft.auth === "header" || draft.auth === "query");
+  const connected = live.filter((e) => e.status?.connected);
+  const shown = all.filter((e) => matches(e, q) && (category === "connected" ? "live" in e && !!e.status?.connected : !category || catOf(e) === category));
+  const groups = CATEGORIES.map((c) => ({
+    ...c,
+    entries: shown
+      .filter((e) => catOf(e) === c.id)
+      // Live first (connected before not), then coming soon; by name within each.
+      .sort((a, b) => rank(a) - rank(b) || nameOf(a).localeCompare(nameOf(b))),
+  })).filter((g) => g.entries.length);
+  const counts = new Map(CATEGORIES.map((c) => [c.id, all.filter((e) => catOf(e) === c.id).length]));
 
   return (
-    <PageFrame
-      crumbs={["Settings", "Connections"]}
-      title="Connections"
-      subtitle="External APIs your widgets can read from. Tokens stay on the server and are encrypted."
-      actions={
-        <Button variant="secondary" size="sm" icon="plus" onClick={() => setDraft(blank())}>
-          Add connection
-        </Button>
-      }
-    >
-      <Grid>
-        <Panel span={draft ? 7 : 12} label="Connections" meta={`${connections.length}`} flush>
-          <ul className="settings-list">
-            {connections.length === 0 && (
-              <li className="settings-list__empty">
-                <EmptyState icon="bolt" title="No connections yet" compact>
-                  Add one to use API widgets on Home.
-                </EmptyState>
-              </li>
-            )}
-            {connections.map((c) => (
-              <li key={c.id}>
-                <span className="settings-list__label">
-                  {c.name} <span className="settings-muted">{c.baseUrl}</span>
-                  {tests[c.id] && <span className={tests[c.id].ok ? "settings-ok conn-test" : "settings-error conn-test"}>{tests[c.id].text}</span>}
-                </span>
-                <Badge>{AUTH_OPTIONS.find((a) => a.value === c.auth)?.label}</Badge>
-                {c.auth !== "none" && !c.hasToken && <Badge tone="negative">No token</Badge>}
-                <Button size="sm" variant="ghost" onClick={() => test(c)}>
-                  Test
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => edit(c)}>
-                  Edit
-                </Button>
-                <Button size="sm" variant="ghost" icon="x" aria-label={`Delete ${c.name}`} onClick={() => remove(c)} />
-              </li>
+    <PageFrame crumbs={["Settings", "Connections"]} title="Connections" subtitle="The services Cortex talks to. Keys stay on the server, encrypted, and are never sent back to a browser.">
+      <div className="cn">
+        <div className="cn-bar">
+          <label className="cn-search">
+            <Icon name="search" size={14} />
+            <input type="search" placeholder="Search connections" aria-label="Search connections" value={qRaw} onChange={(e) => setParam("q", e.target.value)} />
+          </label>
+          <div className="cn-cats" role="group" aria-label="Category">
+            <button type="button" className="cn-cat" aria-pressed={!category} onClick={() => setParam("category", "")}>
+              All
+            </button>
+            <button type="button" className="cn-cat" aria-pressed={category === "connected"} onClick={() => setParam("category", category === "connected" ? "" : "connected")}>
+              Connected <span className="cn-cat__n">{connected.length}</span>
+            </button>
+            {CATEGORIES.filter((c) => counts.get(c.id)).map((c) => (
+              <button key={c.id} type="button" className="cn-cat" aria-pressed={category === c.id} onClick={() => setParam("category", category === c.id ? "" : c.id)}>
+                {c.label}
+              </button>
             ))}
-            {error && <li className="settings-error">{error}</li>}
-          </ul>
-        </Panel>
+          </div>
+        </div>
 
-        {draft && (
-          <Panel span={5} label={draft.isNew ? "New connection" : "Edit connection"}>
-            <form
-              className="settings-stack"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void save();
-              }}
-            >
-              {draft.isNew && (
-                <Segmented
-                  size="sm"
-                  aria-label="Preset"
-                  options={PRESETS.map((p) => ({ value: p.key, label: p.label }))}
-                  defaultValue="custom"
-                  onChange={(k) => {
-                    const p = PRESETS.find((x) => x.key === k)!;
-                    setDraft({ ...draft, name: p.name || draft.name, baseUrl: p.baseUrl, auth: p.auth, authKey: p.authKey });
-                  }}
-                />
-              )}
-              <Input label="Name" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-              <Input
-                label="Base URL"
-                required
-                placeholder="https://api.example.com/v1"
-                value={draft.baseUrl}
-                onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
-                hint="Widget paths are added to this."
-              />
-              <Segmented size="sm" aria-label="Auth" options={AUTH_OPTIONS} value={draft.auth} onChange={(v) => setDraft({ ...draft, auth: v as ConnectionAuth })} />
-              {needsKey && (
-                <Input
-                  label={draft.auth === "header" ? "Header name" : "Query parameter"}
-                  required
-                  placeholder={draft.auth === "header" ? "X-Api-Key" : "api_key"}
-                  value={draft.authKey}
-                  onChange={(e) => setDraft({ ...draft, authKey: e.target.value })}
-                />
-              )}
-              {draft.auth !== "none" && (
-                <Input
-                  label="Token"
-                  type="password"
-                  autoComplete="off"
-                  value={draft.token}
-                  onChange={(e) => setDraft({ ...draft, token: e.target.value })}
-                  hint={draft.hasToken ? "Leave empty to keep the saved token." : "Stored encrypted on the server."}
-                />
-              )}
-              {saveError && <p className="settings-error">{saveError}</p>}
-              <div className="notes-import-actions">
-                <Button type="submit" variant="primary">
-                  Save
-                </Button>
-                <Button variant="ghost" onClick={() => setDraft(null)}>
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          </Panel>
+        {!category && !q && connected.length > 0 && (
+          <section className="cn-group cn-group--on" aria-label="Connected">
+            <h2 className="cx-label cn-group__head">
+              Connected <span className="cn-group__n">{connected.length}</span>
+            </h2>
+            <ul className="cn-list">
+              {connected.map((e) => (
+                <Row key={e.live.id} entry={e} onOpen={open} />
+              ))}
+            </ul>
+          </section>
         )}
-      </Grid>
+
+        {groups.map((g) => {
+          const soon = g.entries.filter((e) => "soon" in e).length;
+          return (
+            <section key={g.id} className="cn-group" aria-label={g.label}>
+              <h2 className="cx-label cn-group__head">
+                {g.label}
+                <span className="cn-group__n">{soon === g.entries.length ? `${soon} coming soon` : soon ? `${g.entries.length - soon} available, ${soon} coming soon` : `${g.entries.length}`}</span>
+              </h2>
+              <ul className="cn-list">
+                {g.entries.map((e) => (
+                  <Row key={"live" in e ? e.live.id : e.soon.id} entry={e} onOpen={open} />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+
+        {!groups.length && (
+          <EmptyState icon="search" title="Nothing matches" compact>
+            {category === "connected" && !q ? "Nothing is connected yet. Choose All to see what you can set up." : "Try another word, or clear the search."}
+          </EmptyState>
+        )}
+      </div>
     </PageFrame>
   );
+}
+
+const rank = (e: Entry) => ("soon" in e ? 2 : e.status?.connected ? 0 : 1);
+
+function Detail({ def }: { def: Live }) {
+  const status = def.useStatus?.();
+  const Body = def.Component;
+  return (
+    <PageFrame
+      crumbs={["Settings", { label: "Connections", to: BASE }, def.name]}
+      title={def.name}
+      subtitle={def.description}
+      actions={status?.connected ? <StatusMark status={status} /> : undefined}
+    >
+      {Body ? <Body /> : null}
+    </PageFrame>
+  );
+}
+
+/** `/settings/connections` (the library) and `/settings/connections/<id>` (one connection's page). */
+export function ConnectionsSettings({ subpath }: { subpath: string }) {
+  const id = subpath.replace(/^\/connections\/?/, "");
+  const def = id ? LIVE.find((d) => d.id === id && d.Component) : undefined;
+  return def ? <Detail key={def.id} def={def} /> : <Library />;
 }
