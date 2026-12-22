@@ -411,3 +411,14 @@
   .fl-wire.is-hot .fl-wire__line { animation: none; stroke-dasharray: none; }
   .fl-flow, .fl-tpl, .fl-card, .fl-add, .fl-node, .fl-port--out, .fl-day { transition: none; }
 }
+
+/* ---------- home widget ---------- */
+.fl-w { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; height: 100%; padding: var(--space-3) var(--space-4); }
+.fl-w__head { display: flex; align-items: center; justify-content: space-between; }
+.fl-w__all { font-size: 12px; text-decoration: none; color: var(--ink-300); }
+.fl-w__body { flex: 1; min-height: 0; overflow-y: auto; }
+.fl-w .fl-run { padding: 6px 0; }
+.fl-w .fl-run:last-child { border-bottom: 0; }
+.fl-w .fl-run:hover { background: none; }
+.fl-w .fl-run:hover strong { text-decoration: underline; text-underline-offset: 2px; }
+.fl-w .fl-empty { padding: var(--space-2) 0; }
