@@ -560,3 +560,29 @@ body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select
 .editor-content:hover .nx-tbl-add { opacity: .7; }
 .nx-tbl-add:hover { opacity: 1 !important; background: var(--bg-400); color: var(--ink-100); }
 @media (hover: none) { .nx-tbl-add { opacity: .7; } }
+
+/* ---------------------------------------------------------------- toggles */
+.notes-root .nx-toggle { gap: 2px; margin: 0; border-radius: var(--radius-sm); }
+.notes-root .nx-toggle[data-bordered="true"] { border: 1px solid var(--line-200); padding: 4px 30px 4px 4px; background: var(--bg-100); }
+.notes-root .nx-toggle__arrow {
+  width: 24px; height: 1.7em; margin-left: -2px; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--ink-300); cursor: pointer;
+}
+.notes-root .nx-toggle__arrow:hover { background: var(--bg-300); color: var(--ink-100); }
+.notes-root .nx-toggle__arrow .nx-icon { transition: transform var(--dur-2) var(--ease-out); }
+.notes-root .nx-toggle[data-open="true"] > .nx-toggle__arrow .nx-icon { transform: rotate(90deg); }
+.notes-root .nx-toggle > .pt-toggle-body > * > :first-child { font-weight: 500; }
+.notes-root .nx-toggle__border {
+  display: grid; place-items: center; width: 22px; height: 22px; top: 2px; right: 2px; padding: 0;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-300);
+}
+.notes-root .nx-toggle__border:hover { background: var(--bg-300); color: var(--ink-100); }
+.notes-root .nx-toggle__border, .notes-root .nx-toggle__border.active { opacity: 0; }
+.notes-root .nx-toggle:hover > .nx-toggle__border { opacity: .7; }
+.notes-root .nx-toggle > .nx-toggle__border:hover, .notes-root .nx-toggle__border:focus-visible { opacity: 1; }
+/* An open toggle with nothing inside says so. */
+.notes-root .nx-toggle[data-open="true"][data-empty="true"] > .pt-toggle-body > * > :nth-child(2):empty::before,
+.notes-root .nx-toggle[data-open="true"][data-empty="true"] > .pt-toggle-body > * > p:nth-child(2):has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: "Empty toggle. Click here to write inside it."; float: left; height: 0; pointer-events: none; color: var(--ink-300);
+}
+@media (prefers-reduced-motion: reduce) { .notes-root .nx-toggle__arrow .nx-icon { transition: none; } }
