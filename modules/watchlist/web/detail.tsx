@@ -256,7 +256,7 @@ function VideoRow({ videos, onPlay }: { videos: Video[]; onPlay: (key: string) =
         {shown.map((v) => (
           <div key={v.key} className="wl-tcard">
             <button type="button" className="wl-tcard__img is-loaded" onClick={() => onPlay(v.key)} aria-label={`Play ${v.name}`}>
-              <img src={`https://i.ytimg.com/vi/${encodeURIComponent(v.key)}/mqdefault.jpg`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+              <img src={`https://i.ytimg.com/vi/${encodeURIComponent(v.key)}/mqdefault.jpg`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
               <span className="wl-tcard__shade" />
               <span className="wl-tcard__play" aria-hidden>
                 <Icon name="play" size={16} />
