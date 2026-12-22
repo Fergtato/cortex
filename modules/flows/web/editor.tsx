@@ -21,6 +21,9 @@ const BASE = "/flows";
 
 export type Results = Map<string, StepLog>;
 
+/** Ids a new-flow editor just created: the page keeps that editor instead of remounting it. */
+export const adoptedIds = new Set<string>();
+
 type SaveState = { kind: "idle" } | { kind: "dirty" } | { kind: "saving" } | { kind: "saved"; at: number } | { kind: "error"; message: string };
 
 const blank = (kind: FlowKind): FlowDraft => ({ name: "Untitled flow", kind, enabled: false, graph: { nodes: [], edges: [] }, tz: localZone() });
@@ -155,6 +158,7 @@ export function FlowEditor({ id, kind, template }: { id: string | null; kind: Fl
       try {
         const f = await act.create(d);
         idRef.current = f.id;
+        adoptedIds.add(f.id);
         navigate(`${BASE}/f/${f.id}`, { replace: true });
         setSave({ kind: "saved", at: Date.now() });
       } catch (e) {

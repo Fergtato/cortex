@@ -204,8 +204,11 @@ export default function Canvas(p: CanvasProps) {
     return { dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mid };
   };
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button === 1 || e.button === 2) e.preventDefault();
     const t = e.target as HTMLElement;
+    // Menus and pickers are portalled to <body>, but React still bubbles their
+    // events here: capturing the pointer would steal their clicks.
+    if (!stage.current?.contains(t)) return;
+    if (e.button === 1 || e.button === 2) e.preventDefault();
     if (t.closest(".fl-insp, .fl-tools, .fl-zoom, .fl-mini, .fl-result")) return;
     if (e.pointerType === "touch") {
       touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -314,7 +317,9 @@ export default function Canvas(p: CanvasProps) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onContextMenu={(e) => e.preventDefault()}
+        onContextMenu={(e) => {
+          if (stage.current?.contains(e.target as Node)) e.preventDefault();
+        }}
       >
         <div className="fl-world" style={{ transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` }}>
           <svg className="fl-wires" width="1" height="1" aria-hidden>

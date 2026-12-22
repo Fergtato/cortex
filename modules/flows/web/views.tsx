@@ -1,11 +1,11 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { uses12Hour, formatClock, PageFrame, useRouter, type ModuleViewProps } from "@cortex/core";
 import { dateLocale, Badge, Button, Icon, Segmented, Sidebar, Toggle, type IconName } from "@cortex/ui";
 import "./flows.css";
 import { sentence, walkOrder } from "../shared/describe";
 import type { Flow, Run, RunStatus } from "../shared/types";
 import { ago, appOf, duration, moduleOf, until, useFlowActions, useFlows, useLiveCatalog, useNotifications, usePhrases, useRun, useRuns, type Catalog } from "./data";
-import { FlowEditor, KeyValues, ResultBadge } from "./editor";
+import { adoptedIds, FlowEditor, KeyValues, ResultBadge } from "./editor";
 import { stepMeta } from "./steps";
 import { TEMPLATES, typesOf, type Template } from "./templates";
 import { MenuButton } from "./ui";
@@ -52,10 +52,19 @@ const newItems = (navigate: (to: string) => void) => [
 export function FlowsPage({ subpath }: ModuleViewProps) {
   const { search } = useRouter();
   const params = new URLSearchParams(search);
+  const editor = useRef<{ key: string; at: string }>({ key: "", at: "" });
   if (subpath.startsWith("/f/") || subpath.startsWith("/new")) {
-    // One element for both paths, so a new flow keeps its editor when it's first saved.
     const id = subpath.startsWith("/f/") ? subpath.split("/")[2] : null;
-    return <FlowEditor key="editor" id={id} kind={params.get("kind") === "advanced" ? "advanced" : "simple"} template={params.get("template")} />;
+    const kind = params.get("kind") === "advanced" ? "advanced" : "simple";
+    // Each flow (and each new-flow page) gets its own editor, except that a new
+    // flow keeps its editor when its first save moves the address to /f/<id>.
+    const at = id ? `f:${id}` : `new:${search}`;
+    if (editor.current.at !== at) {
+      const adopt = id && adoptedIds.has(id) && editor.current.at.startsWith("new:");
+      if (id) adoptedIds.delete(id);
+      editor.current = { key: adopt ? editor.current.key : `${at}:${Date.now()}`, at };
+    }
+    return <FlowEditor key={editor.current.key} id={id} kind={kind} template={params.get("template")} />;
   }
   if (subpath.startsWith("/templates")) return <TemplatesPage />;
   if (subpath.startsWith("/runs/")) return <RunPage id={subpath.split("/")[2]} />;
