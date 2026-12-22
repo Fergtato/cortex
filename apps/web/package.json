@@ -17,6 +17,7 @@
     "@cortex/module-canvas": "*",
     "@cortex/module-finance": "*",
     "@cortex/module-flows": "*",
+    "@cortex/module-health": "*",
     "@cortex/module-home": "*",
     "@cortex/module-lists": "*",
     "@cortex/module-notes": "*",

@@ -56,6 +56,8 @@ export function BarChart({ bars, format, formatTick, height = 200, label }: { ba
   const plotW = Math.max(0, width - padL);
   const band = bars.length ? plotW / bars.length : 0;
   const barW = Math.min(24, Math.max(4, band * 0.5));
+  // Tick labels that don't fit their band are thinned (counting back from the last bar); tooltips keep every label.
+  const labelEvery = band ? Math.max(1, Math.ceil((Math.max(...bars.map((x) => x.label.length)) * 7 + 8) / band)) : 1;
   const y = (v: number) => padT + plotH - (v / top) * plotH;
 
   const roundedTop = (x: number, yTop: number, w: number, h: number) => {
@@ -87,9 +89,11 @@ export function BarChart({ bars, format, formatTick, height = 200, label }: { ba
                     {format(b.value)}
                   </text>
                 )}
-                <text className={`cx-chart__tick${b.highlight ? " is-strong" : ""}`} x={cx} y={height - 6} textAnchor="middle">
-                  {b.label}
-                </text>
+                {(b.highlight || (bars.length - 1 - i) % labelEvery === 0) && (
+                  <text className={`cx-chart__tick${b.highlight ? " is-strong" : ""}`} x={cx} y={height - 6} textAnchor="middle">
+                    {b.label}
+                  </text>
+                )}
                 {/* hit area: the whole band, focusable for keyboard readers */}
                 <rect
                   x={padL + band * i}

@@ -17,13 +17,6 @@ interface Placeholder {
 
 const PLACEHOLDERS: Placeholder[] = [
   {
-    id: "health",
-    name: "Health",
-    icon: "pulse",
-    summary: "Health and fitness in one place.",
-    planned: ["Workouts and exercise logs", "Calories and meals", "Medical records, appointments and medication"],
-  },
-  {
     id: "outfits",
     name: "Outfits",
     icon: "shirt",
