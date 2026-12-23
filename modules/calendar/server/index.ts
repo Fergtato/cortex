@@ -1,3 +1,4 @@
+import { calendarApi } from "./api";
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -220,6 +221,7 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
 
 export const calendarServer: CortexServerModule = {
   id: "calendar",
+  api: calendarApi,
   migrations,
   routes,
   search,
