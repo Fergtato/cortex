@@ -35,7 +35,7 @@ before(async () => {
     nodes: [
       { id: "t", kind: "trigger", type: "flows.webhook", params: {}, x: 0, y: 0 },
       { id: "n", kind: "action", type: "flows.notify", params: { title: "Got {{trigger.body}}" }, x: 0, y: 100 },
-      { id: "h", kind: "action", type: "flows.http", params: { method: "GET", url: `${fakeBase}/hook`, headers: "Authorization: Bearer flow-secret-123" }, x: 0, y: 200 },
+      { id: "h", kind: "action", type: "flows.http", params: { method: "POST", url: `${fakeBase}/hook?api_key=flow-key-456`, body: '{"token":"flow-body-789"}', headers: "Authorization: Bearer flow-secret-123" }, x: 0, y: 200 },
     ],
     edges: [
       { id: "e1", from: "t", port: "next", to: "n" },
@@ -84,7 +84,9 @@ test("list, read, run; no secrets, and the run keeps the token's network rules",
   const done = await settled(run.json.id);
   assert.equal(done.json.status, "error", "the private address is refused for a token's run");
   assert.equal(hits.length, 0);
-  assert.doesNotMatch(done.text, /flow-secret-123/);
+  assert.doesNotMatch(done.text, /flow-secret-123|flow-key-456|flow-body-789/);
+  const http = done.json.steps.find((x: any) => x.type === "flows.http");
+  assert.deepEqual(http.input, { method: "POST", host: new URL(fakeBase).host });
   const notes = await call("GET", "/flows/notifications");
   assert.equal(notes.json.items[0].title, "Got hello");
 
@@ -97,7 +99,7 @@ test("list, read, run; no secrets, and the run keeps the token's network rules",
   assert.equal(hits.length, 1);
   // ...and its logged headers, which the app itself shows, don't come out through the API.
   assert.match((await req(s.base, "GET", `/api/flows/runs/${mine.json.id}`, { cookie })).text, /flow-secret-123/);
-  assert.doesNotMatch((await call("GET", `/flows/runs/${mine.json.id}`)).text, /flow-secret-123/);
+  assert.doesNotMatch((await call("GET", `/flows/runs/${mine.json.id}`)).text, /flow-secret-123|flow-key-456|flow-body-789/);
 });
 
 test("input limits and isolation", async () => {

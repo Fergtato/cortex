@@ -6,8 +6,9 @@ import { HTTP, type Flow, type Notification, type Run, type StepLog } from "../s
  * Flows for API tokens: read flows, runs and notifications, and run a flow.
  * Nothing here makes, changes or deletes a flow: a token that could write a
  * flow could make it call any address or act in any app on a schedule.
- * Steps' settings are left out (an HTTP step's headers can carry keys), as
- * are webhook addresses (the secret is the address). A run started here
+ * Steps' settings are left out (an HTTP step's address, body and headers can
+ * carry keys, in runs too), as are webhook addresses (the secret is the
+ * address). A run started here
  * keeps the token's network rules, since its input can reach a step's URL.
  */
 
@@ -36,8 +37,19 @@ const flowOut = (f: Flow) => ({
   url: url(f.id),
 });
 
-/** An HTTP step's logged input holds its resolved headers: never hand those out. */
-const stepOut = (s: StepLog) => (s.type === HTTP && s.input && typeof s.input === "object" ? { ...s, input: { ...(s.input as Record<string, unknown>), headers: undefined } } : s);
+/** An HTTP step's logged input holds its resolved address, body and headers, any of which can be a key: show only the method and host. */
+function hostOf(u: unknown): string | null {
+  try {
+    return typeof u === "string" ? new URL(u).host : null;
+  } catch {
+    return null;
+  }
+}
+const stepOut = (s: StepLog): StepLog => {
+  if (s.type !== HTTP) return s;
+  const i = (s.input && typeof s.input === "object" ? s.input : {}) as Record<string, unknown>;
+  return { ...s, input: { method: typeof i.method === "string" ? i.method : null, host: hostOf(i.url) } };
+};
 const runOut = (r: Run, steps = true) => ({ ...r, steps: steps ? r.steps.map(stepOut) : undefined, url: `/flows/runs?flow=${r.flowId}` });
 
 export const flowsApi: ApiOperation[] = [
