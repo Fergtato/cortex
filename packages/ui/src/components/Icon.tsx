@@ -91,6 +91,7 @@ const PATHS = {
   flow: "M3 4h6v5H3z M15 4h6v5h-6z M9 15h6v5H9z M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9 M12 13v2",
   shirt: "M9 4 4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0z",
   music: "M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0z M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
+  kanban: "M4 4h16v16H4z M9.33 4v16 M14.67 4v16 M5.8 7h1.8 M11.1 7h1.8 M11.1 10h1.8 M16.4 7h1.8",
 } as const;
 
 export type IconName = keyof typeof PATHS;

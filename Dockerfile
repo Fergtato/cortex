@@ -22,6 +22,7 @@ COPY modules/home/package.json modules/home/
 COPY modules/lists/package.json modules/lists/
 COPY modules/notes/package.json modules/notes/
 COPY modules/outfits/package.json modules/outfits/
+COPY modules/projects/package.json modules/projects/
 COPY modules/music/package.json modules/music/
 COPY modules/recipes/package.json modules/recipes/
 COPY modules/watchlist/package.json modules/watchlist/

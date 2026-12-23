@@ -76,5 +76,6 @@ export const CALENDAR_SOURCES = [
   { id: "finance", label: "Payments", color: "green", icon: "wallet" },
   { id: "health", label: "Health", color: "red", icon: "pulse" },
   { id: "outfits", label: "Outfits", color: "pink", icon: "shirt" },
+  { id: "projects", label: "Deadlines", color: "cyan", icon: "kanban" },
 ] as const;
 export type SourceId = (typeof CALENDAR_SOURCES)[number]["id"];
