@@ -1,6 +1,6 @@
-import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, type ComponentType, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, PageFrame, type ConnectionDef, type ConnectionStatus, type CortexModule, type ModuleBackup, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
+import { api, PageFrame, type ConnectionDef, type ConnectionStatus, type CortexModule, type EmbedProps, type ModuleBackup, type ModuleViewProps, type ShareDef, type WidgetDef, type WidgetProps } from "@cortex/core";
 import { useLibrary, usePinterest } from "./data";
 
 /*
@@ -16,6 +16,7 @@ const LazySidebar = lazy(() => views().then((m) => ({ default: m.BookmarksSideba
 const LazyPage = lazy(() => views().then((m) => ({ default: m.BookmarksPage })));
 const LazySettings = lazy(() => import("./settings").then((m) => ({ default: m.BookmarksSettings })));
 const LazyPinterest = lazy(() => import("./pinterest").then((m) => ({ default: m.PinterestConnection })));
+const LazyCard = lazy(() => import("./link").then((m) => ({ default: m.BookmarkCardEmbed })));
 
 function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode = null) {
   return (props: P) => (
@@ -81,6 +82,24 @@ const connections: ConnectionDef[] = [
   },
 ];
 
+/** What other apps (Projects) see of the library: enough to pick a bookmark. */
+export interface BookmarkSummary {
+  id: string;
+  title: string;
+  url: string;
+  site: string;
+  image: string | null;
+  kind: string;
+  savedAt: string;
+}
+
+function useSummaries(): BookmarkSummary[] | undefined {
+  const items = useLibrary().data?.items;
+  return useMemo(() => items?.map((b) => ({ id: b.id, title: b.title || b.host || "Untitled", url: b.url, site: b.site || b.host, image: b.image, kind: b.kind, savedAt: b.createdAt })), [items]);
+}
+
+const shares: ShareDef[] = [{ id: "bookmarks.items", useValue: useSummaries }];
+
 export const bookmarksModule: CortexModule = {
   id: "bookmarks",
   name: "Bookmarks",
@@ -90,5 +109,7 @@ export const bookmarksModule: CortexModule = {
   widgets,
   backup,
   connections,
+  shares,
+  embeds: [{ type: "bookmarks.card", label: "Bookmark", Component: withSuspense<EmbedProps>(LazyCard, <div className="bm-embed-loading" />) }],
   settings: [{ id: "general", label: "Bookmarks", icon: "bookmark", Component: withSuspense(LazySettings, <PageFrame crumbs={["Settings", "Bookmarks"]} />) }],
 };

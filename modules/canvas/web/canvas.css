@@ -394,3 +394,10 @@
   .cv-topmenu__list, .cv-flyout { animation: none; }
   .cv-tool { transition: none; }
 }
+
+/* ---------- a board shown in another app (canvas.thumb embed) ---------- */
+.cv-embed { width: 100%; }
+.cv-embed.cv-card--skeleton { aspect-ratio: 16 / 10; }
+.cv-embed__meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cv-embed__title { font-weight: 500; color: var(--ink-100); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-embed--gone { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border: 1px dashed var(--line-200); border-radius: var(--radius-sm); color: var(--ink-300); font-size: 13px; }

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { uses12Hour, PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
+import { useProjectGroups, ProjectGroupHead, uses12Hour, PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
 import { dateLocale, Button, InlineRename, Sidebar } from "@cortex/ui";
 import "./notes.css";
 import "./editor.css";
@@ -121,12 +121,15 @@ export function NotesSidebar({ subpath }: ModuleViewProps) {
   const smart = smartOf(subpath);
   const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
   const all = Object.values(store.pages);
-  const tree = (folderId: string | null, root = false) => (
+  const projects = useProjectGroups("pageIds", (id) => !!store.pages[id] && !store.pages[id].parentId);
+  const tree = (folderId: string | null, root = false, only?: string[]) => (
     <PageTree
       store={store}
       parentId={null}
       folderId={folderId}
       root={root}
+      hide={projects.hidden}
+      only={only}
       depth={folderId ? 1 : 0}
       selectedId={sel?.kind === "page" ? sel.id : null}
       onSelect={(id) => open({ kind: "page", id })}
@@ -169,6 +172,17 @@ export function NotesSidebar({ subpath }: ModuleViewProps) {
             </FolderRow>
           ))}
           {tree(null, true)}
+          {projects.groups.length > 0 && (
+            <>
+              <SectionHead label="Projects" />
+              {projects.groups.map((g) => (
+                <div key={g.id}>
+                  <ProjectGroupHead group={g} />
+                  {tree(null, false, g.ids)}
+                </div>
+              ))}
+            </>
+          )}
         </PageDndProvider>
       )}
     </Sidebar>

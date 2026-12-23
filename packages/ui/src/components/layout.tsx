@@ -148,11 +148,14 @@ export interface SidebarProps {
   onSelect?: (id: string) => void;
   footer?: ReactNode;
   className?: string;
+  /** Before the sections. */
   children?: ReactNode;
+  /** After the sections. */
+  after?: ReactNode;
 }
 
 /** The current app's own navigation. Labelled sections collapse. */
-export function Sidebar({ title, actions, sections = [], active, onSelect, footer, className, children }: SidebarProps) {
+export function Sidebar({ title, actions, sections = [], active, onSelect, footer, className, children, after }: SidebarProps) {
   const first = sections.flatMap((s) => s.items)[0]?.id ?? "";
   const [cur, setCur] = useControlled(active, first, onSelect);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -210,6 +213,7 @@ export function Sidebar({ title, actions, sections = [], active, onSelect, foote
             </div>
           );
         })}
+        {after}
       </div>
       {footer && <div className="cx-side__foot">{footer}</div>}
     </aside>

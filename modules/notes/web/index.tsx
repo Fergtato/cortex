@@ -5,6 +5,7 @@ import { useStore } from "./store";
 import { buildPath, buildRouteTable, type Selection } from "./lib/routes";
 import { BASE, LastSelection } from "./selection";
 import { notesBackup } from "./backup";
+import { NOTES_ACTIONS, NOTES_SHARES } from "./actions";
 
 /*
  * Notes: rich-text, nestable pages, ported from Cortex v0. Lists (and their
@@ -73,4 +74,6 @@ export const notesModule: CortexModule = {
   Page: NotesPage,
   widgets,
   backup: notesBackup,
+  actions: NOTES_ACTIONS,
+  shares: NOTES_SHARES,
 };

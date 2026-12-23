@@ -598,3 +598,19 @@ a.cx-btn { text-decoration: none; }
 .bm-sidebar__storage { display: flex; align-items: center; gap: 6px; padding: 6px var(--space-3); margin-top: auto; background: none; border: 0; font: var(--text-data); font-size: 11px; color: var(--ink-300); cursor: pointer; text-align: left; border-radius: var(--radius-sm); }
 .bm-sidebar__storage:hover { color: var(--ink-100); background: var(--fill-hover); }
 .bm-side__dl { flex: none; color: var(--ink-300); }
+
+/* ---------- a bookmark shown in another app (bookmarks.card embed) ---------- */
+.bm-embed {
+  display: flex; flex-direction: column; width: 100%; min-width: 0; padding: 0; text-align: left; cursor: pointer;
+  background: var(--bg-200); border: 1px solid var(--line-100); border-radius: var(--radius-md); overflow: hidden; color: inherit; font: inherit;
+  transition: border-color var(--dur-1) var(--ease-out);
+}
+.bm-embed:hover { border-color: var(--line-300); }
+.bm-embed:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.bm-embed__pic { display: grid; place-items: center; aspect-ratio: 4 / 3; background: var(--bg-300); color: var(--ink-300); overflow: hidden; }
+.bm-embed__pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bm-embed__text { display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-3); min-width: 0; }
+.bm-embed__title { font-size: 13px; font-weight: 500; color: var(--ink-100); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bm-embed__site { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-300); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bm-embed--loading { aspect-ratio: 4 / 3; background: var(--bg-300); border: 0; cursor: default; }
+.bm-embed--gone { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border-style: dashed; color: var(--ink-300); font-size: 13px; cursor: default; }

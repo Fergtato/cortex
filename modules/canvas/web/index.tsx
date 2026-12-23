@@ -1,7 +1,8 @@
 import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, PageFrame, type CortexModule, type ModuleBackup, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
+import { api, PageFrame, type CortexModule, type EmbedProps, type ModuleBackup, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
 import { useBoards } from "./data";
+import { CANVAS_ACTIONS, CANVAS_SHARES } from "./actions";
 
 /*
  * Canvas: infinite whiteboards for ideas and diagrams: notes, text, shapes,
@@ -12,6 +13,7 @@ import { useBoards } from "./data";
 const views = () => import("./views");
 const LazySidebar = lazy(() => views().then((m) => ({ default: m.CanvasSidebar })));
 const LazyPage = lazy(() => views().then((m) => ({ default: m.CanvasPage })));
+const LazyThumb = lazy(() => import("./link").then((m) => ({ default: m.BoardThumbEmbed })));
 
 function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode = null) {
   return (props: P) => (
@@ -57,4 +59,7 @@ export const canvasModule: CortexModule = {
   Page: withSuspense<ModuleViewProps>(LazyPage, <PageFrame crumbs={["Canvas"]} />),
   widgets,
   backup,
+  actions: CANVAS_ACTIONS,
+  shares: CANVAS_SHARES,
+  embeds: [{ type: "canvas.thumb", label: "Board", Component: withSuspense<EmbedProps>(LazyThumb, <div className="cv-embed-loading" />) }],
 };

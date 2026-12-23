@@ -36,9 +36,12 @@ interface Props {
   onRenameEnd?: () => void;
   /** Open items per simple list, shown after the name. */
   counts?: Record<string, number>;
+  /** Lists shown elsewhere in the sidebar (under a project), left out here. */
+  hide?: ReadonlySet<string>;
 }
 
 const CountsContext = createContext<Record<string, number> | undefined>(undefined);
+const HideContext = createContext<ReadonlySet<string> | undefined>(undefined);
 
 /** A list's icon: its chosen one, else a default per type. */
 export function ListGlyph({ list, size = 14 }: { list: AnyList; size?: number }) {
@@ -52,6 +55,7 @@ export function ListTree({
   renamingId = null,
   onRenameEnd,
   counts,
+  hide,
 }: Props) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingFolder, setDraggingFolder] = useState(false);
@@ -73,14 +77,15 @@ export function ListTree({
     },
   };
 
-  const items = store.topLevelDbItems;
+  const items = hide?.size ? store.topLevelDbItems.filter((i) => !hide.has(i.id)) : store.topLevelDbItems;
 
   if (items.length === 0) {
-    return <p className="empty-hint">No lists yet.</p>;
+    return <p className="empty-hint">{hide?.size ? "No other lists." : "No lists yet."}</p>;
   }
 
   return (
     <CountsContext.Provider value={counts}>
+    <HideContext.Provider value={hide}>
     <DbDnd.Provider value={dnd}>
       <ul className="db-list">
         {items.map((item) =>
@@ -106,6 +111,25 @@ export function ListTree({
         )}
       </ul>
     </DbDnd.Provider>
+    </HideContext.Provider>
+    </CountsContext.Provider>
+  );
+}
+
+const NO_DND: DndState = { draggingId: null, draggingFolder: false, target: null, begin: () => {}, hover: () => {}, clear: () => {}, end: () => {} };
+
+/** Rows for the given lists (a project's, in the sidebar's Projects section). Not draggable. */
+export function ListRowsFor({ store, ids, selectedId, onOpenDatabase, counts }: { store: Store; ids: string[]; selectedId: string | null; onOpenDatabase: (id: string) => void; counts?: Record<string, number> }) {
+  const lists = ids.map((id) => store.getList(id)).filter((l): l is AnyList => !!l);
+  return (
+    <CountsContext.Provider value={counts}>
+      <DbDnd.Provider value={NO_DND}>
+        <ul className="db-list">
+          {lists.map((l) => (
+            <DbRow key={l.id} store={store} db={l} selectedId={selectedId} onOpenDatabase={onOpenDatabase} fixed />
+          ))}
+        </ul>
+      </DbDnd.Provider>
     </CountsContext.Provider>
   );
 }
@@ -124,12 +148,15 @@ function DbRow({
   selectedId,
   onOpenDatabase,
   inFolder,
+  fixed,
 }: {
   store: Store;
   db: AnyList;
   selectedId: string | null;
   onOpenDatabase: (id: string) => void;
   inFolder?: boolean;
+  /** Can't be dragged (shown under a project). */
+  fixed?: boolean;
 }) {
   const dnd = useContext(DbDnd)!;
   const dialog = useDialog();
@@ -176,7 +203,7 @@ function DbRow({
         `${dragging ? " tree-dragging" : ""}` +
         `${showZone ? ` drop-${showZone}` : ""}`
       }
-      draggable={!renaming}
+      draggable={!renaming && !fixed}
       onClick={() => {
         if (!renaming) onOpenDatabase(db.id);
       }}
@@ -294,7 +321,8 @@ function FolderRow({
     setRenaming(false);
     onRenameEnd?.();
   };
-  const children = store.listsInFolder(folder.id);
+  const hide = useContext(HideContext);
+  const children = hide?.size ? store.listsInFolder(folder.id).filter((l) => !hide.has(l.id)) : store.listsInFolder(folder.id);
   const dragging = dnd.draggingId === folder.id;
   const zone = dnd.target?.id === folder.id ? dnd.target.zone : null;
   // A folder can't be dropped inside another folder — only databases can nest.

@@ -54,4 +54,35 @@ function useAddItems() {
   );
 }
 
-export const LISTS_ACTIONS: ActionDef[] = [{ id: "lists.addItems", useRun: useAddItems }];
+/** `lists.create`: a new simple list, saved before the id comes back (so items can go on it). */
+function useCreate() {
+  const store = useContext(StoreContext);
+  return useCallback(
+    async (input: { name: string; icon?: string }): Promise<{ id: string }> => {
+      if (!store?.loaded) throw new Error("Lists hasn't loaded yet. Try again in a moment.");
+      const id = store.createSimple({ name: input.name.trim().slice(0, 200) || "Untitled list", icon: input.icon ?? "list-todo" });
+      await store.flush();
+      return { id };
+    },
+    [store],
+  );
+}
+
+/** `lists.remove`: deletes a list (it goes to Trash like any other). */
+function useRemove() {
+  const store = useContext(StoreContext);
+  return useCallback(
+    async (input: { id: string }): Promise<void> => {
+      if (!store?.loaded || !store.getList(input.id)) return;
+      store.deleteDatabase(input.id);
+      await store.flush();
+    },
+    [store],
+  );
+}
+
+export const LISTS_ACTIONS: ActionDef[] = [
+  { id: "lists.addItems", useRun: useAddItems },
+  { id: "lists.create", useRun: useCreate },
+  { id: "lists.remove", useRun: useRemove },
+];
