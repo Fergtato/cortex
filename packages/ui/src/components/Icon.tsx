@@ -92,6 +92,7 @@ const PATHS = {
   shirt: "M9 4 4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0z",
   music: "M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0z M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
   kanban: "M4 4h16v16H4z M9.33 4v16 M14.67 4v16 M5.8 7h1.8 M11.1 7h1.8 M11.1 10h1.8 M16.4 7h1.8",
+  package: "M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z M12 22V12 M3.29 7 12 12 20.71 7 M7.5 4.27l9 5.15",
 } as const;
 
 export type IconName = keyof typeof PATHS;
