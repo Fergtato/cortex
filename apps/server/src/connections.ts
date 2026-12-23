@@ -182,6 +182,8 @@ export async function upstreamRequest(target: URL, init: UpstreamInit): Promise<
   });
 }
 
+const safeProxyType = (t: string) => (/(javascript|ecmascript|html|svg|xml)/i.test(t) ? "text/plain; charset=utf-8" : t);
+
 // ---------------------------------------------------------------- routes
 
 interface ConnectionRow {
@@ -312,7 +314,9 @@ export function proxyRouter(ctx: ServerContext) {
       return new Response(new Uint8Array(up.body), {
         status: up.status,
         headers: {
-          "content-type": String(up.headers["content-type"] ?? "application/json"),
+          // Script, HTML and SVG answers come back as plain text: the page reads
+          // them as data, and the origin never serves them as code.
+          "content-type": safeProxyType(String(up.headers["content-type"] ?? "application/json")),
           // Never let an upstream response run as a same-origin page.
           "content-security-policy": "sandbox; default-src 'none'",
           "x-content-type-options": "nosniff",

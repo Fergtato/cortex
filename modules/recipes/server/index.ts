@@ -50,7 +50,11 @@ const recipeData = z.object({
   equipment: z.array(z.string().max(120)).max(50),
   steps: z.array(step).max(100),
   notes: z.string().max(20_000),
-  sourceUrl: z.string().max(2000),
+  // Shown as a link: only http(s). A bare domain gets https://, anything else is dropped.
+  sourceUrl: z
+    .string()
+    .max(2000)
+    .transform((v) => (v === "" || /^https?:\/\//i.test(v) ? v : /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i.test(v) ? `https://${v}` : "")),
 });
 
 const migrations = {
