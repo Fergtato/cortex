@@ -1,3 +1,4 @@
+import { musicApi } from "./api";
 import { Hono, type Context, type Next } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -356,6 +357,7 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
 
 export const musicServer: CortexServerModule = {
   id: "music",
+  api: musicApi,
   migrations,
   routes,
   search,
