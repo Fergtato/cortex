@@ -129,6 +129,8 @@ export interface SidebarItem {
   id: string;
   label: string;
   icon?: IconName;
+  /** A colour dot in place of the icon (a CSS colour, e.g. a `var(--sel-*)`). */
+  dot?: string;
   count?: number | string;
   kbd?: string;
 }
@@ -194,6 +196,7 @@ export function Sidebar({ title, actions, sections = [], active, onSelect, foote
                         onClick={() => setCur(it.id)}
                       >
                         {it.icon && <Icon name={it.icon} size={16} />}
+                        {it.dot && <span className="cx-nav__dot" style={{ background: it.dot }} aria-hidden />}
                         <span className="cx-nav__label">{it.label}</span>
                         {it.count != null && <span className="cx-nav__count">{it.count}</span>}
                         {it.kbd && <Kbd>{it.kbd}</Kbd>}

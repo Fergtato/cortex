@@ -1,7 +1,7 @@
 # cortex — context for AI assistants / new contributors
 
 Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Lists, Calendar, Finance,
-Watchlist, Books, Recipes, Canvas, Health, Bookmarks, Flows, Outfits, Music…) built as **one modular monolith**: one
+Watchlist, Books, Recipes, Canvas, Health, Bookmarks, Flows, Outfits, Music, Projects…) built as **one modular monolith**: one
 repo, one Docker image, one database. Home dashboards pull widgets from every
 module. Full brief: **[docs/v2-architecture.md](docs/v2-architecture.md)**.
 Self-hosting: [docs/self-hosting.md](docs/self-hosting.md).
@@ -535,6 +535,30 @@ its last commit if you need to look something up.
   matched by title, or adds the artist with just that release group.
   Navidrome is in Coming soon. Styles `mu-*` in `web/music.css`. Test
   against a fake Lidarr (any server answering the endpoints in `lidarr.ts`).
+- **Projects** (`modules/projects`): `projects_projects` (name, stage
+  idea/planning/development/deployed, `category_id`, `deadline`, board
+  `position` as columns; description, hero, tags, references and the ids of
+  its lists, pages and board in one JSON `data` column, zod-validated whole;
+  a PATCH merges, then validates) and `projects_categories` (a `--sel-*`
+  colour). Deleting a category keeps its projects, uncategorised, and trashes
+  both so Undo restores the links. A project's to-do and shopping lists are
+  Lists simple lists, its pages Notes pages and its board a Canvas board:
+  Projects stores only their ids and makes, deletes and shows them through
+  `lists.create`/`lists.remove`, `notes.createPage`/`notes.removePage`,
+  `canvas.create`/`canvas.remove`, the `lists.list`, `canvas.thumb` and
+  `bookmarks.card` embeds and the `notes.pages`, `canvas.boards` and
+  `bookmarks.items` shares. It never imports those apps. It shares
+  `projects.groups`; Lists, Notes and Canvas read it with core's
+  `useProjectGroups` (`linked.tsx`) to draw a Projects section in their
+  sidebars and leave those items out of the main tree, so without Projects
+  everything is where it was. References: links, pictures (uploads or https)
+  and videos (YouTube thumbnails from i.ytimg.com), plus attached bookmarks;
+  nothing is unfurled. Filters live in the query string (`view`, `sort`,
+  `stage`, `cat`, `tag`, `q`, `overdue`). The board view drags with window
+  pointer listeners (the dragged card leaves its column, so capture on it
+  would be lost); each card's menu moves it without dragging. Deadlines are a
+  movable Calendar source (`projects`, "Deadlines"). Widget `projects.active`.
+  Styles `pj-*` in `web/projects.css`; the stage track is the app's one mark.
 - **Agenda hook**: `CortexServerModule.agenda(ctx, userId, range)` returns
   `AgendaItem`s (core `shared.ts`); `ctx.agenda` gathers every module's
   and drops a failing one. Calendar shows them by source (Lists items with
@@ -552,6 +576,11 @@ its last commit if you need to look something up.
   are buffered into it, and Enter waits for the current words' results.
   With an empty box it shows Recent: pages opened on this device
   (`recent.ts`; PageFrame records any page whose last crumb is a title).
+- **Shares**: `CortexModule.shares` (`ShareDef { id, useValue }`) +
+  `useShared(id)`: read-only data one app lets others see, undefined while
+  loading or when the owner isn't installed (behave as if nothing were
+  shared). Built like actions. `Sidebar` takes `after` (content after its
+  sections) and items take `dot` (a colour square in place of the icon).
 - **Embeds**: `CortexModule.embeds` + `useEmbed(type)` let one app show
   another's content without importing it (`EmbedProps`: attrs, update,
   remove). **Actions** work the same way for doing things:
@@ -769,4 +798,5 @@ docker compose up -d --build   # the one-container image on :8080
 - `modules/health`: `server/` (service.ts, food.ts), `shared/` (schema, types, plan.ts, habit.ts, exercises.json), `web/` (pages, play mode, widgets)
 - `modules/outfits`: `server/index.ts` (tables, API, agenda, search, backup), `shared/types.ts` (catalogues, `wearStats`, `packingList`), `web/` (`views.tsx` sidebar + router + wardrobe, `item.tsx`, `outfit.tsx` builder + page, `plan.tsx` plan + trips, `admin.tsx` care pages + stats + settings, `widgets.tsx`)
 - `modules/music`: `server/` (index.ts routes + migration, deezer.ts, musicbrainz.ts, lidarr.ts, library.ts sync/add/request), `shared/types.ts`, `web/` (`views.tsx` sidebar + router + home/search/genres, `cards.tsx`, `artist.tsx`, `album.tsx`, `add.tsx` add and choose-albums modals, `library.tsx`, `queue.tsx`, `player.tsx`, `connection.tsx`)
+- `modules/projects`: `server/index.ts` (tables, API, agenda, search, backup), `shared/types.ts` (stages, colours, `ProjectData`), `web/` (`views.tsx` sidebar + router, `browse.tsx` the four views and board drag, `project.tsx` project page, `refs.tsx` references and bookmark picker, `parts.tsx` stage track, category and new-project modals, `widgets.tsx`)
 - `modules/lists`: `server/` (index.ts routes + migrations, service.ts all logic), `shared/` (types + dates/repeat, schema, quickadd, templates), `web/` (`store.ts` collection, `views.tsx` sidebar + router, `simple/` simple lists, `components/database/` advanced lists, `embed.tsx`, `widgets/`)

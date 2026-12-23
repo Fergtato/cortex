@@ -172,6 +172,7 @@ export function NotesSidebar({ subpath }: ModuleViewProps) {
             </FolderRow>
           ))}
           {tree(null, true)}
+          {projects.hidden.size > 0 && store.folders.length === 0 && store.rootsIn(null).every((pg) => projects.hidden.has(pg.id)) && <p className="notes-side-empty">No other pages.</p>}
           {projects.groups.length > 0 && (
             <>
               <SectionHead label="Projects" />

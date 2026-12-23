@@ -8,6 +8,7 @@ import { financeModule } from "@cortex/module-finance/web";
 import { flowsModule } from "@cortex/module-flows/web";
 import { outfitsModule } from "@cortex/module-outfits/web";
 import { musicModule } from "@cortex/module-music/web";
+import { projectsModule } from "@cortex/module-projects/web";
 import { healthModule } from "@cortex/module-health/web";
 import { homeModule } from "@cortex/module-home/web";
 import { listsModule } from "@cortex/module-lists/web";
@@ -22,7 +23,7 @@ import { PLACEHOLDER_MODULES } from "./placeholders";
  * entry here (its server half goes in apps/server/src/modules.ts).
  * Apps not built yet are placeholders (`placeholders.tsx`) at the end.
  */
-export const MODULES: CortexModule[] = [homeModule, notesModule, listsModule, calendarModule, financeModule, watchlistModule, booksModule, recipesModule, canvasModule, healthModule, bookmarksModule, flowsModule, outfitsModule, musicModule, ...PLACEHOLDER_MODULES];
+export const MODULES: CortexModule[] = [homeModule, notesModule, listsModule, calendarModule, financeModule, watchlistModule, booksModule, recipesModule, canvasModule, healthModule, bookmarksModule, flowsModule, outfitsModule, musicModule, projectsModule, ...PLACEHOLDER_MODULES];
 
 export const HOME_ID = homeModule.id;
 

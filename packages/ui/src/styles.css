@@ -594,6 +594,7 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
 .cx-nav:hover .cx-icon, .cx-nav[aria-current="page"] .cx-icon { color: var(--ink-100); }
 .cx-nav__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cx-nav__count { font-family: var(--font-mono); font-size: 11px; color: var(--ink-300); }
+.cx-nav__dot { width: 8px; height: 8px; margin: 0 4px; border-radius: 2px; flex: none; }
 .cx-nav--add, .cx-nav--add .cx-icon { color: var(--ink-300); }
 .cx-side__foot { padding: var(--space-2); border-top: 1px solid var(--line-100); }
 
