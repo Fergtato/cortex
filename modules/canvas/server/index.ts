@@ -1,3 +1,4 @@
+import { canvasApi } from "./api";
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -289,4 +290,4 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
 }
 
-export const canvasServer: CortexServerModule = { id: "canvas", migrations, routes, search };
+export const canvasServer: CortexServerModule = { id: "canvas", migrations, routes, search, api: canvasApi };
