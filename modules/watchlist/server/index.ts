@@ -1,3 +1,4 @@
+import { watchlistApi } from "./api";
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -1045,6 +1046,7 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
 
 export const watchlistServer: CortexServerModule = {
   id: "watchlist",
+  api: watchlistApi,
   migrations,
   routes,
   agenda,
