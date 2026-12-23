@@ -295,6 +295,52 @@ provider, and only when someone uses an AI feature. Each feature sends just
 what it needs: the idea, the payee names and category list, or the selected
 note text.
 
+## Agents and the API
+
+Cortex has an API for agents (Muse, OpenClaw, Claude and other MCP clients)
+and your own scripts. Each agent gets its own token, so you can see what it
+did and cut it off without touching the others.
+
+**Make a token.** Settings → API → New token. Name it after the agent, then
+choose:
+
+- each app: None, Read, or Read and write;
+- Allow deleting (off by default; deleted things go to Trash either way);
+- requests per minute (60 by default) and an expiry (90 days by default).
+
+The token (`cortex_…`) is shown once. Cortex keeps only a hash.
+
+**Connect an agent.** The page shows the addresses with your Cortex URL
+filled in:
+
+- **MCP:** `https://<your Cortex>/api/mcp`, with the header
+  `Authorization: Bearer <token>`. In Muse, enter the token in the secure
+  credential prompt, never in chat.
+- **OpenClaw:** an `mcp.servers` entry:
+
+  ```json
+  { "url": "https://<your Cortex>/api/mcp", "transport": "streamable-http", "headers": { "Authorization": "Bearer <token>" } }
+  ```
+
+- **REST:** `curl -H "Authorization: Bearer <token>" https://<your Cortex>/api/v1/`
+  lists what the token can do; the full description is at `/api/v1/openapi.json`.
+
+When `CORTEX_URL` is https, tokens are refused over plain http.
+
+**Watch and stop it.** Each token's page shows requests per day, its log
+(30 days) and the name the MCP client reported. Turn off stops the agent on
+its next call; Revoke deletes the token.
+
+**What a token can't do**, whatever its permissions: anything in Settings
+(users, account, connections and their keys, AI, backup, other tokens),
+emptying or restoring Trash, changing flows, or reaching addresses on your
+own network. Your own saved connections (Seerr, Lidarr) still work when an
+agent adds a title or an artist.
+
+Agents can be misled by what they read, such as a saved web page. Give
+each one only the apps it needs, leave deleting off unless it needs it, and
+use the agent's own approval settings for actions.
+
 ## Coming from Cortex v0 (Supabase)
 
 1. In v0, open **settings** and click **[ export backup ]**.
