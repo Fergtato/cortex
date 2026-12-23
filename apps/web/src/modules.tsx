@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ActionRegistryProvider, EmbedRegistryProvider, WidgetRegistryProvider, type CortexModule } from "@cortex/core";
+import { ActionRegistryProvider, EmbedRegistryProvider, ShareRegistryProvider, WidgetRegistryProvider, type CortexModule } from "@cortex/core";
 import { bookmarksModule } from "@cortex/module-bookmarks/web";
 import { booksModule } from "@cortex/module-books/web";
 import { calendarModule } from "@cortex/module-calendar/web";
@@ -36,6 +36,7 @@ export function orderModules(order: string[] | undefined): CortexModule[] {
 const WIDGETS = MODULES.flatMap((m) => (m.widgets ?? []).map((w) => ({ ...w, app: w.app ?? { id: m.id, name: m.name, icon: m.icon } })));
 const EMBEDS = MODULES.flatMap((m) => m.embeds ?? []);
 const ACTIONS = MODULES.flatMap((m) => m.actions ?? []);
+const SHARES = MODULES.flatMap((m) => m.shares ?? []);
 
 /** Nests every module's Provider around the app (registry order) inside the widget and embed registries. */
 export function ModuleProviders({ children }: { children: ReactNode }) {
@@ -43,7 +44,9 @@ export function ModuleProviders({ children }: { children: ReactNode }) {
     <WidgetRegistryProvider defs={WIDGETS}>
       <EmbedRegistryProvider defs={EMBEDS}>
         <ActionRegistryProvider defs={ACTIONS}>
-          {MODULES.reduceRight<ReactNode>((inner, m) => (m.Provider ? <m.Provider>{inner}</m.Provider> : inner), children)}
+          <ShareRegistryProvider defs={SHARES}>
+            {MODULES.reduceRight<ReactNode>((inner, m) => (m.Provider ? <m.Provider>{inner}</m.Provider> : inner), children)}
+          </ShareRegistryProvider>
         </ActionRegistryProvider>
       </EmbedRegistryProvider>
     </WidgetRegistryProvider>

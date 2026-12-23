@@ -1,6 +1,6 @@
 import { Children, createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Icon, Segmented, Toggle, cx, type IconName } from "@cortex/ui";
-import type { ActionDef, EmbedDef, WidgetDef, WidgetFrameConfig } from "./module";
+import type { ActionDef, EmbedDef, ShareDef, WidgetDef, WidgetFrameConfig } from "./module";
 import { useRouter } from "./router";
 
 /*
@@ -52,6 +52,26 @@ export function useAction<I, O>(id: string): ((input: I) => Promise<O>) | undefi
   return (def?.useRun ?? noRun)();
 }
 
+
+/* Shared data: a module offers a read-only value, others look it up by id. */
+const ShareRegistry = createContext<Record<string, ShareDef>>({});
+
+export function ShareRegistryProvider({ defs, children }: { defs: ShareDef[]; children: ReactNode }) {
+  const map = useMemo(() => Object.fromEntries(defs.map((d) => [d.id, d])), [defs]);
+  return <ShareRegistry.Provider value={map}>{children}</ShareRegistry.Provider>;
+}
+
+const noValue = () => undefined;
+
+/**
+ * The value shared under `id`, or undefined while it loads or when its module
+ * isn't installed (then behave as if nothing were shared). Safe as a hook for
+ * the same reason as `useAction`.
+ */
+export function useShared<T>(id: string): T | undefined {
+  const def = useContext(ShareRegistry)[id] as ShareDef<T> | undefined;
+  return (def?.useValue ?? noValue)();
+}
 
 /* ------------------------------------------------------------------------
  * Widget toolkit. Home's frame provides the chrome context (size, title

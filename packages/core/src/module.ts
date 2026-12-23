@@ -163,6 +163,19 @@ export interface ActionDef<I = any, O = any> {
   useRun: () => (input: I) => Promise<O>;
 }
 
+/**
+ * Read-only data one module lets others see (Projects → which lists, pages
+ * and boards belong to which project, for their sidebars). Looked up with
+ * `useShared(id)`, never imported. `useValue` is a hook that may read the
+ * owning module's queries or Provider state; it returns undefined while
+ * loading.
+ */
+export interface ShareDef<T = unknown> {
+  /** Namespaced, e.g. "projects.groups". */
+  id: string;
+  useValue: () => T | undefined;
+}
+
 /** Groups in Settings → Connections. */
 export type ConnectionCategory = "media" | "productivity" | "calendar" | "email" | "smart-home" | "health" | "finance" | "server" | "notify" | "social" | "ai" | "developer";
 
@@ -219,6 +232,8 @@ export interface CortexModule {
   embeds?: EmbedDef[];
   /** Things other modules can ask this one to do (see `ActionDef`). */
   actions?: ActionDef[];
+  /** Read-only data other modules can look up (see `ShareDef`). */
+  shares?: ShareDef[];
   /**
    * Wraps the whole signed-in app (not just this module's page), so module
    * state such as a loaded store survives switching apps and other modules'
