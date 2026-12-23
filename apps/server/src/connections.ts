@@ -119,6 +119,17 @@ export interface UpstreamInit {
  * socket's DNS lookup, so no rebinding window) and follows up to 3 redirects
  * for GET/HEAD. Resolves once headers arrive, with the live response stream.
  */
+/**
+ * One connection pool per policy. Node keeps sockets alive and reuses them by
+ * host and port alone, so a socket opened for a request allowed onto the LAN
+ * would otherwise carry a later request that must stay off it, skipping
+ * guardedLookup. Sockets in the deny pools were all opened through it.
+ */
+const AGENTS = {
+  http: { allow: new http.Agent({ keepAlive: true }), deny: new http.Agent({ keepAlive: true }) },
+  https: { allow: new https.Agent({ keepAlive: true }), deny: new https.Agent({ keepAlive: true }) },
+};
+
 export function openUpstream(target: URL, init: UpstreamInit, redirectsLeft = 3): Promise<{ status: number; headers: http.IncomingHttpHeaders; res: http.IncomingMessage }> {
   const denyPrivate = denyPrivateNow();
   if (denyPrivate && isIP(target.hostname.replace(/^\[|\]$/g, "")) && isPrivateAddress(target.hostname)) {
@@ -133,6 +144,7 @@ export function openUpstream(target: URL, init: UpstreamInit, redirectsLeft = 3)
         method: init.method,
         headers: init.headers,
         timeout: init.timeoutMs ?? TIMEOUT_MS,
+        agent: AGENTS[target.protocol === "https:" ? "https" : "http"][denyPrivate ? "deny" : "allow"],
         ...(denyPrivate ? { lookup: guardedLookup as never } : {}),
       },
       (res) => {
