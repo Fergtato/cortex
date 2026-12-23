@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiError, defineOp, paged, page, type ApiCall, type ApiOperation } from "@cortex/core/server";
+import { ApiError, defineOp, forUser, paged, page, trash, type ApiCall, type ApiOperation } from "@cortex/core/server";
 import type { LibraryEntry, LibraryState, MediaDetails, MediaSummary, Paged, Stats, UpcomingItem } from "../shared/types";
 
 /*
@@ -174,10 +174,20 @@ export const watchlistApi: ApiOperation[] = [
     method: "POST",
     path: "/watchlist/library/tv/{tmdbId}/unwatch",
     title: "Unmark an episode",
-    description: "Marks a show's episode as not watched (removes its viewings).",
+    description: "Marks a show's episode as not watched. Its viewings go to Trash.",
     input: z.object({ tmdbId: TMDB_ID, season: z.number().int().min(0).max(1000), episode: z.number().int().min(1).max(10_000) }),
     async run(i, call) {
-      await mustEntry(call, "tv", i.tmdbId);
+      const entry = await mustEntry(call, "tv", i.tmdbId);
+      // The route deletes the viewings outright; keep them in Trash so an agent's mistake can be undone.
+      const viewings = await forUser(call.ctx.db, call.userId)
+        .selectFrom("watchlist_events")
+        .selectAll()
+        .where("media_type", "=", "tv")
+        .where("tmdb_id", "=", i.tmdbId)
+        .where("season", "=", i.season)
+        .where("episode", "=", i.episode)
+        .execute();
+      if (viewings.length) trash({ module: "watchlist", kind: "viewing", title: `${entry.title} S${i.season} E${i.episode}`, rows: { watchlist_events: viewings } });
       await call.module("POST", `/library/tv/${i.tmdbId}/unwatch`, { episodes: [{ season: i.season, episode: i.episode }] });
       return entryOut(await mustEntry(call, "tv", i.tmdbId));
     },

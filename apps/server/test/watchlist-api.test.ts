@@ -120,6 +120,13 @@ test("episodes: watch one, unwatch it, mark a season", async () => {
   assert.equal(one.json.watchedCount, 1);
   const un = await call("POST", "/watchlist/library/tv/1399/unwatch", { season: 1, episode: 1 });
   assert.equal(un.json.watchedCount, 0);
+  // The viewing goes to Trash, and restoring it brings it back.
+  const t = ((await req(s.base, "GET", "/api/trash", { cookie })).json.items as any[]).find((x) => /S1 E1/.test(x.title));
+  assert.ok(t, "unwatching trashes the viewing");
+  assert.equal((await req(s.base, "POST", `/api/trash/${t.id}/restore`, { cookie })).status, 200);
+  const lib = (await req(s.base, "GET", "/api/watchlist/library", { cookie })).json.entries as any[];
+  assert.equal(lib.find((e) => e.tmdbId === 1399).watchedCount, 1, "restored viewing");
+  await call("POST", "/watchlist/library/tv/1399/unwatch", { season: 1, episode: 1 });
   const all = await call("POST", "/watchlist/library/tv/1399/watched", { season: 1 });
   assert.equal(all.json.watchedCount, 3);
   assert.equal(all.json.status, "watching", "caught up on a running show");
