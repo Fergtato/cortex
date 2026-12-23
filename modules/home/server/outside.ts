@@ -191,7 +191,9 @@ export async function feed(ctx: ServerContext, c: Context<AppEnv>) {
   const url = safeLink(c.req.query("url") ?? "");
   if (!url) return c.json({ error: "That isn't a web address." }, 400);
   try {
-    const value = await cached(`f:${url}`, 15 * 60_000, async () => {
+    // Per person: the fetch runs under the asker's network policy (an admin's may
+    // reach the LAN), so one person's result must never answer another's.
+    const value = await cached(`f:${c.get("userId")}:${url}`, 15 * 60_000, async () => {
       const res = await ctx.outbound(url, { accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5" }, { timeoutMs: 10_000 });
       if (res.status !== 200) throw new Error(`the site answered ${res.status}`);
       const text = res.text().slice(0, 3_000_000);
