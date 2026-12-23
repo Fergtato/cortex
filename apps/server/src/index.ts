@@ -82,6 +82,10 @@ const ctx: ServerContext = {
     const u = (await db.selectFrom("user").select(["role", "email"]).where("id", "=", uid).executeTakeFirst()) as { role?: string | null; email?: string } | undefined;
     return policyScope.run(policyFor(uid, u?.role ?? "user", u?.email), fn);
   },
+  publicOnly: (fn) => {
+    const cur = currentPolicy();
+    return policyScope.run({ uid: cur?.uid ?? "", demo: cur?.demo ?? false, denyPrivate: true }, fn);
+  },
   events: createEventBus(db),
   automation: createAutomationCatalog(SERVER_MODULES, () => ctx),
   isDemo: async (uid) => {

@@ -53,10 +53,13 @@ export interface ServerContext {
   asUser: <T>(userId: string, fn: () => Promise<T>) => Promise<T>;
   /**
    * Runs work under the current person's own network policy. Only for clients
-   * whose address comes from that person's saved row (Seerr, Lidarr), so an
-   * API token's stricter policy doesn't block integrations the owner set up.
+   * whose address the caller can't choose: one from that person's saved row
+   * (Seerr, Lidarr) or a catalogue base the operator set (Open Library), so
+   * an API token's stricter policy doesn't block them.
    */
   savedConnection: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** Runs work that may fetch public addresses only, whoever the person is (Bookmarks' local copies). */
+  publicOnly: <T>(fn: () => Promise<T>) => Promise<T>;
   /** Things that happened, for Flows (see `automation.ts`). Emit after the write succeeds. */
   events: EventBus;
   /** Every module's triggers and actions (Flows reads this; other modules rarely need it). */

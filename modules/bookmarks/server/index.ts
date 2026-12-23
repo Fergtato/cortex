@@ -1,3 +1,4 @@
+import { bookmarksApi } from "./api";
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -464,6 +465,7 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
 
 export const bookmarksServer: CortexServerModule = {
   id: "bookmarks",
+  api: bookmarksApi,
   migrations,
   routes,
   search,
