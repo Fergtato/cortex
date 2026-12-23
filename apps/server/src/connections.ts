@@ -246,6 +246,12 @@ export function connectionsRouter(ctx: ServerContext) {
     const authKey = typeof body.authKey === "string" ? body.authKey.trim().slice(0, 200) : "";
     if (!name || !baseUrl || !auth) return c.json({ error: "Name, an http(s) base URL and an auth type are required" }, 400);
     const now = new Date().toISOString();
+    // A saved token goes only to the site it was saved for: a new site needs it typed again.
+    if (typeof body.token !== "string") {
+      const prev = await forUser(ctx.db, uid).selectFrom("connections").select("base_url").where("id", "=", id).executeTakeFirst();
+      const secret = await forUser(ctx.db, uid).selectFrom("connection_secrets").select("connection_id").where("connection_id", "=", id).executeTakeFirst();
+      if (prev && secret && new URL(prev.base_url).origin !== new URL(baseUrl).origin) return c.json({ error: "Enter the token again: the address changed." }, 400);
+    }
     await ctx.db.transaction().execute(async (trx) => {
       const t = forUser(trx, uid);
       await t

@@ -304,11 +304,15 @@ export function integrationRoutes(ctx: ServerContext, deps: HistoryDeps) {
 
   // ---- Seerr
   const credsBody = z.object({ url: z.string().trim().min(1).max(500).optional(), apiKey: z.string().trim().max(500).optional() });
-  /** The URL and key to use: what was typed, else what's stored (the key is write-only). */
+  /**
+   * The URL and key to use: what was typed, else what's stored (the key is
+   * write-only). A stored key goes only to its stored address: a new address
+   * needs the key typed again, so it can't be sent somewhere else.
+   */
   const resolveCreds = async (uid: string, kind: "seerr" | "jellyfin", body: { url?: string; apiKey?: string }, base: (s: string) => string) => {
     const row = await readRow(ctx, uid, kind);
     const url = body.url ? base(body.url) : row?.base_url;
-    const apiKey = body.apiKey || decrypt(ctx, row);
+    const apiKey = body.apiKey || (row && url === row.base_url ? decrypt(ctx, row) : "");
     if (!url) throw new IntegrationError("Enter the server address.", 400);
     if (!apiKey) throw new IntegrationError("Enter the API key.", 400);
     return { url, apiKey, row };
