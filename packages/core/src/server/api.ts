@@ -84,3 +84,10 @@ export function paged<T>(all: T[], p: { limit: number; offset: number }): { item
   const items = all.slice(p.offset, p.offset + p.limit);
   return { items, nextOffset: p.offset + p.limit < all.length ? p.offset + p.limit : null };
 }
+
+/** A query-string list: "a,b" or repeated keys, as an array. */
+export const csv = <T extends z.ZodType>(item: T) =>
+  z.preprocess((v) => (typeof v === "string" ? v.split(",").map((x) => x.trim()).filter(Boolean) : v), z.array(item));
+
+/** A boolean that also reads "true"/"false"/"1"/"0" from a query string. */
+export const flag = z.preprocess((v) => (v === "true" || v === "1" ? true : v === "false" || v === "0" ? false : v), z.boolean());

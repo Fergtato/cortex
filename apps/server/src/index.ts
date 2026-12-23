@@ -19,7 +19,11 @@ import { settingsRouter } from "./settings";
 import { startTrashPurge, trashMiddleware, trashRouter } from "./trash";
 import { demoRouter, startDemoReset } from "./demo";
 import { publicProxyUrl } from "./egress";
-import { tokenGate } from "./api/gate";
+import { onRateLimited, tokenGate } from "./api/gate";
+import { coreOps, testOps } from "./api/core-ops";
+import { buildRegistry } from "./api/registry";
+import { indexHandler, restRouter } from "./api/rest";
+import { logRateLimited, pruneActivity } from "./api/activity";
 import { checkDemoOutbound, currentPolicy, contentSecurityPolicy, inlineScriptHashes, httpsOnly, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders, withStricterPolicy } from "./security";
 
 const { db, dialect } = createDb();
@@ -153,8 +157,11 @@ for (const path of ["/api/v1", "/api/v1/*", "/api/mcp"]) {
   app.use(path, tokenGate(ctx) as any);
   app.use(path, trashMiddleware(db));
 }
-app.get("/api/v1", (c) => c.json({ operations: [] }));
-app.get("/api/v1/", (c) => c.json({ operations: [] }));
+const registry = buildRegistry(SERVER_MODULES, [...coreOps(ctx, SERVER_MODULES), ...(process.env.NODE_ENV === "test" ? testOps() : [])]);
+onRateLimited((c, row, ip) => logRateLimited(db, { userId: row.userId, tokenId: row.id, via: c.req.path === "/api/mcp" ? "mcp" : "rest", op: "-", ip }));
+const apiUrl = (c?: { req: { url: string } }) => config.publicUrl ?? (c ? new URL(c.req.url).origin : `http://localhost:${config.port}`);
+app.get("/api/v1/", indexHandler(registry) as any);
+app.route("/api/v1", restRouter(ctx, registry, SERVER_MODULES, () => apiUrl()) as any);
 
 // ---- everything else under /api needs a session ----
 app.use("/api/*", originCheck());
@@ -224,6 +231,9 @@ if (config.webDist) {
 }
 
 const stopJobs = startJobs(ctx, SERVER_MODULES);
+const pruneTimer = setInterval(() => pruneActivity(db).catch((e) => console.error("[api] prune failed:", e)), 24 * 60 * 60_000);
+pruneTimer.unref();
+pruneActivity(db).catch(() => {});
 const stopModules = SERVER_MODULES.map((m) => m.start?.(ctx)).filter((f): f is () => void => typeof f === "function");
 startTrashPurge(db);
 startDemoReset(ctx);
