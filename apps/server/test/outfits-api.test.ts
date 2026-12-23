@@ -85,3 +85,11 @@ test("isolation and the delete tick", async () => {
   const noDelete = insertToken(s.dataDir, A, { scopes: { outfits: "write" } }).token;
   assert.equal((await call("DELETE", `/outfits/items/${mine.json.id}`, undefined, noDelete)).status, 403);
 });
+
+test("an id can't reach a different kind of thing", async () => {
+  const piece = await call("POST", "/outfits/items", { name: "Coat", category: "outerwear" });
+  assert.ok(piece.json.id, piece.text);
+  const r = await call("PATCH", `/outfits/trips/${encodeURIComponent(`../items/${piece.json.id}`)}`, { notes: "changed" });
+  assert.equal(r.status, 400, r.text);
+  for (const p of [`/outfits/plans/${encodeURIComponent("../items")}`, `/outfits/wears/${encodeURIComponent("../plans")}`]) assert.equal((await call("DELETE", p)).status, 400, p);
+});

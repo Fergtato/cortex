@@ -15,7 +15,7 @@ import { ACCOUNT_TYPES, type Account, type Category, type FinanceState, type Iou
 const T = { accounts: "finance_accounts", categories: "finance_categories", tx: "finance_transactions", budgets: "finance_budgets", rules: "finance_rules", ious: "finance_ious" } as const;
 const DATE = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
 const MONTH = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
-const ID = z.string().min(1).max(64);
+const ID = z.string().min(1).max(64).regex(/^[\w-]+$/, "That id isn't valid");
 const CURRENCY = z.string().regex(/^[A-Z]{3}$/);
 const AMOUNT = z.string().trim().max(40).regex(/^[-+(]?[\d.,]+\)?$/, "A number like 12.50 or -12.50");
 const MINOR = z.number().int().safe();

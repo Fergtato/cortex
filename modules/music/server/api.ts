@@ -145,7 +145,7 @@ export const musicApi: ApiOperation[] = [
     path: "/music/library/artists/{id}",
     title: "Remove an artist",
     description: "Removes an artist (id from list_library) from your library, to Trash. If they're in Lidarr, set fromLidarr: true to remove them there too; music files are never deleted.",
-    input: z.object({ id: z.string().min(1).max(64), fromLidarr: flag.optional() }),
+    input: z.object({ id: z.string().min(1).max(64).regex(/^[\w-]+$/, "That id isn't valid"), fromLidarr: flag.optional() }),
     async run(i, call) {
       const before = (await mod<{ artists: LibraryArtist[] }>(call, "GET", "/library")).artists.find((a) => a.id === i.id);
       if (!before) throw new ApiError("not_found", "That artist isn't in your library");

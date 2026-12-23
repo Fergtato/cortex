@@ -48,7 +48,7 @@ export const homeApi: ApiOperation[] = [
     path: "/home/dashboards/{id}",
     title: "Read a dashboard",
     description: "A dashboard's widgets: type, title and position on its grid (x, y, w, h in cells). Widget settings aren't included.",
-    input: z.object({ id: z.string().min(1).max(64) }),
+    input: z.object({ id: z.string().min(1).max(64).regex(/^[\w-]+$/, "That id isn't valid") }),
     async run(i, call) {
       const { folders, dashboards } = await all(call);
       const d = dashboards.find((x) => x.id === i.id);

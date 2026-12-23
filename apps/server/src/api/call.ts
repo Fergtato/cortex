@@ -41,6 +41,27 @@ function errorFor(status: number, body: any): ApiError {
   return new ApiError("error", msg || "Something went wrong");
 }
 
+/**
+ * Module paths are built by operations from their input. Refuse anything that
+ * would leave the route the operation meant: dot segments (raw or encoded),
+ * encoded slashes, backslashes and fragments. Query strings stay allowed.
+ */
+export function safeModulePath(path: string): boolean {
+  if (!path.startsWith("/") || path.includes("#") || path.includes("\\")) return false;
+  const q = path.indexOf("?");
+  const pathname = q === -1 ? path : path.slice(0, q);
+  for (const seg of pathname.split("/")) {
+    let d: string;
+    try {
+      d = decodeURIComponent(seg);
+    } catch {
+      return false;
+    }
+    if (d === "." || d === ".." || d.includes("/") || d.includes("\\") || d.includes("?") || d.includes("#")) return false;
+  }
+  return true;
+}
+
 export function makeCall(ctx: ServerContext, mod: CortexServerModule | undefined, userId: string, zone: string, today: string, allowedApps: string[]): ApiCall {
   return {
     ctx,
@@ -50,6 +71,7 @@ export function makeCall(ctx: ServerContext, mod: CortexServerModule | undefined
     allowedApps,
     async module<T>(method: string, path: string, body?: unknown): Promise<T> {
       if (!mod?.routes) throw new ApiError("error", "This app has no routes");
+      if (!safeModulePath(path)) throw new ApiError("invalid", "That id isn't valid");
       const w = wrapperFor(ctx, mod);
       const res = await caller.run(userId, () =>
         w.request(path, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }),

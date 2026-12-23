@@ -10,7 +10,7 @@ import { boardData } from "./schema";
  * open edit.
  */
 
-const ID = z.string().min(1).max(64);
+const ID = z.string().min(1).max(64).regex(/^[\w-]+$/, "That id isn't valid");
 const TITLE = z.string().trim().min(1).max(200);
 const T = { boards: "canvas_boards" } as const;
 const url = (id: string) => `/canvas/b/${id}`;

@@ -11,7 +11,7 @@ import { HTTP, type Flow, type Notification, type Run, type StepLog } from "../s
  * keeps the token's network rules, since its input can reach a step's URL.
  */
 
-const ID = z.string().min(1).max(64);
+const ID = z.string().min(1).max(64).regex(/^[\w-]+$/, "That id isn't valid");
 const url = (id: string) => `/flows/f/${id}`;
 
 type Catalog = { triggers: { type: string; label: string }[]; actions: { id: string; label: string }[] };

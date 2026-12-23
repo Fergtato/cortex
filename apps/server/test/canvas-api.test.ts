@@ -81,3 +81,13 @@ test("isolation", async () => {
   assert.equal((await call("POST", `/canvas/boards/${b.json.id}/items`, { items: [{ kind: "text", text: "x" }] }, other)).status, 404);
   assert.equal((await call("DELETE", `/canvas/boards/${b.json.id}`, undefined, other)).status, 404);
 });
+
+test("ids can't climb out of the board routes", async () => {
+  const ro = insertToken(s.dataDir, A, { scopes: { canvas: "read" } }).token;
+  for (const id of ["../backup", "../preview?url=https://example.com/", "%2e%2e%2fbackup", "x#y"]) {
+    const r = await call("GET", `/canvas/boards/${encodeURIComponent(id)}?full=true`, undefined, ro);
+    assert.equal(r.status, 400, `${id}: ${r.text}`);
+  }
+  const b = await call("POST", "/canvas/boards", { title: "Safe" });
+  assert.equal((await call("PATCH", `/canvas/boards/${encodeURIComponent(`../boards/${b.json.id}`)}`, { title: "x" })).status, 400);
+});

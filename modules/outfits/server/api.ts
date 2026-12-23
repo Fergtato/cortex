@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { ApiError, defineOp, flag, page, paged, rowsWhere, type ApiCall, type ApiOperation } from "@cortex/core/server";
 import { CATEGORY_IDS, LAUNDRY, STATUSES, type Item, type Outfit, type Plan, type Trip, type Wear } from "../shared/types";
-import { DATE, ID, IDS, itemData, outfitData } from "./schema";
+import { DATE, ID as DATA_ID, IDS, itemData, outfitData } from "./schema";
+
+/** Ids in API input go into module paths: word characters only. */
+const ID = DATA_ID.regex(/^[\w-]+$/, "That id isn't valid");
 
 /*
  * Outfits for API tokens, through the module's own routes: the wardrobe
