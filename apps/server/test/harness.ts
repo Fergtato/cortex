@@ -13,15 +13,24 @@ import { join, resolve } from "node:path";
 
 const SERVER_DIR = resolve(import.meta.dirname, "..");
 
+/*
+ * A free port below Linux's ephemeral range (32768+), so it can't be the one
+ * a fake server in another test file gets from listen(0). Test files run in
+ * parallel, so a clash is still possible: startServer retries on one.
+ */
 function freePort(): Promise<number> {
-  return new Promise((ok, fail) => {
-    const s = createServer();
-    s.once("error", fail);
-    s.listen(0, "127.0.0.1", () => {
-      const port = (s.address() as { port: number }).port;
-      s.close(() => ok(port));
+  const tryPort = (port: number) =>
+    new Promise<boolean>((ok) => {
+      const s = createServer();
+      s.once("error", () => ok(false));
+      s.listen(port, "127.0.0.1", () => s.close(() => ok(true)));
     });
-  });
+  return (async () => {
+    for (;;) {
+      const port = 10_000 + Math.floor(Math.random() * 20_000);
+      if (await tryPort(port)) return port;
+    }
+  })();
 }
 
 export interface TestServer {
@@ -33,6 +42,16 @@ export interface TestServer {
 }
 
 export async function startServer(env: Record<string, string> = {}, keepDataDir?: string): Promise<TestServer> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await startOnce(env, keepDataDir);
+    } catch (e) {
+      if (attempt >= 3 || !String((e as Error).message).includes("EADDRINUSE")) throw e;
+    }
+  }
+}
+
+async function startOnce(env: Record<string, string>, keepDataDir?: string): Promise<TestServer> {
   const port = await freePort();
   const dataDir = keepDataDir ?? mkdtempSync(join(tmpdir(), "cortex-test-"));
   const child: ChildProcess = spawn(process.execPath, ["--import", "tsx", "src/index.ts"], {
