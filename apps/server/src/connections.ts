@@ -130,6 +130,9 @@ const AGENTS = {
   https: { allow: new https.Agent({ keepAlive: true }), deny: new https.Agent({ keepAlive: true }) },
 };
 
+const CREDENTIAL_HEADERS = /^(authorization|proxy-authorization|cookie|x-api-key|x-emby-token|x-emby-authorization|x-plex-token|x-goog-api-key|api-key)$/i;
+const withoutCredentials = (h: UpstreamInit["headers"]) => Object.fromEntries(Object.entries(h ?? {}).filter(([k]) => !CREDENTIAL_HEADERS.test(k)));
+
 export function openUpstream(target: URL, init: UpstreamInit, redirectsLeft = 3): Promise<{ status: number; headers: http.IncomingHttpHeaders; res: http.IncomingMessage }> {
   const denyPrivate = denyPrivateNow();
   if (denyPrivate && isIP(target.hostname.replace(/^\[|\]$/g, "")) && isPrivateAddress(target.hostname)) {
@@ -159,7 +162,9 @@ export function openUpstream(target: URL, init: UpstreamInit, redirectsLeft = 3)
             return reject(new Error("bad redirect"));
           }
           if (next.protocol !== "http:" && next.protocol !== "https:") return reject(new Error("bad redirect"));
-          return resolve(openUpstream(next, init, redirectsLeft - 1));
+          // Keys and tokens stay with the site they were meant for.
+          const carry = next.origin === target.origin ? init : { ...init, headers: withoutCredentials(init.headers) };
+          return resolve(openUpstream(next, carry, redirectsLeft - 1));
         }
         resolve({ status, headers: res.headers, res });
       },
