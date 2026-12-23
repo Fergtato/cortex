@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, useModulePrefs } from "@cortex/core";
 import type {
+  Availability,
+  CollectionDetails,
   Episode,
+  Keyword,
   Genre,
   LibraryEntry,
   LibraryState,
@@ -11,7 +14,9 @@ import type {
   MediaType,
   Paged,
   PersonDetails,
+  ReleaseInfo,
   Stats,
+  TrailerItem,
   TrackStatus,
   UpcomingItem,
   WatchEvent,
@@ -93,6 +98,7 @@ export const listPath = (type: MediaType, category: string) => (page: number) =>
 
 export interface DiscoverFilters {
   genre?: string;
+  keyword?: string;
   year?: string;
   minRating?: string;
   sort?: string;
@@ -103,6 +109,7 @@ export interface DiscoverFilters {
 export const discoverPath = (type: MediaType | "all", f: DiscoverFilters) => (page: number) => {
   const p = new URLSearchParams({ page: String(page) });
   if (f.genre) p.set("genre", f.genre);
+  if (f.keyword) p.set("keyword", f.keyword);
   if (f.year) p.set("year", f.year);
   if (f.minRating) p.set("minRating", f.minRating);
   if (f.sort) p.set("sort", f.sort);
@@ -130,7 +137,7 @@ export function useGenreNames(): Map<number, string> {
 }
 
 export function useDetails(type: MediaType, id: number) {
-  return useQuery({ queryKey: ["watchlist", "tmdb", "details", type, id], queryFn: () => api<MediaDetails>(`${W}/tmdb/details/${type}/${id}`), staleTime: TMDB_STALE });
+  return useQuery({ queryKey: ["watchlist", "tmdb", "details", type, id], queryFn: () => api<MediaDetails>(`${W}/tmdb/details/${type}/${id}`), staleTime: TMDB_STALE, enabled: id > 0 });
 }
 
 export function useSeason(id: number, season: number, enabled: boolean) {
@@ -143,6 +150,71 @@ export function useProviders(type: MediaType, id: number, region: string) {
     queryFn: () => api<WatchProviders>(`${W}/tmdb/providers/${type}/${id}${region ? `?region=${region}` : ""}`),
     staleTime: TMDB_STALE,
   });
+}
+
+/** The person's region: their own choice, else this Cortex's default. */
+export function useRegion(): string {
+  const { prefs } = usePrefs();
+  const cfg = useConfig().data;
+  return prefs.region || cfg?.region || "";
+}
+
+/** Release dates and age rating in the person's region. */
+export function useReleases(type: MediaType, id: number, enabled = true) {
+  const region = useRegion();
+  return useQuery({
+    queryKey: ["watchlist", "tmdb", "releases", type, id, region],
+    queryFn: () => api<ReleaseInfo>(`${W}/tmdb/releases/${type}/${id}${region ? `?region=${region}` : ""}`),
+    staleTime: TMDB_STALE,
+    enabled: enabled && !!region,
+  });
+}
+
+export function useCollection(id: number) {
+  return useQuery({ queryKey: ["watchlist", "tmdb", "collection", id], queryFn: () => api<CollectionDetails>(`${W}/tmdb/collection/${id}`), staleTime: TMDB_STALE });
+}
+
+export function useKeyword(id: number) {
+  return useQuery({ queryKey: ["watchlist", "tmdb", "keyword", id], queryFn: () => api<Keyword>(`${W}/tmdb/keyword/${id}`), staleTime: Infinity });
+}
+
+/** Newest trailers (films coming soon and in cinemas, shows on the air). */
+export function useTrailers() {
+  const feed = useFeedQuery();
+  return useQuery({ queryKey: ["watchlist", "tmdb", "trailers", feed], queryFn: () => api<TrailerItem[]>(withQuery(`${W}/tmdb/trailers`, feed)), staleTime: TMDB_STALE });
+}
+
+const AVAIL_CHUNK = 60;
+
+/**
+ * Streaming status for many titles in the person's region, fetched in
+ * chunks of 60 (one cached TMDB call per title on the server). Returns a
+ * map keyed `${type}:${id}` and whether everything asked for has arrived.
+ */
+export function useAvailability(items: { mediaType: MediaType; id: number }[], enabled: boolean) {
+  const region = useRegion();
+  const keys = useMemo(() => [...new Set(items.map((m) => `${m.mediaType}:${m.id}`))].sort(), [items]);
+  const chunks = useMemo(() => {
+    const out: string[][] = [];
+    for (let i = 0; i < keys.length; i += AVAIL_CHUNK) out.push(keys.slice(i, i + AVAIL_CHUNK));
+    return out;
+  }, [keys]);
+  const results = useQueries({
+    queries: chunks.map((chunk) => ({
+      queryKey: ["watchlist", "tmdb", "availability", region, chunk.join(",")],
+      queryFn: () => api<{ region: string; items: Record<string, Availability> }>(`${W}/tmdb/availability?items=${chunk.join(",")}${region ? `&region=${region}` : ""}`),
+      staleTime: TMDB_STALE,
+      gcTime: TMDB_STALE,
+      enabled: enabled && !!region,
+    })),
+  });
+  const map = useMemo(() => {
+    const m = new Map<string, Availability>();
+    for (const r of results) for (const [k, v] of Object.entries(r.data?.items ?? {})) m.set(k, v);
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results.map((r) => r.dataUpdatedAt).join()]);
+  return { map, region, ready: enabled && results.every((r) => r.isSuccess), loading: enabled && results.some((r) => r.isPending) };
 }
 
 export function usePerson(id: number | null) {
@@ -188,6 +260,7 @@ export const libApi = {
   deleteEvent: (id: string) => api(`${W}/events/${id}`, { method: "DELETE" }),
   createList: (name: string) => api<{ id: string }>(`${W}/lists`, { method: "POST", json: { name } }),
   renameList: (id: string, name: string) => api(`${W}/lists/${id}`, { method: "PATCH", json: { name } }),
+  describeList: (id: string, description: string) => api(`${W}/lists/${id}`, { method: "PATCH", json: { description } }),
   deleteList: (id: string) => api(`${W}/lists/${id}`, { method: "DELETE" }),
   addToList: (listId: string, m: { mediaType: MediaType; tmdbId: number; title: string; posterPath: string | null; releaseDate: string }) =>
     api(`${W}/lists/${listId}/items`, { method: "PUT", json: m }),

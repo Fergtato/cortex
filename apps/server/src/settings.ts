@@ -26,6 +26,15 @@ export function settingsRouter(ctx: ServerContext) {
       return c.json({ error: "Invalid JSON" }, 400);
     }
     if (!data || typeof data !== "object" || Array.isArray(data)) return c.json({ error: "Expected an object" }, 400);
+    // The API time zone is set only by Settings → API (PUT /api/tokens/zone): keep the stored one,
+    // so a tab holding older settings can't wipe or roll it back.
+    const { timeZone: _ignored, ...rest } = data as Record<string, unknown>;
+    const stored = await ctx.db.selectFrom("user_settings").select("data").where("user_id", "=", c.get("userId")).executeTakeFirst();
+    let zone: unknown;
+    try {
+      zone = stored ? JSON.parse(stored.data)?.timeZone : undefined;
+    } catch {}
+    data = typeof zone === "string" ? { ...rest, timeZone: zone } : rest;
     const row = { user_id: c.get("userId"), data: JSON.stringify(data), updated_at: new Date().toISOString() };
     await ctx.db
       .insertInto("user_settings")

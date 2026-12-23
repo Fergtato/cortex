@@ -12,12 +12,21 @@ import { connectionsRouter, decryptToken, encryptToken, openUpstream, proxyRoute
 import { createDb } from "./db";
 import { filesRouter, saveUserFile } from "./files";
 import { startJobs } from "./jobs";
+import { createAutomationCatalog, createEventBus } from "./automation";
 import { migrate } from "./migrate";
 import { SERVER_MODULES } from "./modules";
 import { settingsRouter } from "./settings";
 import { startTrashPurge, trashMiddleware, trashRouter } from "./trash";
 import { demoRouter, startDemoReset } from "./demo";
-import { checkDemoOutbound, contentSecurityPolicy, inlineScriptHashes, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders } from "./security";
+import { publicProxyUrl } from "./egress";
+import { onRateLimited, tokenGate } from "./api/gate";
+import { coreOps, testOps } from "./api/core-ops";
+import { buildRegistry } from "./api/registry";
+import { indexHandler, restRouter } from "./api/rest";
+import { mcpRouter } from "./api/mcp";
+import { manageRouter } from "./api/manage";
+import { logRateLimited, pruneActivity } from "./api/activity";
+import { checkDemoOutbound, currentPolicy, contentSecurityPolicy, inlineScriptHashes, httpsOnly, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders, withStricterPolicy } from "./security";
 
 const { db, dialect } = createDb();
 const headersFor = (headers: Record<string, string>, body?: Buffer) => ({ "user-agent": "Cortex", ...headers, ...(body ? { "content-length": String(body.length) } : {}) });
@@ -49,6 +58,7 @@ const ctx: ServerContext = {
   secrets: { encrypt: encryptToken, decrypt: decryptToken },
   outbound,
   outboundStream,
+  publicProxy: publicProxyUrl,
   ai: createAiService(db, aiTransport),
   files: { save: (uid, data, name, type) => saveUserFile(db, config.dataDir, uid, data, name, type) },
   // A module whose agenda fails is left out rather than breaking Calendar.
@@ -65,7 +75,24 @@ const ctx: ServerContext = {
     ).flat(),
   asUser: async (uid, fn) => {
     const u = (await db.selectFrom("user").select(["role", "email"]).where("id", "=", uid).executeTakeFirst()) as { role?: string | null; email?: string } | undefined;
+    return policyScope.run(withStricterPolicy(policyFor(uid, u?.role ?? "user", u?.email)), fn);
+  },
+  savedConnection: async (fn) => {
+    const uid = currentPolicy()?.uid;
+    if (!uid) return fn();
+    const u = (await db.selectFrom("user").select(["role", "email"]).where("id", "=", uid).executeTakeFirst()) as { role?: string | null; email?: string } | undefined;
     return policyScope.run(policyFor(uid, u?.role ?? "user", u?.email), fn);
+  },
+  publicOnly: (fn) => {
+    const cur = currentPolicy();
+    return policyScope.run({ uid: cur?.uid ?? "", demo: cur?.demo ?? false, denyPrivate: true }, fn);
+  },
+  privateDenied: () => !!currentPolicy()?.denyPrivate,
+  events: createEventBus(db),
+  automation: createAutomationCatalog(SERVER_MODULES, () => ctx),
+  isDemo: async (uid) => {
+    const u = (await db.selectFrom("user").select("email").where("id", "=", uid).executeTakeFirst()) as { email?: string } | undefined;
+    return isDemoEmail(u?.email);
   },
 };
 const auth = createAuth(db, dialect);
@@ -78,6 +105,7 @@ const indexHtml = config.webDist ? readFileSync(join(config.webDist, "index.html
 
 // ---- every response: security headers (CSP on HTML), no stack traces ----
 app.use("*", securityHeaders(contentSecurityPolicy(inlineScriptHashes(indexHtml))));
+app.use("*", httpsOnly());
 app.onError((err, c) => {
   console.error(`[error] ${c.req.method} ${c.req.path}:`, err);
   return c.json({ error: "Something went wrong" }, 500);
@@ -86,7 +114,7 @@ const tooLarge = (c: any) => c.json({ error: "Request too large" }, 413);
 // Signed-out requests get a small body; uploads and backups get room.
 app.use("/api/auth/*", bodyLimit({ maxSize: 64 * 1024, onError: tooLarge }));
 app.use("/api/files", bodyLimit({ maxSize: config.maxUploadBytes + 1024 * 1024, onError: tooLarge }));
-app.use("/api/*", async (c, next) => (c.req.path.startsWith("/api/auth/") || c.req.path === "/api/files" ? next() : bodyLimit({ maxSize: 50 * 1024 * 1024, onError: tooLarge })(c, next)));
+app.use("/api/*", async (c, next) => (c.req.path.startsWith("/api/auth/") || c.req.path === "/api/files" || c.req.path.startsWith("/api/v1") || c.req.path === "/api/mcp" ? next() : bodyLimit({ maxSize: 50 * 1024 * 1024, onError: tooLarge })(c, next)));
 
 // Nothing here is for search engines or AI crawlers: everything is behind sign-in.
 app.get("/robots.txt", (c) => c.text("User-agent: *\nDisallow: /\n"));
@@ -107,6 +135,42 @@ app.get("/api/instance", async (c) => {
 
 app.get("/api/health", (c) => c.json({ ok: true }));
 
+// ---- public webhooks (`CortexServerModule.hooks`): before the Origin and
+// session checks, so the module authenticates each request itself (a long
+// secret in the path). Small bodies, and a per-address rate limit.
+const hookHits = new Map<string, number[]>();
+const HOOK_LIMIT = { max: 60, windowMs: 60_000 };
+for (const mod of SERVER_MODULES) {
+  if (!mod.hooks) continue;
+  const base = `/api/${mod.id}/hook`;
+  app.use(`${base}/*`, bodyLimit({ maxSize: 64 * 1024, onError: tooLarge }));
+  app.use(`${base}/*`, async (c, next) => {
+    const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming;
+    const ip = (config.trustedIpHeader && c.req.header(config.trustedIpHeader)) || incoming?.socket?.remoteAddress || "unknown";
+    const now = Date.now();
+    const hits = (hookHits.get(ip) ?? []).filter((t) => now - t < HOOK_LIMIT.windowMs);
+    if (hits.length >= HOOK_LIMIT.max) return c.json({ error: "Too many requests" }, 429);
+    hits.push(now);
+    hookHits.set(ip, hits);
+    if (hookHits.size > 10_000) hookHits.delete(hookHits.keys().next().value!);
+    return next();
+  });
+  app.route(base, mod.hooks(ctx));
+}
+
+// ---- API tokens (/api/v1, /api/mcp): a bearer token, never a session cookie ----
+for (const path of ["/api/v1", "/api/v1/*", "/api/mcp"]) {
+  app.use(path, bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge }));
+  app.use(path, tokenGate(ctx) as any);
+  app.use(path, trashMiddleware(db));
+}
+const registry = buildRegistry(SERVER_MODULES, [...coreOps(ctx, SERVER_MODULES), ...(process.env.NODE_ENV === "test" ? testOps() : [])]);
+onRateLimited((c, row, ip) => logRateLimited(db, { userId: row.userId, tokenId: row.id, via: c.req.path === "/api/mcp" ? "mcp" : "rest", op: "-", ip }));
+const apiUrl = (c?: { req: { url: string } }) => config.publicUrl ?? (c ? new URL(c.req.url).origin : `http://localhost:${config.port}`);
+app.route("/api/mcp", mcpRouter(ctx, registry, SERVER_MODULES) as any);
+app.get("/api/v1/", indexHandler(registry) as any);
+app.route("/api/v1", restRouter(ctx, registry, SERVER_MODULES, () => apiUrl()) as any);
+
 // ---- everything else under /api needs a session ----
 app.use("/api/*", originCheck());
 app.use("/api/*", async (c, next) => {
@@ -122,6 +186,7 @@ app.use("/api/*", async (c, next) => {
 app.use("/api/*", trashMiddleware(db));
 
 app.route("/api/settings", settingsRouter(ctx));
+app.route("/api/tokens", manageRouter(ctx, registry, () => config.publicUrl ?? null));
 app.route("/api/trash", trashRouter(db));
 app.route("/api/files", filesRouter(ctx));
 app.route("/api/connections", connectionsRouter(ctx));
@@ -175,6 +240,10 @@ if (config.webDist) {
 }
 
 const stopJobs = startJobs(ctx, SERVER_MODULES);
+const pruneTimer = setInterval(() => pruneActivity(db).catch((e) => console.error("[api] prune failed:", e)), 24 * 60 * 60_000);
+pruneTimer.unref();
+pruneActivity(db).catch(() => {});
+const stopModules = SERVER_MODULES.map((m) => m.start?.(ctx)).filter((f): f is () => void => typeof f === "function");
 startTrashPurge(db);
 startDemoReset(ctx);
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
@@ -183,6 +252,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
 
 const shutdown = () => {
   stopJobs();
+  stopModules.forEach((f) => f());
   server.close();
   void db.destroy().finally(() => process.exit(0));
 };

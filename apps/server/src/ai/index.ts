@@ -225,12 +225,16 @@ export function aiRouter(ctx: ServerContext, t: Transport) {
     if (!preset) return c.json({ error: "Unknown provider" }, 400);
     let apiKey = p.data.apiKey?.trim() ?? "";
     if (!apiKey && p.data.id) {
+      const uid = c.get("userId");
       const row = await db
         .selectFrom(T)
-        .select("api_key")
+        .select(["api_key", "user_id", "kind", "base_url"])
         .where("id", "=", p.data.id)
-        .where((eb) => eb.or([eb("user_id", "=", c.get("userId")), eb("shared", "=", 1)]))
+        .where((eb) => eb.or([eb("user_id", "=", uid), eb("shared", "=", 1)]))
         .executeTakeFirst();
+      // Someone else's shared key only ever goes to the address saved with it:
+      // the form's address and provider are ignored, so the key can't be sent elsewhere.
+      if (row?.api_key && row.user_id !== uid) return { kind: row.kind, baseUrl: String(row.base_url).replace(/\/+$/, ""), apiKey: decryptToken(row.api_key), model: p.data.model ?? "" };
       if (row?.api_key) apiKey = decryptToken(row.api_key);
     }
     return { kind: preset.kind, baseUrl: p.data.baseUrl.replace(/\/+$/, ""), apiKey, model: p.data.model ?? "" };

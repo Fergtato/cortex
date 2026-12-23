@@ -1,6 +1,8 @@
 import { entityRoutes, entityTable, forUser, snippetOf, textMatch, type CortexServerModule } from "@cortex/core/server";
 import type { SearchHit } from "@cortex/core/server";
 import { addAiRoutes } from "./ai";
+import { notesActions } from "./automation";
+import { notesApi } from "./api";
 
 /**
  * Notes storage: one row per page (see entityRoutes). Lists moved to the
@@ -8,6 +10,8 @@ import { addAiRoutes } from "./ai";
  */
 export const notesServer: CortexServerModule = {
   id: "notes",
+  automationActions: notesActions,
+  api: notesApi,
   migrations: {
     "0001_pages": entityTable("notes_pages"),
     "0002_databases": entityTable("notes_databases"),

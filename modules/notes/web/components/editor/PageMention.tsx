@@ -1,8 +1,9 @@
 import { useEffect, type MouseEvent as ReactMouseEvent } from "react";
 import { Extension, Node, mergeAttributes, type Editor, type Range } from "@tiptap/core";
-import { PluginKey } from "@tiptap/pm/state";
+import { PluginKey, type EditorState } from "@tiptap/pm/state";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
+import Suggestion from "@tiptap/suggestion";
+import { suggestMenu } from "./suggestMenu";
 import { useRouter } from "@cortex/core";
 import { Icon as UiIcon, ICON_NAMES, type IconName } from "@cortex/ui";
 import { useNav, useStoreContext } from "../../context";
@@ -126,8 +127,10 @@ export interface MentionTarget {
 export interface MentionHost {
   /** Pages matching the words, best first (the current page left out). */
   pages: (q: string) => MentionTarget[];
-  /** Makes a page with this title; returns its id. */
+  /** Makes a page with this title inside the open page; returns its id. */
   createPage: (title: string) => string;
+  /** Where "New page" puts it, for the hint ("in Project"). */
+  newPageHint?: () => string;
   /** Other apps' matches from global search. */
   search: (q: string) => Promise<MentionTarget[]>;
 }
@@ -145,91 +148,12 @@ function insert(editor: Editor, range: Range, t: MentionTarget, host: MentionHos
     .run();
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-
-function render() {
-  let el: HTMLDivElement | null = null;
-  let selected = 0;
-  let current: SuggestionProps<MentionTarget> | null = null;
-  const paint = () => {
-    if (!el || !current) return;
-    el.innerHTML = "";
-    if (!current.items.length) {
-      const empty = document.createElement("div");
-      empty.className = "slash-empty";
-      empty.textContent = current.query ? "No matches" : "Type to find a page";
-      el.appendChild(empty);
-      return;
-    }
-    current.items.forEach((item, i) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `slash-item${i === selected ? " selected" : ""}`;
-      const glyph = item.kind === "new" ? "+" : item.kind === "page" ? "↗" : "◇";
-      btn.innerHTML = `<span class="slash-icon">${glyph}</span><span class="slash-title">${esc(item.title)}</span><span class="slash-hint">${esc(item.hint)}</span>`;
-      btn.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        current!.command(item);
-      });
-      btn.addEventListener("mouseenter", () => {
-        selected = i;
-        paint();
-      });
-      el!.appendChild(btn);
-    });
-  };
-  const position = () => {
-    if (!el || !current) return;
-    const rect = current.clientRect?.();
-    if (!rect) return;
-    const h = el.offsetHeight;
-    const below = rect.bottom + 4;
-    el.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 320))}px`;
-    el.style.top = `${below + h > window.innerHeight && rect.top - h - 4 > 0 ? rect.top - h - 4 : below}px`;
-  };
-  return {
-    onStart: (props: SuggestionProps<MentionTarget>) => {
-      current = props;
-      selected = 0;
-      el = document.createElement("div");
-      el.className = "slash-menu mention-menu";
-      el.setAttribute("role", "listbox");
-      el.setAttribute("aria-label", "Link to");
-      document.body.appendChild(el);
-      paint();
-      position();
-    },
-    onUpdate: (props: SuggestionProps<MentionTarget>) => {
-      current = props;
-      if (selected >= props.items.length) selected = 0;
-      paint();
-      position();
-    },
-    onKeyDown: ({ event }: { event: KeyboardEvent }) => {
-      if (!current) return false;
-      const n = Math.max(current.items.length, 1);
-      if (event.key === "Escape") {
-        el?.remove();
-        el = null;
-        return true;
-      }
-      if (event.key === "ArrowDown") return (selected = (selected + 1) % n), paint(), true;
-      if (event.key === "ArrowUp") return (selected = (selected - 1 + n) % n), paint(), true;
-      if (event.key === "Enter" || event.key === "Tab") {
-        const item = current.items[selected];
-        if (!item) return false;
-        current.command(item);
-        return true;
-      }
-      return false;
-    },
-    onExit: () => {
-      el?.remove();
-      el = null;
-      current = null;
-    },
-  };
-}
+const render = suggestMenu<MentionTarget>({
+  className: "nx-menu--mention",
+  label: "Link to",
+  row: (t) => ({ key: t.key, title: t.title, hint: t.hint, icon: t.kind === "new" ? "page-plus" : t.kind === "page" ? "page" : "external", group: t.kind === "app" ? "Other apps" : t.kind === "new" ? undefined : "Pages" }),
+  empty: (q) => (q ? "No matches" : "Type to find a page"),
+});
 
 /** Remote results arrive late: only the latest query's answer is used. */
 function itemsFor(host: () => MentionHost) {
@@ -239,7 +163,7 @@ function itemsFor(host: () => MentionHost) {
     const h = host();
     const pages = h.pages(q).slice(0, 6);
     const exact = pages.some((p) => p.title.toLowerCase() === q.toLowerCase());
-    const out = [...pages, ...(q && !exact ? [{ kind: "new" as const, key: "new", title: q, hint: "New page" }] : [])];
+    const out = [...pages, ...(q && !exact ? [{ kind: "new" as const, key: "new", title: q, hint: h.newPageHint?.() ?? "New page" }] : [])];
     if (q.length < 2) return out;
     const mine = ++seq;
     await new Promise((r) => setTimeout(r, 160));
@@ -248,6 +172,8 @@ function itemsFor(host: () => MentionHost) {
     return mine === seq ? [...out, ...remote.slice(0, 6)] : out;
   };
 }
+
+const notInCode = ({ state, range }: { state: EditorState; range: Range }) => !state.doc.resolve(range.from).parent.type.spec.code;
 
 export const PageMentions = Extension.create<{ host: () => MentionHost }>({
   name: "pageMentions",
@@ -259,9 +185,9 @@ export const PageMentions = Extension.create<{ host: () => MentionHost }>({
     const command = ({ editor, range, props }: { editor: Editor; range: Range; props: MentionTarget }) => insert(editor, range, props, host());
     return [
       // [[Page name]] (spaces allowed; a typed "]]" is ignored).
-      Suggestion<MentionTarget>({ editor: this.editor, pluginKey: new PluginKey("mentionBrackets"), char: "[[", allowSpaces: true, items: itemsFor(host), command, render }),
+      Suggestion<MentionTarget>({ editor: this.editor, pluginKey: new PluginKey("mentionBrackets"), char: "[[", allowSpaces: true, allow: notInCode, items: itemsFor(host), command, render }),
       // @name (one word, like most apps).
-      Suggestion<MentionTarget>({ editor: this.editor, pluginKey: new PluginKey("mentionAt"), char: "@", allowSpaces: false, items: itemsFor(host), command, render }),
+      Suggestion<MentionTarget>({ editor: this.editor, pluginKey: new PluginKey("mentionAt"), char: "@", allowSpaces: false, allow: notInCode, items: itemsFor(host), command, render }),
     ];
   },
 });

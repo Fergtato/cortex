@@ -8,7 +8,8 @@
     "./styles.css": "./src/styles.css",
     "./themes/*": "./themes/*",
     "./compat.css": "./src/compat.css",
-    "./tree.css": "./src/tree.css"
+    "./tree.css": "./src/tree.css",
+    "./dates": "./src/dates.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."
@@ -25,6 +26,7 @@
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "react": "^18.3.1"
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   }
 }

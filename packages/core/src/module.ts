@@ -17,6 +17,20 @@ export interface WidgetInstance {
   w: number;
   h: number;
   config: Record<string, unknown>;
+  /** How the dashboard frames it (title, style, accent). Home owns this; widgets read it through `useWidgetChrome`. */
+  frame?: WidgetFrameConfig;
+}
+
+/** Per-widget chrome options, set in the widget settings panel. */
+export interface WidgetFrameConfig {
+  /** Overrides the widget's own title. */
+  title?: string;
+  /** False hides the title row (stat-style widgets keep their figure). */
+  showTitle?: boolean;
+  /** A palette colour name (`--sel-<name>`) for highlights; absent = the theme accent. */
+  accent?: string | null;
+  /** Absent = the dashboard's default style. */
+  style?: "panel" | "flush" | "transparent";
 }
 
 /**
@@ -40,7 +54,12 @@ export interface WidgetProps {
   dash: DashboardHandle;
   /** True while the dashboard is in edit mode. */
   editing: boolean;
+  /** Rendered as a gallery preview: show the widget, but skip side effects (sounds, writes). */
+  preview?: boolean;
 }
+
+/** What a gallery card shows when a widget can't preview itself live. */
+export type WidgetPreviewKind = "stat" | "list" | "chart" | "posters" | "calendar" | "text" | "media" | "grid" | "progress" | "clock";
 
 /**
  * A module's contribution to Home dashboards. New types are namespaced by
@@ -61,6 +80,21 @@ export interface WidgetDef {
   ConfigForm?: ComponentType<WidgetProps>;
   /** Still renders on existing dashboards but isn't offered in the picker. */
   hidden?: boolean;
+  /** One short line for the widget gallery. */
+  description?: string;
+  /** Extra words the gallery search matches. */
+  keywords?: string[];
+  /** Smallest and largest sensible spans, in cells (resize and size presets respect them). */
+  minSize?: { w: number; h: number };
+  maxSize?: { w: number; h: number };
+  /**
+   * The gallery card: "live" renders the widget itself with its default
+   * config (only for widgets that show something useful unconfigured);
+   * otherwise an illustration of this kind. Default: "grid".
+   */
+  preview?: "live" | WidgetPreviewKind;
+  /** Filled in by the shell: the app that offers it (gallery categories, hidden when the app is off). */
+  app?: { id: string; name: string; icon: IconName };
 }
 
 /** Reads a string from a loosely typed widget config. */
@@ -130,6 +164,53 @@ export interface ActionDef<I = any, O = any> {
 }
 
 /**
+ * Read-only data one module lets others see (Projects → which lists, pages
+ * and boards belong to which project, for their sidebars). Looked up with
+ * `useShared(id)`, never imported. `useValue` is a hook that may read the
+ * owning module's queries or Provider state; it returns undefined while
+ * loading.
+ */
+export interface ShareDef<T = unknown> {
+  /** Namespaced, e.g. "projects.groups". */
+  id: string;
+  useValue: () => T | undefined;
+}
+
+/** Groups in Settings → Connections. */
+export type ConnectionCategory = "media" | "productivity" | "calendar" | "email" | "smart-home" | "health" | "finance" | "server" | "notify" | "social" | "ai" | "developer";
+
+export interface ConnectionStatus {
+  connected: boolean;
+  /** A short line under the name, e.g. "Syncing hourly" or a last error. */
+  detail?: string;
+  /** Something needs attention (a failing sync). */
+  problem?: boolean;
+}
+
+/**
+ * Something outside Cortex that Cortex talks to (Jellyfin, a TMDB key), shown
+ * in Settings → Connections. `Component` is its setup page at
+ * `/settings/connections/<id>`; `to` instead links to a page elsewhere.
+ * `useStatus` is a hook: keep it light (it runs on the library page) and
+ * return undefined while loading.
+ */
+export interface ConnectionDef {
+  /** Namespaced, e.g. "watchlist.jellyfin". Stable: it's in the URL. */
+  id: string;
+  name: string;
+  category: ConnectionCategory;
+  /** One line: what connecting it does. */
+  description: string;
+  icon: IconName;
+  keywords?: string[];
+  useStatus?: () => ConnectionStatus | undefined;
+  Component?: ComponentType;
+  to?: string;
+  /** Only admins can set it up (an instance-wide key); others see its status. */
+  adminOnly?: boolean;
+}
+
+/**
  * The web half of a Cortex module. The shell reads the registry of these to
  * build the app rail, route `/<id>/…` to `Page`, and fill the widget picker.
  * Adding an app = a folder under `modules/` + one line in the registry.
@@ -151,12 +232,16 @@ export interface CortexModule {
   embeds?: EmbedDef[];
   /** Things other modules can ask this one to do (see `ActionDef`). */
   actions?: ActionDef[];
+  /** Read-only data other modules can look up (see `ShareDef`). */
+  shares?: ShareDef[];
   /**
    * Wraps the whole signed-in app (not just this module's page), so module
    * state such as a loaded store survives switching apps and other modules'
    * widgets can read it. Keep it cheap: it mounts even if the module is off.
    */
   Provider?: ComponentType<{ children: ReactNode }>;
+  /** External services this module connects to, listed in Settings → Connections. */
+  connections?: ConnectionDef[];
   /** Sections this module adds to Settings, at `/settings/<module id>/<section id>`. */
   settings?: ModuleSettingsSection[];
   /** Hidden modules are registered but not on the rail (e.g. still being built). */

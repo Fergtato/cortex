@@ -15,43 +15,8 @@ interface Placeholder {
   planned: string[];
 }
 
-const PLACEHOLDERS: Placeholder[] = [
-  {
-    id: "health",
-    name: "Health",
-    icon: "pulse",
-    summary: "Health and fitness in one place.",
-    planned: ["Workouts and exercise logs", "Calories and meals", "Medical records, appointments and medication"],
-  },
-  {
-    id: "bookmarks",
-    name: "Bookmarks",
-    icon: "bookmark",
-    summary: "A local library of everything you save from the web.",
-    planned: ["Website links, Pinterest pins, Instagram posts, TikToks and more", "Collections to sort them into", "Tags and labels"],
-  },
-  {
-    id: "flows",
-    name: "Flows",
-    icon: "flow",
-    summary: "Automations that connect your Cortex apps.",
-    planned: ["If this, then that rules", "Node-based flows for anything more involved", "Triggers and data from every app (a film released, an episode watched, a meal cooked, a list item done)"],
-  },
-  {
-    id: "outfits",
-    name: "Outfits",
-    icon: "shirt",
-    summary: "Your wardrobe and the outfits you make from it.",
-    planned: ["Every item of clothing you own", "Build and save outfits", "Plan what to wear"],
-  },
-  {
-    id: "music",
-    name: "Music",
-    icon: "music",
-    summary: "A music tracker, like Watchlist and Books.",
-    planned: ["Albums and artists you want to hear, are listening to and have heard", "Ratings and listening history", "New releases from artists you follow"],
-  },
-];
+/** None right now: Music was the last. */
+const PLACEHOLDERS: Placeholder[] = [];
 
 function ComingSoon({ app }: { app: Placeholder }) {
   return (

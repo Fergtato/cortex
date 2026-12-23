@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { api, PageFrame, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Button, Grid, Meter, Panel, Sidebar, Stat, Toggle } from "@cortex/ui";
+import { dateLocale, Badge, Button, Grid, Meter, Panel, Sidebar, Stat, Toggle } from "@cortex/ui";
 import "./finance.css";
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType, type FinanceState, type Rates, type Summary } from "../shared/types";
 import { convertMinor, currentMonth, formatMoney, monthLabel, shiftMonth } from "../shared/money";
@@ -338,7 +338,7 @@ function Overview({ state }: { state: FinanceState }) {
           />
         </Panel>
         {f && f.holdings.length > 1 && (
-          <Panel span={12} label="By currency" meta={rates.data ? `Rates ${new Date(`${rates.data.date}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ECB` : rates.isError ? "Rates unavailable" : "Loading rates"}>
+          <Panel span={12} label="By currency" meta={rates.data ? `Rates ${new Date(`${rates.data.date}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} · ECB` : rates.isError ? "Rates unavailable" : "Loading rates"}>
             <ul className="fin-holdings">
               {f.holdings.map((h) => {
                 const inBase = rates.data ? convertMinor(h.total, h.currency, base, rates.data.rates) : null;

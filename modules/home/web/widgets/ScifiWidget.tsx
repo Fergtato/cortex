@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { WidgetProps } from "@cortex/core";
+import { SettingSegmented, SettingText, type WidgetProps } from "@cortex/core";
 
 type Mode = "telemetry" | "hexdump" | "waveform";
 
@@ -177,32 +177,21 @@ export function ScifiWidget({ widget }: WidgetProps) {
 }
 
 export function ScifiConfigForm({ widget, dash }: WidgetProps) {
-  const set = (patch: Record<string, unknown>) =>
-    dash.patchWidget(widget.id, patch);
-  const mode = modeOf(widget.config);
+  const set = (patch: Record<string, unknown>) => dash.patchWidget(widget.id, patch);
   const label = typeof widget.config.label === "string" ? widget.config.label : "TELEMETRY";
-
   return (
-    <div className="dw-config-form">
-      <label className="dw-config-label">panel label</label>
-      <input
-        className="cell-input dw-config-input"
-        value={label}
-        onChange={(e) => set({ label: e.target.value.toUpperCase() })}
-        onKeyDown={(e) => e.stopPropagation()}
+    <>
+      <SettingText label="Panel label" value={label} maxLength={32} onChange={(v) => set({ label: v.toUpperCase() })} />
+      <SettingSegmented
+        label="Mode"
+        value={modeOf(widget.config)}
+        options={[
+          { value: "telemetry", label: "Telemetry" },
+          { value: "hexdump", label: "Hex dump" },
+          { value: "waveform", label: "Waveform" },
+        ]}
+        onChange={(mode) => set({ mode })}
       />
-      <label className="dw-config-label">mode</label>
-      <div className="dw-config-row-btns">
-        {(["telemetry", "hexdump", "waveform"] as const).map((m) => (
-          <button
-            key={m}
-            className={`opt-btn${mode === m ? " active" : ""}`}
-            onClick={() => set({ mode: m })}
-          >
-            {m}
-          </button>
-        ))}
-      </div>
-    </div>
+    </>
   );
 }

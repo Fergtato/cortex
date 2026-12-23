@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { EditorState } from "@tiptap/pm/state";
+import { EditorState, Selection } from "@tiptap/pm/state";
+import { Fragment } from "@tiptap/pm/model";
+import { createDocument } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import TaskList from "@tiptap/extension-task-list";
@@ -15,7 +17,7 @@ import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
 import type { Page } from "../types";
 import { useStoreContext } from "../context";
-import { api, type SearchHit } from "@cortex/core";
+import { api, useAiStatus, type SearchHit } from "@cortex/core";
 import { Toolbar } from "./Toolbar";
 import { SubpageLink } from "./SubpageLink";
 import { DatabaseEmbed } from "./DatabaseEmbed";
@@ -24,10 +26,20 @@ import { Toggle } from "./editor/Toggle";
 import { Columns, Column } from "./editor/Columns";
 import { Tabs, Tab } from "./editor/Tabs";
 import { TableControls } from "./editor/TableControls";
-import { SlashCommands, type SlashActions } from "./editor/SlashCommands";
+import { Structure } from "./editor/Structure";
+import { BlockHandle } from "./editor/BlockHandle";
+import { CodeBlock } from "./editor/CodeBlock";
+import { Callout } from "./editor/Callout";
+import { FileBlock, VideoEmbed } from "./editor/Media";
+import { MathBlock, MathInline, TableOfContents, Underline } from "./editor/Extras";
+import { SlashCommands } from "./editor/SlashCommands";
+import type { BlockHost } from "./editor/blocks";
 import { PageMentionNode, PageMentions, type MentionHost, type MentionTarget } from "./editor/PageMention";
-import { AiBubble, AiPanel, type AiRequestState } from "./editor/AiAssist";
-import { pickImage } from "../lib/image";
+import { AiPanel, type AiRequestState } from "./editor/AiAssist";
+import { FormatBubble } from "./editor/Format";
+import { LinkPopover, type LinkEditRequest } from "./editor/LinkPopover";
+import { FindPanel } from "./editor/FindReplace";
+import { Behaviors, type BehaviorHost } from "./editor/Behaviors";
 
 interface Props {
   page: Page;
@@ -38,6 +50,8 @@ interface Props {
   onCreateSubpage: () => { id: string; title: string };
   onCreatedNavigate: () => void;
   onOpenPage: (id: string) => void;
+  /** Word count of the open page, after loads and edits (debounced). */
+  onStats?: (s: { words: number; chars: number }) => void;
 }
 
 export function Editor({
@@ -47,6 +61,7 @@ export function Editor({
   onCreateSubpage,
   onCreatedNavigate,
   onOpenPage,
+  onStats,
 }: Props) {
   const store = useStoreContext();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -58,12 +73,12 @@ export function Editor({
 
   // Slash-menu actions: the extension is created once with the editor, so it
   // reads the current callbacks through this ref (assigned below each render).
-  const slashActionsRef = useRef<SlashActions>({
+  const slashActionsRef = useRef<BlockHost>({
     insertSubpage: () => {},
     insertPageLink: () => {},
     insertDatabase: () => {},
-    insertImage: () => {},
     aiWrite: () => {},
+    aiAvailable: () => false,
   });
   // [[ / @ links: the extension reads pages and search through this ref.
   const mentionRef = useRef<MentionHost>({ pages: () => [], createPage: () => "", search: async () => [] });
@@ -84,7 +99,9 @@ export function Editor({
         return { kind: "page", key: p.id, pageId: p.id, title: p.title || "Untitled", hint: parent ? `in ${parent.title || "Untitled"}` : "Page" };
       });
     },
-    createPage: (title) => store.createPage(null, title),
+    // A page made from a link lives inside the page being written.
+    createPage: (title) => store.createPage(page.id, title),
+    newPageHint: () => `New page in ${page.title || "Untitled"}`,
     search: async (q) => {
       const r = await api<{ hits: SearchHit[] }>(`/search?q=${encodeURIComponent(q)}`);
       return r.hits
@@ -93,8 +110,21 @@ export function Editor({
     },
   };
   const [aiReq, setAiReq] = useState<AiRequestState | null>(null);
+  const [linkReq, setLinkReq] = useState<LinkEditRequest | null>(null);
+  const [find, setFind] = useState<{ replace: boolean; n: number } | null>(null);
+  const showToolbar = useToolbarPref();
+  const behaviorRef = useRef<BehaviorHost>({ editLink: () => {}, openFind: () => {} });
+  behaviorRef.current = {
+    editLink: (r) => setLinkReq(r),
+    openFind: (replace) => setFind((f) => ({ replace: replace || !!f?.replace, n: (f?.n ?? 0) + 1 })),
+  };
+  const aiAvailable = !!useAiStatus().data?.available;
   // An open AI panel belongs to the page it was opened on.
-  useEffect(() => setAiReq(null), [page.id]);
+  useEffect(() => {
+    setAiReq(null);
+    setLinkReq(null);
+    setFind(null);
+  }, [page.id]);
 
   // The editor is created ONCE and reused for every page. Switching pages swaps
   // its content (below) rather than tearing down and rebuilding the instance —
@@ -102,14 +132,26 @@ export function Editor({
   // in a non-editable state.
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      StarterKit.configure({ codeBlock: false, dropcursor: { color: "var(--focus)", width: 2, class: "nx-dropcursor" } }),
+      CodeBlock,
+      Underline,
+      Callout,
+      VideoEmbed,
+      FileBlock,
+      TableOfContents,
+      MathBlock,
+      MathInline,
       TaskList,
       TaskItem.configure({ nested: true }),
       SubpageLink,
       DatabaseEmbed,
       ResizableImage,
-      Link.configure({
-        openOnClick: true,
+      // Not inclusive: typing at the end of a link writes plain text (Link
+      // makes autolinks inclusive by default, so links grew as you typed).
+      Link.extend({ inclusive: false }).configure({
+        // A click puts the caret in the link (its card offers Open);
+        // Ctrl/⌘-click opens it (Behaviors).
+        openOnClick: false,
         autolink: true,
         defaultProtocol: "https",
         HTMLAttributes: { target: "_blank", rel: "noopener noreferrer nofollow" },
@@ -121,15 +163,24 @@ export function Editor({
       TableRow,
       TableHeader,
       TableCell,
+      Structure,
+      Behaviors.configure({ host: () => behaviorRef.current }),
       Toggle,
       Columns,
       Column,
       Tabs,
       Tab,
-      SlashCommands.configure({ actions: () => slashActionsRef.current }),
+      SlashCommands.configure({ host: () => slashActionsRef.current }),
       PageMentionNode,
       PageMentions.configure({ host: () => mentionRef.current }),
-      Placeholder.configure({ placeholder: "Write something, type / for blocks or [[ to link a page" }),
+      Placeholder.configure({
+        // The empty page explains itself; afterwards only the caret's line hints.
+        placeholder: ({ editor: e, node }) => {
+          if (e.isEmpty) return "Write something, type / for blocks or [[ to link a page";
+          if (node.type.name === "heading") return `Heading ${node.attrs.level as number}`;
+          return "Type / for blocks";
+        },
+      }),
     ],
     content: page.content,
     onUpdate: ({ editor }) => onChangeRef.current(editor.getHTML()),
@@ -137,29 +188,59 @@ export function Editor({
 
   // Load the page's content when navigating to a different page. `false` keeps
   // this out of the undo history and prevents it from firing a spurious save.
+  // It runs in a microtask: node views render synchronously when content is
+  // set, which React refuses inside its own commit phase (flushSync warning).
   useEffect(() => {
-    // Under StrictMode's dev double-mount, tiptap may hand this effect an
-    // instance whose view it has already destroyed (it re-renders with a
-    // fresh one, re-running this effect) — touching it would throw.
-    if (!editor || editor.isDestroyed) return;
-    const incoming = page.content || "";
-    if (editor.getHTML() !== incoming) {
-      editor.commands.setContent(incoming, false);
-    }
-    // Start each page with a fresh undo history, so undo can never reach back
-    // into the previous page's content (setContent alone is undoable).
-    const { state } = editor;
-    editor.view.updateState(
-      EditorState.create({ doc: state.doc, plugins: state.plugins, selection: state.selection })
-    );
-    // updateState bypasses tiptap's dispatch, so nudge listeners (toolbar
-    // undo/redo enabled state) with a no-op transaction.
+    let cancelled = false;
     queueMicrotask(() => {
-      if (!editor.isDestroyed) {
-        editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false));
-      }
+      // Under StrictMode's dev double-mount, tiptap may hand this effect an
+      // instance whose view it has already destroyed (it re-renders with a
+      // fresh one, re-running this effect) — touching it would throw.
+      if (cancelled || !editor || editor.isDestroyed) return;
+      // Compare documents, not HTML: the editor's copy has the trailing
+      // empty paragraph (Structure.ts) that the stored HTML may not.
+      let incoming = createDocument(page.content || "", editor.schema);
+      if (incoming.lastChild?.type.name !== "paragraph") incoming = incoming.copy(incoming.content.append(Fragment.from(editor.schema.nodes.paragraph.create())));
+      if (!editor.state.doc.eq(incoming)) editor.commands.setContent(page.content || "", false);
+      // Start each page with a fresh undo history, so undo can never reach back
+      // into the previous page's content (setContent alone is undoable).
+      const { state } = editor;
+      editor.view.updateState(EditorState.create({ doc: state.doc, plugins: state.plugins, selection: Selection.atStart(state.doc) }));
+      // updateState bypasses tiptap's dispatch, so nudge listeners (toolbar
+      // undo/redo enabled state) with a no-op transaction.
+      editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false));
     });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, page.id]);
+
+  // Word count: counted from the document's text, a moment after typing stops.
+  const statsRef = useRef(onStats);
+  statsRef.current = onStats;
+  useEffect(() => {
+    if (!editor) return;
+    let timer = 0;
+    const count = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (editor.isDestroyed) return;
+        const text = editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " ");
+        const words = text.match(/[\p{L}\p{N}][\p{L}\p{N}'’_-]*/gu)?.length ?? 0;
+        statsRef.current?.({ words, chars: text.replace(/\s/g, "").length });
+      }, 250);
+    };
+    // Page loads set content without an update event, so watch transactions.
+    const onTr = ({ transaction }: { transaction: { docChanged: boolean } }) => {
+      if (transaction.docChanged) count();
+    };
+    count();
+    editor.on("transaction", onTr);
+    return () => {
+      window.clearTimeout(timer);
+      editor.off("transaction", onTr);
+    };
   }, [editor, page.id]);
 
   // Keep inline subpage-link titles in sync with the live page titles.
@@ -214,18 +295,11 @@ export function Editor({
     editor.chain().focus().insertContent({ type: "databaseEmbed", attrs: { dbId: null } }).run();
   }
 
-  async function insertImage() {
-    if (!editor) return;
-    const src = await pickImage();
-    if (!src) return;
-    editor.chain().focus().insertContent({ type: "resizableImage", attrs: { src } }).run();
-  }
-
   slashActionsRef.current = {
     insertSubpage,
     insertPageLink,
     insertDatabase,
-    insertImage,
+    aiAvailable: () => aiAvailable,
     aiWrite: () => {
       if (!editor) return;
       const at = editor.state.selection.from;
@@ -235,46 +309,96 @@ export function Editor({
 
   if (!editor) return null;
 
-  // Clicking the empty area below the text lands on the contenteditable root,
-  // where ProseMirror can't resolve a caret position, so the editor never
-  // focuses. Catch *those* clicks and move the cursor to the end. Crucially,
-  // ignore clicks inside node views (e.g. a database embed's inputs) — those
-  // must keep their own focus, or the editor would steal it back instantly.
-  function focusEmptyArea(e: ReactMouseEvent<HTMLDivElement>) {
-    if (!editor || editor.isFocused) return;
-    const pmEl = e.currentTarget.querySelector<HTMLElement>(".ProseMirror");
+  // Clicks in the space around the text (the padding under the last block,
+  // or beside a block) land outside ProseMirror's text. Below the last block,
+  // put the caret in an empty last paragraph, adding one if the page ends in
+  // text, so there is always somewhere to keep writing. Clicks inside node
+  // views (a list embed's inputs) keep their own focus.
+  function clickEmptyArea(e: ReactMouseEvent<HTMLDivElement>) {
+    if (!editor || e.button !== 0) return;
+    const pmEl = editor.view.dom as HTMLElement;
     if (e.target !== e.currentTarget && e.target !== pmEl) return;
-    pmEl?.focus();
-    editor.commands.focus("end");
+    const lastEl = pmEl.lastElementChild as HTMLElement | null;
+    const below = !lastEl || e.clientY > lastEl.getBoundingClientRect().bottom;
+    if (!below) {
+      // Beside a block: the nearest text position on that line.
+      const hit = editor.view.posAtCoords({ left: Math.min(Math.max(e.clientX, pmEl.getBoundingClientRect().left + 2), pmEl.getBoundingClientRect().right - 2), top: e.clientY });
+      if (hit) editor.chain().focus().setTextSelection(hit.pos).run();
+      return;
+    }
+    const doc = editor.state.doc;
+    const last = doc.lastChild;
+    if (last?.type.name === "paragraph" && last.childCount === 0) {
+      editor.chain().focus().setTextSelection(doc.content.size - 1).run();
+    } else {
+      editor.chain().focus().insertContentAt(doc.content.size, { type: "paragraph" }).setTextSelection(editor.state.doc.content.size + 1).run();
+    }
   }
 
   return (
     <div className="editor">
-      <Toolbar
-        editor={editor}
-        onInsertSubpage={insertSubpage}
-        onInsertPageLink={insertPageLink}
-        onInsertDatabase={insertDatabase}
-        onInsertImage={insertImage}
-      />
-      <div className="editor-content" ref={contentRef} onClick={focusEmptyArea}>
+      {showToolbar && <Toolbar editor={editor} host={slashActionsRef.current} onLink={setLinkReq} onFind={() => setFind((f) => (f ? null : { replace: false, n: 1 }))} findOpen={!!find} />}
+      {find && (
+        <div className="nx-find-anchor">
+          <FindPanel key={find.n} editor={editor} replaceFirst={find.replace} onClose={() => setFind(null)} />
+        </div>
+      )}
+      <div className="editor-content" ref={contentRef} onMouseDown={(e) => {
+          // Keep the caret where clickEmptyArea puts it.
+          if (e.target === e.currentTarget) e.preventDefault();
+        }}
+        onClick={clickEmptyArea}>
         <EditorContent editor={editor} />
         <TableControls editor={editor} containerRef={contentRef} />
+        <BlockHandle editor={editor} containerRef={contentRef} />
         {/* Tippy moves the bubble's element to <body>. Its own wrapper keeps that
             element out of this list of siblings, or React would try to insert
             TableControls before a node that has left (insertBefore crash). */}
         <div className="notes-ai-bubble-host">
-          <AiBubble
+          <FormatBubble
             editor={editor}
-            hidden={!!aiReq}
+            hidden={!!aiReq || !!linkReq || !!find}
+            onLink={setLinkReq}
             onAsk={() => {
               const { from, to } = editor.state.selection;
               setAiReq({ mode: "rewrite", from, to });
             }}
           />
         </div>
+        <LinkPopover editor={editor} request={linkReq} onRequestDone={() => setLinkReq(null)} onEdit={setLinkReq} />
         {aiReq && <AiPanel key={`${aiReq.mode}${aiReq.from}`} editor={editor} request={aiReq} title={page.title} containerRef={contentRef} onClose={() => setAiReq(null)} />}
       </div>
     </div>
   );
+}
+
+/** The formatting toolbar is optional, remembered per device. */
+export const TOOLBAR_KEY = "cortex.notes.toolbar";
+export function readToolbarPref(): boolean {
+  try {
+    return localStorage.getItem(TOOLBAR_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+export function setToolbarPref(on: boolean) {
+  try {
+    localStorage.setItem(TOOLBAR_KEY, on ? "on" : "off");
+  } catch {
+    /* private mode: session only */
+  }
+  window.dispatchEvent(new Event("cortex:notes-toolbar"));
+}
+export function useToolbarPref(): boolean {
+  const [on, setOn] = useState(readToolbarPref);
+  useEffect(() => {
+    const sync = () => setOn(readToolbarPref());
+    window.addEventListener("cortex:notes-toolbar", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("cortex:notes-toolbar", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  return on;
 }

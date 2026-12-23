@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, PageFrame, useDialog } from "@cortex/core";
-import { Badge, Button, Grid, Input, Panel, Segmented, Stat } from "@cortex/ui";
+import { DateField, dateLocale, Badge, Button, Grid, Input, Panel, Segmented, Stat } from "@cortex/ui";
 import type { FinanceState, Iou, Transaction } from "../shared/types";
 import { convertMinor, formatMoney, todayIso } from "../shared/money";
 import { AccountSelect, Modal, MoneyInput } from "./components";
@@ -113,14 +113,14 @@ export function IousPage({ state }: { state: FinanceState }) {
                 <tbody>
                   {list.map((i) => (
                     <tr key={i.id}>
-                      <td className="fin-date">{new Date(`${i.date}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</td>
+                      <td className="fin-date">{new Date(`${i.date}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}</td>
                       <td className="fin-payee">
                         <span>{i.person}</span>
                         {i.note && <span className="fin-notes">{i.note}</span>}
                       </td>
                       <td>
                         <Badge tone={i.direction === "owed_to_me" ? "positive" : "neutral"}>{i.direction === "owed_to_me" ? "Owes you" : "You owe"}</Badge>
-                        {i.settledAt && <span className="fin-muted fin-small"> settled {new Date(`${i.settledAt}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>}
+                        {i.settledAt && <span className="fin-muted fin-small"> settled {new Date(`${i.settledAt}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}</span>}
                       </td>
                       <td className="fin-num">
                         <span className={`fin-amount${i.direction === "owed_to_me" ? " fin-amount--in" : ""}`}>{formatMoney(i.amount, i.currency)}</span>
@@ -221,7 +221,7 @@ function IouForm({ state, iou, onClose }: { state: FinanceState; iou?: Iou; onCl
               ))}
             </select>
           </label>
-          <Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateField label="Date" value={date} onChange={setDate} required />
         </div>
         <Input label="Note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Concert tickets" />
         {!iou && fitting.length > 0 && (
@@ -291,7 +291,7 @@ function SettleForm({ state, iou, onClose }: { state: FinanceState; iou: Iou; on
               <span className="cx-label cx-field__label">{sign > 0 ? "Into" : "From"}</span>
               <AccountSelect accounts={accounts} value={accountId} onChange={setAccountId} />
             </label>
-            <Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField label="Date" value={date} onChange={setDate} required />
           </div>
         )}
         <p className="fin-hint">{mode === "none" ? "Settles the IOU without touching any account." : "The repayment won't count as income or spending."}</p>

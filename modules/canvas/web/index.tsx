@@ -1,7 +1,8 @@
 import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, PageFrame, type CortexModule, type ModuleBackup, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
+import { api, PageFrame, type CortexModule, type EmbedProps, type ModuleBackup, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
 import { useBoards } from "./data";
+import { CANVAS_ACTIONS, CANVAS_SHARES } from "./actions";
 
 /*
  * Canvas: infinite whiteboards for ideas and diagrams: notes, text, shapes,
@@ -12,6 +13,7 @@ import { useBoards } from "./data";
 const views = () => import("./views");
 const LazySidebar = lazy(() => views().then((m) => ({ default: m.CanvasSidebar })));
 const LazyPage = lazy(() => views().then((m) => ({ default: m.CanvasPage })));
+const LazyThumb = lazy(() => import("./link").then((m) => ({ default: m.BoardThumbEmbed })));
 
 function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode = null) {
   return (props: P) => (
@@ -21,9 +23,12 @@ function withSuspense<P extends object>(C: ComponentType<P>, fallback: ReactNode
   );
 }
 
-const RecentBoards = lazy(() => import("./widgets").then((m) => ({ default: m.RecentBoardsWidget as ComponentType<WidgetProps> })));
+type W = typeof import("./widgets");
+const L = (name: keyof W) => lazy(() => import("./widgets").then((m) => ({ default: m[name] as ComponentType<WidgetProps> })));
 
-const widgets: WidgetDef[] = [{ type: "canvas.recent", label: "Boards", icon: "canvas", defaultSize: { w: 4, h: 3 }, defaultConfig: { limit: 4 }, Component: RecentBoards }];
+const widgets: WidgetDef[] = [
+  { type: "canvas.recent", label: "Boards", description: "Recent or favourite whiteboards as thumbnails or a list.", keywords: ["canvas", "whiteboard", "recent", "favourites"], icon: "canvas", defaultSize: { w: 4, h: 3 }, minSize: { w: 2, h: 2 }, preview: "grid", defaultConfig: {}, Component: L("RecentBoardsWidget"), ConfigForm: L("RecentBoardsConfig") },
+];
 
 interface CanvasBackup {
   boards?: unknown[];
@@ -54,4 +59,7 @@ export const canvasModule: CortexModule = {
   Page: withSuspense<ModuleViewProps>(LazyPage, <PageFrame crumbs={["Canvas"]} />),
   widgets,
   backup,
+  actions: CANVAS_ACTIONS,
+  shares: CANVAS_SHARES,
+  embeds: [{ type: "canvas.thumb", label: "Board", Component: withSuspense<EmbedProps>(LazyThumb, <div className="cv-embed-loading" />) }],
 };

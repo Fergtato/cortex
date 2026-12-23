@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { cx, useControlled } from "../cx";
 import { Icon, type IconName } from "./Icon";
 
@@ -109,12 +109,40 @@ export function Segmented(props: SegmentedProps) {
     props.defaultValue ?? opts[0]?.value ?? "",
     props.onChange,
   );
+  const box = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+  // The thumb slides under the pressed option (placed instantly the first time).
+  useLayoutEffect(() => {
+    const el = box.current;
+    const t = thumb.current;
+    if (!el || !t) return;
+    const place = () => {
+      const on = el.querySelector<HTMLElement>("button[aria-pressed='true']");
+      if (!on) return void (t.style.opacity = "0");
+      if (!placed.current) t.style.transition = "none";
+      t.style.opacity = "1";
+      t.style.width = `${on.offsetWidth}px`;
+      t.style.transform = `translateX(${on.offsetLeft}px)`;
+      if (!placed.current) {
+        void t.offsetWidth;
+        t.style.transition = "";
+      }
+      placed.current = true;
+    };
+    place();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [value, opts.length]);
   return (
     <div
-      className={cx("cx-seg", props.size === "sm" && "cx-seg--sm", props.className)}
+      ref={box}
+      className={cx("cx-seg cx-seg--slide", props.size === "sm" && "cx-seg--sm", props.className)}
       role="group"
       aria-label={props["aria-label"]}
     >
+      <span ref={thumb} className="cx-seg__thumb" aria-hidden />
       {opts.map((o) => (
         <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => setValue(o.value)}>
           {o.label}

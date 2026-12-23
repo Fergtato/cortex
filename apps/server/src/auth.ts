@@ -71,7 +71,7 @@ export function createAuth(db: Kysely<any>, dialect: Dialect) {
       ...(config.trustedIpHeader ? { ipAddress: { ipAddressHeaders: [config.trustedIpHeader] } } : {}),
     },
     // Two-factor sign-in is optional per account (Settings → Account).
-    plugins: [admin(), twoFactor({ issuer: "Cortex" })],
+    plugins: [admin({ bannedUserMessage: "This account is turned off. Ask the admin." }), twoFactor({ issuer: "Cortex" })],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path === "/sign-up/email") {

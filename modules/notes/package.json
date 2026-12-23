@@ -15,6 +15,7 @@
     "@cortex/icons": "*",
     "@cortex/ui": "*",
     "@tanstack/react-query": "5.105.0",
+    "@tiptap/extension-code-block": "2.27.3",
     "@tiptap/extension-color": "2.27.2",
     "@tiptap/extension-highlight": "2.27.2",
     "@tiptap/extension-link": "2.27.2",
@@ -31,8 +32,9 @@
     "@tiptap/starter-kit": "2.27.2",
     "@tiptap/suggestion": "2.27.2",
     "hono": "4.13.19",
-    "zod": "4.6.7",
-    "kysely": "0.29.7"
+    "katex": "0.18.10",
+    "kysely": "0.29.7",
+    "zod": "4.6.7"
   },
   "peerDependencies": {
     "react": "^18.3.1",

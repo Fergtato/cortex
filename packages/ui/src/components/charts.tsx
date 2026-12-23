@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { fitLabel } from "./fitLabel";
 
 /*
  * Charts for every module, built to the dataviz rules: single series in
@@ -56,6 +57,8 @@ export function BarChart({ bars, format, formatTick, height = 200, label }: { ba
   const plotW = Math.max(0, width - padL);
   const band = bars.length ? plotW / bars.length : 0;
   const barW = Math.min(24, Math.max(4, band * 0.5));
+  // Tick labels that don't fit their band are thinned (counting back from the last bar); tooltips keep every label.
+  const labelEvery = band ? Math.max(1, Math.ceil((Math.max(...bars.map((x) => x.label.length)) * 7 + 8) / band)) : 1;
   const y = (v: number) => padT + plotH - (v / top) * plotH;
 
   const roundedTop = (x: number, yTop: number, w: number, h: number) => {
@@ -82,14 +85,21 @@ export function BarChart({ bars, format, formatTick, height = 200, label }: { ba
             return (
               <g key={b.key}>
                 <path className={`cx-chart__bar${b.highlight ? " is-highlight" : ""}${hover === i ? " is-hover" : ""}`} d={roundedTop(cx - barW / 2, y(b.value), barW, h)} />
-                {b.highlight && b.value > 0 && (
-                  <text className="cx-chart__value" x={cx} y={y(b.value) - 6} textAnchor="middle">
-                    {format(b.value)}
+                {b.highlight && b.value > 0 && (() => {
+                  // Kept inside the chart: centred on the bar, or pinned to the edge it would cross.
+                  const text = format(b.value);
+                  const at = fitLabel(cx, text.length * 7.5, padL, width);
+                  return (
+                    <text className="cx-chart__value" x={at.x} y={y(b.value) - 6} textAnchor={at.anchor}>
+                      {text}
+                    </text>
+                  );
+                })()}
+                {(b.highlight || (bars.length - 1 - i) % labelEvery === 0) && (
+                  <text className={`cx-chart__tick${b.highlight ? " is-strong" : ""}`} x={cx} y={height - 6} textAnchor="middle">
+                    {b.label}
                   </text>
                 )}
-                <text className={`cx-chart__tick${b.highlight ? " is-strong" : ""}`} x={cx} y={height - 6} textAnchor="middle">
-                  {b.label}
-                </text>
                 {/* hit area: the whole band, focusable for keyboard readers */}
                 <rect
                   x={padL + band * i}

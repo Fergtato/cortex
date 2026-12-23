@@ -5,6 +5,11 @@ const PATHS = {
   home: "M4 10.5 12 4l8 6.5V20h-5v-5.5H9V20H4z",
   grid: "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",
   pulse: "M3 12h4l2-5 4 10 2-5h6",
+  dumbbell: "M7.5 12h9 M4.5 7.5h3v9h-3z M16.5 7.5h3v9h-3z M2.5 10v4 M21.5 10v4",
+  pill: "M8 8h8a4 4 0 0 1 0 8H8a4 4 0 0 1 0-8z M12 8v8",
+  flame: "M12 3c.8 3 5 5.2 5 10.5a5 5 0 0 1-10 0c0-2.6 1.3-4.2 2.6-5.3.2 1.8 1 2.8 2.4 3.3-.5-3.2-.6-5.8 0-8.5z",
+  timer: "M12 7.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M12 11v3 M10 3.5h4 M12 3.5v4 M17.5 7l1.5-1.5",
+  stethoscope: "M5 3.5h2 M11 3.5h2 M6 3.5v5a3 3 0 0 0 6 0v-5 M9 11.5v2.5a5 5 0 0 0 10 0v-1 M19 9a2 2 0 1 0 0 4a2 2 0 1 0 0-4z",
   wallet: "M4 7h16v12H4z M4 7l12-3v3 M15 13h2",
   pot: "M5 10h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z M3 10h18 M9 5v2 M12 4v3 M15 5v2",
   film: "M4 5h16v14H4z M8 5v14 M16 5v14 M4 9.5h4 M4 14.5h4 M16 9.5h4 M16 14.5h4",
@@ -86,6 +91,8 @@ const PATHS = {
   flow: "M3 4h6v5H3z M15 4h6v5h-6z M9 15h6v5H9z M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9 M12 13v2",
   shirt: "M9 4 4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0z",
   music: "M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0z M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
+  kanban: "M4 4h16v16H4z M9.33 4v16 M14.67 4v16 M5.8 7h1.8 M11.1 7h1.8 M11.1 10h1.8 M16.4 7h1.8",
+  package: "M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z M12 22V12 M3.29 7 12 12 20.71 7 M7.5 4.27l9 5.15",
 } as const;
 
 export type IconName = keyof typeof PATHS;

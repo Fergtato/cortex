@@ -37,12 +37,68 @@ let clipboard: { items: Item[]; edges: Edge[] } | null = null;
 /** When the middle button last went down: Linux pastes the primary selection on middle click, which isn't a paste here. */
 let middleAt = 0;
 
+/**
+ * A top-bar menu: a button and a list under it. Closes on a click outside,
+ * Escape (focus goes back to the button) or picking an item; arrow keys move
+ * between items. Positioned against its own wrapper, so the page's
+ * transformed ancestors can't shift it.
+ */
+function TopMenu({ icon, label, disabled, busy, children }: { icon: "download" | "sliders"; label: string; disabled?: boolean; busy?: boolean; children: (close: () => void) => React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  const items = () => [...(root.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)") ?? [])];
+  useEffect(() => {
+    if (!open) return;
+    items()[0]?.focus();
+    const down = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", down, true);
+    return () => document.removeEventListener("pointerdown", down, true);
+  }, [open]);
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!open) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      root.current?.querySelector<HTMLElement>(".cv-topmenu__btn")?.focus();
+      return;
+    }
+    const list = items();
+    const i = list.indexOf(document.activeElement as HTMLElement);
+    const to = e.key === "ArrowDown" ? i + 1 : e.key === "ArrowUp" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : null;
+    if (to === null || !list.length) return;
+    e.preventDefault();
+    list[(to + list.length) % list.length].focus();
+  };
+  return (
+    <span ref={root} className="cv-topmenu" onKeyDown={onKeyDown}>
+      <Button size="sm" variant="ghost" icon={icon} title={label} aria-label={label} aria-haspopup="menu" aria-expanded={open} disabled={disabled || busy} className={`cv-topmenu__btn${open ? " is-open" : ""}`} onClick={() => setOpen(!open)} />
+      {open && (
+        <div className="cv-topmenu__list" role="menu" aria-label={label}>
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </span>
+  );
+}
+
+function MenuItem({ children, onClick, checked, kind = "menuitem", hint }: { children: React.ReactNode; onClick: () => void; checked?: boolean; kind?: "menuitem" | "menuitemradio" | "menuitemcheckbox"; hint?: string }) {
+  return (
+    <button type="button" role={kind} aria-checked={kind === "menuitem" ? undefined : !!checked} className="cv-topmenu__item" onClick={onClick}>
+      {kind !== "menuitem" && <span className="cv-topmenu__tick">{checked && <Icon name="check" size={14} />}</span>}
+      <span className="cv-topmenu__label">{children}</span>
+      {hint && <kbd className="cv-topmenu__kbd">{hint}</kbd>}
+    </button>
+  );
+}
+
 /** Export as PNG or SVG; the exporter is its own chunk, fetched on first use. */
 function ExportMenu({ run, hasSelection, disabled }: { run: (format: "png" | "svg", selectionOnly: boolean) => Promise<void>; hasSelection: boolean; disabled: boolean }) {
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const go = (format: "png" | "svg", sel: boolean) => async () => {
-    setOpen(false);
+  const go = (close: () => void, format: "png" | "svg", sel: boolean) => async () => {
+    close();
     setBusy(true);
     try {
       await run(format, sel);
@@ -51,24 +107,55 @@ function ExportMenu({ run, hasSelection, disabled }: { run: (format: "png" | "sv
     }
   };
   return (
-    <span className="cv-export">
-      <Button size="sm" variant="ghost" icon="download" title="Export" aria-label="Export" aria-haspopup="menu" aria-expanded={open} disabled={disabled || busy} onClick={() => setOpen(!open)} />
-      {open && (
+    <TopMenu icon="download" label="Export" disabled={disabled} busy={busy}>
+      {(close) => (
         <>
-          <div className="cv-export__backdrop" onClick={() => setOpen(false)} />
-          <div className="cv-export__menu" role="menu" aria-label="Export">
-            <button type="button" role="menuitem" onClick={go("png", false)}>Board as PNG</button>
-            <button type="button" role="menuitem" onClick={go("svg", false)}>Board as SVG</button>
-            {hasSelection && (
-              <>
-                <button type="button" role="menuitem" onClick={go("png", true)}>Selection as PNG</button>
-                <button type="button" role="menuitem" onClick={go("svg", true)}>Selection as SVG</button>
-              </>
-            )}
-          </div>
+          {hasSelection && <div className="cv-topmenu__group">Board</div>}
+          <MenuItem onClick={go(close, "png", false)}>Board as PNG</MenuItem>
+          <MenuItem onClick={go(close, "svg", false)}>Board as SVG</MenuItem>
+          {hasSelection && (
+            <>
+              <div className="cv-topmenu__sep" role="separator" />
+              <div className="cv-topmenu__group">Selection</div>
+              <MenuItem onClick={go(close, "png", true)}>Selection as PNG</MenuItem>
+              <MenuItem onClick={go(close, "svg", true)}>Selection as SVG</MenuItem>
+            </>
+          )}
         </>
       )}
-    </span>
+    </TopMenu>
+  );
+}
+
+const BACKGROUNDS: { value: BoardData["background"]; label: string }[] = [
+  { value: "dots", label: "Dots" },
+  { value: "grid", label: "Grid" },
+  { value: "plain", label: "Plain" },
+];
+
+/** Board options: background, how line ends attach, snapping. */
+function ViewMenu({ background, setBackground, fixedSides, toggleSides, snapOn, toggleSnap }: { background: BoardData["background"]; setBackground: (b: BoardData["background"]) => void; fixedSides: boolean; toggleSides: () => void; snapOn: boolean; toggleSnap: () => void }) {
+  return (
+    <TopMenu icon="sliders" label="Board options">
+      {() => (
+        <>
+          <div className="cv-topmenu__group">Background</div>
+          {BACKGROUNDS.map((b) => (
+            <MenuItem key={b.value} kind="menuitemradio" checked={background === b.value} onClick={() => setBackground(b.value)}>
+              {b.label}
+            </MenuItem>
+          ))}
+          <div className="cv-topmenu__sep" role="separator" />
+          <MenuItem kind="menuitemcheckbox" checked={snapOn} onClick={toggleSnap} hint="G">
+            Snap to grid
+          </MenuItem>
+          <MenuItem kind="menuitemcheckbox" checked={fixedSides} onClick={toggleSides}>
+            Lock line sides
+          </MenuItem>
+          <p className="cv-topmenu__note">{fixedSides ? "Lines stay on the sides you drew them to." : "Lines move to the side facing what they connect."}</p>
+        </>
+      )}
+    </TopMenu>
   );
 }
 
@@ -667,28 +754,14 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
           <button type="button" className={`cv-iconbtn${favourite ? " is-on" : ""}`} aria-pressed={favourite} title={favourite ? "Remove from favourites" : "Add to favourites"} aria-label="Favourite" onClick={() => { setFavourite(!favourite); fav.mutate(!favourite); }}>
             <Icon name="heart" size={14} />
           </button>
-          <select
-            className="cv-select"
-            aria-label="Background"
-            value={state.data.background}
-            onChange={(e) => api.change((d) => ({ ...d, background: e.target.value as BoardData["background"] }))}
-          >
-            <option value="dots">Dots</option>
-            <option value="grid">Grid</option>
-            <option value="plain">Plain</option>
-          </select>
-          <Button
-            size="sm"
-            variant={fixedSides ? "secondary" : "ghost"}
-            aria-pressed={fixedSides}
-            title={fixedSides ? "Lines stay on the sides you drew them to. Click to let them pick the nearest side." : "Lines pick the side facing what they connect. Click to keep the sides you draw them to."}
-            onClick={() => api.change((d) => ({ ...d, sides: fixedSides ? undefined : "fixed" }))}
-          >
-            Lock sides
-          </Button>
-          <Button size="sm" variant={snapOn ? "secondary" : "ghost"} aria-pressed={snapOn} title="Snap to grid (G)" onClick={() => setSnapOn((x) => !x)}>
-            Snap
-          </Button>
+          <ViewMenu
+            background={state.data.background}
+            setBackground={(b) => api.change((d) => ({ ...d, background: b }))}
+            fixedSides={fixedSides}
+            toggleSides={() => api.change((d) => ({ ...d, sides: fixedSides ? undefined : "fixed" }))}
+            snapOn={snapOn}
+            toggleSnap={() => setSnapOn((x) => !x)}
+          />
           <ExportMenu
             run={async (format, selectionOnly) => {
               const stage = wrap.current?.querySelector<HTMLElement>(".cv-stage");
@@ -699,7 +772,7 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
                 const { exportBoard } = await import("./editor/export");
                 await exportBoard(stage, items, format, title);
               } catch (e) {
-                await dialog.confirm(`Couldn't export: ${(e as Error).message}`, { confirmLabel: "OK" });
+                await dialog.confirm(`Couldn't export: ${e instanceof Error && e.message ? e.message : "something on the board couldn't be drawn."}`, { confirmLabel: "OK" });
               }
             }}
             hasSelection={state.sel.some((id) => state.data.items.some((i) => i.id === id))}

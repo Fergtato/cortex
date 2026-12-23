@@ -133,8 +133,8 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
   let i = -1;
 
   return createPortal(
-    <div className="cx-dialog-scrim gs-scrim" onMouseDown={onClose}>
-      <div className="gs" role="dialog" aria-modal="true" aria-label="Search" onMouseDown={(e) => e.stopPropagation()}>
+    <div className="cx-dialog-scrim gs-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="gs cx-floating" role="dialog" aria-modal="true" aria-label="Search" onMouseDown={(e) => e.stopPropagation()}>
         <label className="gs__field">
           <Icon name="search" size={16} />
           <input
@@ -181,7 +181,9 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
                     onMouseMove={() => n !== active && setActive(n)}
                     onClick={() => open(r)}
                   >
-                    <Icon name={r.icon} size={14} />
+                    <span className="gs__ico" aria-hidden>
+                      <Icon name={r.icon} size={14} />
+                    </span>
                     <span className="gs__title">
                       <Marked text={r.title} q={q.trim()} />
                     </span>
@@ -189,6 +191,11 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
                       <span className="gs__snippet">
                         <Marked text={r.snippet} q={q.trim()} />
                       </span>
+                    )}
+                    {n === active && (
+                      <kbd className="cx-kbd gs__enter" aria-hidden>
+                        ↵
+                      </kbd>
                     )}
                   </button>
                 );
@@ -206,6 +213,10 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
           </span>
           <span>
             <kbd className="cx-kbd">Enter</kbd> open
+          </span>
+          <span className="gs__foot-end">
+            <kbd className="cx-kbd">Ctrl</kbd>
+            <kbd className="cx-kbd">K</kbd> close
           </span>
         </footer>
       </div>

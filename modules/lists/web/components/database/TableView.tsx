@@ -1,4 +1,5 @@
-import { Fragment, useState } from "react";
+import React, { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Popover } from "../Popover";
 import {
   type AggOp,
   type Database,
@@ -27,6 +28,8 @@ interface Props {
 }
 
 const UNGROUPED = "__none__";
+/** Read-only columns: the keyboard cursor skips them. */
+const COMPUTED = new Set(["formula", "created_time", "last_edited_time", "auto_id"]);
 
 export function TableView({ db, store, rows, view, lockSchema, minimal }: Props) {
   const dialog = useDialog();
@@ -37,8 +40,12 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
   const widthOf = (p: { id: string; width?: number }) => (live?.id === p.id ? live.w : p.width);
   const [overIdx, setOverIdx] = useState<number | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  // Row just added via "New row": its name cell grabs focus on mount.
-  const [focusRowId, setFocusRowId] = useState<string | null>(null);
+  // A cell to focus once it has rendered (a row just added from the keyboard or "New row").
+  const [pending, setPending] = useState<{ row: string; col?: string } | null>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  // A row added from the keyboard and left untouched is removed when the
+  // cursor leaves it, so tabbing past the end by accident leaves no blank row.
+  const fresh = useRef<{ id: string; cells: string | null } | null>(null);
 
   const [menuFor, setMenuFor] = useState<{ id: string; el: HTMLElement } | null>(null);
   const hidden = new Set(view.hiddenPropIds ?? []);
@@ -46,6 +53,7 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
   const cols = db.properties.filter((p, i) => i === 0 || !hidden.has(p.id));
   const hiddenProps = db.properties.filter((p, i) => i > 0 && hidden.has(p.id));
   const [showHidden, setShowHidden] = useState(false);
+  const hiddenRef = useRef<HTMLSpanElement>(null);
   const realIdx = (p: PropertyDef) => db.properties.indexOf(p);
   const menuProp = menuFor ? db.properties.find((p) => p.id === menuFor.id) : undefined;
 
@@ -77,6 +85,105 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
       ].filter((g) => g.rows.length > 0 || g.key !== UNGROUPED)
     : null;
 
+  // Keyboard model: the rows in the order they're drawn, and the columns a cursor can land in.
+  const drawn = groups ? groups.flatMap((g) => (collapsed.has(g.key) ? [] : g.rows.map((r) => ({ row: r, group: g.key })))) : rows.map((r) => ({ row: r, group: "" }));
+  const editable = cols.filter((p) => !COMPUTED.has(p.type));
+
+  const focusCell = (rowId: string, colId: string | undefined): boolean => {
+    if (!colId) return false;
+    const td = tableRef.current?.querySelector<HTMLElement>(`td[data-row="${CSS.escape(rowId)}"][data-col="${CSS.escape(colId)}"]`);
+    const el = td?.querySelector<HTMLElement>("input, textarea, [tabindex='0'], button");
+    if (!td || !el) return false;
+    el.focus({ preventScroll: true });
+    td.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && (el.type === "text" || el.type === "url"))) {
+      const n = el.value.length;
+      el.setSelectionRange(n, n);
+    }
+    return true;
+  };
+
+  useEffect(() => {
+    if (!pending) return;
+    // Snapshot a keyboard-added row as first drawn (select defaults included).
+    if (fresh.current?.id === pending.row && fresh.current.cells === null) {
+      fresh.current.cells = JSON.stringify(db.rows.find((r) => r.id === pending.row)?.cells ?? {});
+    }
+    // One try: a new row hidden by the view's filters simply isn't focused.
+    focusCell(pending.row, pending.col ?? editable[0]?.id);
+    setPending(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending]);
+
+  /** Adds a row (in the same group) and moves the cursor to its first cell. */
+  const addRowFrom = (group: string) => {
+    if (minimal) return;
+    const cells = groupProp && group && group !== UNGROUPED ? { [groupProp.id]: group } : {};
+    const id = store.addRow(db.id, cells);
+    fresh.current = { id, cells: null };
+    setPending({ row: id });
+  };
+
+  const onBlur = (e: React.FocusEvent<HTMLElement>) => {
+    const f = fresh.current;
+    if (!f) return;
+    const from = (e.target as HTMLElement).closest<HTMLElement>("td[data-row]")?.dataset.row;
+    if (from !== f.id) return;
+    const to = e.relatedTarget as HTMLElement | null;
+    if (to && (to.closest<HTMLElement>("td[data-row]")?.dataset.row === f.id || to.closest(".ls-pop"))) return;
+    if (!to && document.querySelector(".ls-pop")) return; // a cell picker took focus
+    fresh.current = null;
+    const row = db.rows.find((r) => r.id === f.id);
+    if (row && JSON.stringify(row.cells) === f.cells) store.deleteRow(db.id, f.id);
+  };
+
+  // Tab / Shift+Tab walk the cells; Enter / Shift+Enter go down / up a row
+  // (Shift+Enter is a new line in wrapped text); ↑ / ↓ move between rows in
+  // text cells. Going past the last row of a list (or a group) adds a row.
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.nativeEvent.isComposing || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target as HTMLElement;
+    const td = t.closest<HTMLElement>("td[data-col]");
+    if (!td) return;
+    const ri = drawn.findIndex((d) => d.row.id === td.dataset.row);
+    if (ri < 0) return;
+    const here = drawn[ri];
+    const ci = editable.findIndex((p) => p.id === td.dataset.col);
+    const next = (r: number) => (r >= 0 && r < drawn.length && drawn[r].group === here.group ? drawn[r] : null);
+    if (e.key === "Tab") {
+      let r = ri;
+      let c = ci + (e.shiftKey ? -1 : 1);
+      if (c >= editable.length) {
+        c = 0;
+        r++;
+      } else if (c < 0) {
+        c = editable.length - 1;
+        r--;
+      }
+      if (r < 0) return; // Shift+Tab out of the first cell leaves the table
+      const target = next(r);
+      if (!target && r <= ri) return;
+      e.preventDefault();
+      if (target) focusCell(target.row.id, editable[c]?.id);
+      else if (r > ri) addRowFrom(here.group);
+    } else if (e.key === "Enter") {
+      // Buttons and the select display act on Enter themselves.
+      if (t.tagName === "BUTTON" || t.getAttribute("role") === "button") return;
+      if (e.shiftKey && t instanceof HTMLTextAreaElement) return;
+      e.preventDefault();
+      const target = next(ri + (e.shiftKey ? -1 : 1));
+      if (target) focusCell(target.row.id, td.dataset.col);
+      else if (!e.shiftKey) addRowFrom(here.group);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      // Number and date inputs use the arrows; wrapped text moves its caret.
+      if (e.shiftKey || t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && (t.type === "number" || t.type === "date"))) return;
+      const r = ri + (e.key === "ArrowDown" ? 1 : -1);
+      if (r < 0 || r >= drawn.length) return;
+      e.preventDefault();
+      focusCell(drawn[r].row.id, td.dataset.col);
+    }
+  };
+
   const toggleGroup = (key: string) =>
     setCollapsed((cur) => {
       const next = new Set(cur);
@@ -98,14 +205,13 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
   const renderRow = (row: DatabaseRow) => (
     <tr key={row.id}>
       {cols.map((prop) => (
-        <td key={prop.id} className={prop.wrap ? "td-wrap" : undefined}>
+        <td key={prop.id} className={prop.wrap ? "td-wrap" : undefined} data-row={row.id} data-col={prop.id}>
           <Cell
             dbId={db.id}
             prop={prop}
             value={row.cells[prop.id] ?? null}
             row={row}
             store={store}
-            autoFocus={row.id === focusRowId && prop.id === cols[0]?.id}
             onChange={(v) => store.updateCell(db.id, row.id, prop.id, v)}
           />
         </td>
@@ -143,7 +249,7 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
 
   return (
     <div className="db-table-wrap">
-      <table className="db-table" style={db.properties.some((p) => p.width) || live ? { width: "max-content", minWidth: "100%" } : undefined}>
+      <table ref={tableRef} className="db-table" style={db.properties.some((p) => p.width) || live ? { width: "max-content", minWidth: "100%" } : undefined}>
         <thead>
           <tr>
             {cols.map((prop) => {
@@ -236,15 +342,13 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
             {!lockSchema && (
               <th className="th-add">
                 {hiddenProps.length > 0 && (
-                  <span className="ls-menu-wrap">
-                    <button className="add-prop-btn th-hidden-btn" title="Hidden columns" aria-label={`${hiddenProps.length} hidden columns`} aria-expanded={showHidden} onClick={() => setShowHidden(!showHidden)}>
+                  <span className="ls-menu-wrap" ref={hiddenRef}>
+                    <button className="add-prop-btn th-hidden-btn" title="Hidden columns" aria-label={`${hiddenProps.length} hidden columns`} aria-expanded={showHidden} aria-haspopup="menu" onClick={() => setShowHidden(!showHidden)}>
                       <Icon name="eye-off" size={14} />
                       <span>{hiddenProps.length}</span>
                     </button>
                     {showHidden && (
-                      <>
-                        <div className="ls-menu-backdrop" onClick={() => setShowHidden(false)} />
-                        <div className="ls-menu" role="menu">
+                        <Popover anchor={hiddenRef} onClose={() => setShowHidden(false)} placement="bottom-end" className="ls-menu" role="menu" aria-label="Hidden columns">
                           {hiddenProps.map((p) => (
                             <button
                               key={p.id}
@@ -261,8 +365,7 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
                               <span>Show {p.name || "Untitled"}</span>
                             </button>
                           ))}
-                        </div>
-                      </>
+                        </Popover>
                     )}
                   </span>
                 )}
@@ -282,17 +385,20 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
             )}
           </tr>
         </thead>
-        <tbody>
+        <tbody onKeyDown={onKeyDown} onBlur={onBlur}>
           {groups
             ? groups.map((g) => (
                 <Fragment key={g.key}>
                   <tr className="tgroup-row">
                     <td colSpan={colSpan}>
                       <button
-                        className="tgroup-toggle"
+                        type="button"
+                        className={`tgroup-toggle${collapsed.has(g.key) ? " is-collapsed" : ""}`}
+                        aria-expanded={!collapsed.has(g.key)}
+                        aria-label={`${collapsed.has(g.key) ? "Expand" : "Collapse"} ${g.label}`}
                         onClick={() => toggleGroup(g.key)}
                       >
-                        {collapsed.has(g.key) ? "▸" : "▾"}
+                        <Icon name="chevron-down" size={14} />
                       </button>
                       {g.color ? (
                         <span className={`cell-pill selc-${g.color}`}>{g.label}</span>
@@ -313,11 +419,12 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
             <tr className="agg-row">
               {cols.map((prop) => (
                 <td key={prop.id} className="agg-cell">
-                  <span className="agg-pick">
+                  <span className={`agg-pick${aggs[prop.id] ? "" : " is-empty"}`}>
                     <select
                       className="agg-select"
                       value={aggs[prop.id] ?? ""}
                       title="Column calculation"
+                      aria-label={`Calculation for ${prop.name}`}
                       onChange={(e) => setAgg(prop.id, e.target.value)}
                     >
                       <option value="">Calc</option>
@@ -341,7 +448,8 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
         )}
       </table>
       {!minimal && (
-        <button className="add-row-btn" onClick={() => setFocusRowId(store.addRow(db.id))}>
+        <button className="add-row-btn" title="New row (Enter on the last row)" onClick={() => setPending({ row: store.addRow(db.id) })}>
+          <Icon name="plus" size={13} />
           New row
         </button>
       )}

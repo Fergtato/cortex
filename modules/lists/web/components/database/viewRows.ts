@@ -60,6 +60,10 @@ export function viewRows(db: Database, view: DatabaseView | undefined): Database
     out = [...out].sort((a, b) => {
       const av = prop ? computedCellValue(db, a, prop) : a.cells[sort.propId];
       const bv = prop ? computedCellValue(db, b, prop) : b.cells[sort.propId];
+      // Empty cells sort last in both directions (a fresh row lands at the end).
+      const ae = isEmpty(av);
+      const be = isEmpty(bv);
+      if (ae || be) return ae === be ? 0 : ae ? 1 : -1;
       const c = compareCells(av, bv, prop);
       return sort.dir === "asc" ? c : -c;
     });

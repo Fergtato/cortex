@@ -30,6 +30,9 @@ Everything is optional.
 | `DEMO_EMAILS` | unset | Comma-separated accounts to treat as shared demo logins. See [Demo account](#demo-account). |
 | `CORTEX_VERSION` | set by the image | The build shown in the app (`sha-abc1234` or a release tag). |
 | `MAX_UPLOAD_MB` | `25` | Largest file upload. |
+| `YTDLP_PATH` / `FFMPEG_PATH` | found on `PATH` | Where Bookmarks finds yt-dlp and ffmpeg for saving videos. The image includes both. See [Bookmarks and saved videos](#bookmarks-and-saved-videos). |
+| `VIDEO_DOWNLOAD_MAX_MB` | `300` | Largest video Bookmarks will save (10–4096). |
+| `VIDEO_DOWNLOAD_TIMEOUT_S` | `900` | How long one video download may run before it's stopped. |
 | `PORT` | `8080` | Port inside the container. |
 
 ## Backups
@@ -215,6 +218,60 @@ admins only) or set `TMDB_API_KEY`. One key serves everyone on the instance.
 The server calls TMDB and caches responses, so the key never reaches
 browsers. Posters load directly from TMDB's image servers.
 
+### Media servers (Seerr, Jellyfin, Plex)
+
+Each person can connect their own servers in **Settings → Watchlist → Media
+servers**. Keys are stored encrypted and never shown again.
+
+- **Seerr** (Jellyseerr or Overseerr): adding a title to your watchlist
+  requests it automatically (you can turn that off), and title pages get a
+  request button that shows its status.
+- **Jellyfin**: your watched history syncs into Watchlist on a schedule
+  you choose.
+- **Plex**: sign in with Plex, pick a server (yours or one shared with you)
+  and import what you've watched. It works without Plex Pass and on
+  friends' servers, because it reads watched state from the libraries
+  rather than the server's history. Cortex doesn't keep a Plex token, so
+  Plex is a manual import, not a sync. Run it again any time: titles
+  already logged are skipped.
+
+A server on your LAN (`http://192.168.…`) is reachable only by admins, and
+only while `PROXY_PRIVATE_NETWORKS=allow`. Everyone else needs a public
+address. Demo accounts can't connect servers.
+
+## Bookmarks and saved videos
+
+Bookmarks reads every link on the server, through the same guarded fetcher
+as the other apps (no private addresses for anyone but admins), and keeps
+the preview picture and favicon as uploaded files. **Save a copy** keeps
+what a link points to in case it disappears: the full-size picture, the
+article text (with its pictures) for a reader view, or the video.
+
+Videos are saved with [yt-dlp](https://github.com/yt-dlp/yt-dlp), and
+YouTube's 720p needs ffmpeg to join its separate video and audio. The image
+installs both from Alpine's packages (`yt-dlp-core`, `ffmpeg`, about 200 MB);
+build with `--build-arg VIDEO_TOOLS=false` to leave them out. Running Cortex
+without Docker, install them yourself or point `YTDLP_PATH` / `FFMPEG_PATH`
+at them. Without yt-dlp, the Save video option hides itself; without ffmpeg,
+only sites that serve one file can be saved (YouTube then tops out at 360p).
+**Settings → Bookmarks** shows what the server found.
+
+How downloads are kept safe:
+
+- Only links on known video sites are accepted (YouTube, TikTok, Instagram,
+  Pinterest, Vimeo, X, Reddit, Facebook, Dailymotion, Streamable, Bluesky,
+  Twitch), and yt-dlp is limited to those sites' extractors, so it never
+  falls back to fetching an arbitrary page.
+- yt-dlp runs without a shell, with fixed arguments: no config files,
+  plugins, cookies or cache, no playlists or live streams, at most 720p,
+  the size cap above, a timeout, and its own empty temporary folder that's
+  removed afterwards. The finished file is stored like any upload.
+- Downloads run in the background, one at a time per person and two at
+  once on the server. The demo account can't save videos.
+
+yt-dlp has to keep up with the sites it reads. When saving from a site
+starts failing, update the image (Alpine ships new yt-dlp releases).
+
 ## Connecting an AI
 
 AI features (recipes from an idea, category suggestions in Finance, rewriting
@@ -237,6 +294,52 @@ with `CORTEX_SECRET` and never sent to browsers. Only the server calls the
 provider, and only when someone uses an AI feature. Each feature sends just
 what it needs: the idea, the payee names and category list, or the selected
 note text.
+
+## Agents and the API
+
+Cortex has an API for agents (Muse, OpenClaw, Claude and other MCP clients)
+and your own scripts. Each agent gets its own token, so you can see what it
+did and cut it off without touching the others.
+
+**Make a token.** Settings → API → New token. Name it after the agent, then
+choose:
+
+- each app: None, Read, or Read and write;
+- Allow deleting (off by default; deleted things go to Trash either way);
+- requests per minute (60 by default) and an expiry (90 days by default).
+
+The token (`cortex_…`) is shown once. Cortex keeps only a hash.
+
+**Connect an agent.** The page shows the addresses with your Cortex URL
+filled in:
+
+- **MCP:** `https://<your Cortex>/api/mcp`, with the header
+  `Authorization: Bearer <token>`. In Muse, enter the token in the secure
+  credential prompt, never in chat.
+- **OpenClaw:** an `mcp.servers` entry:
+
+  ```json
+  { "url": "https://<your Cortex>/api/mcp", "transport": "streamable-http", "headers": { "Authorization": "Bearer <token>" } }
+  ```
+
+- **REST:** `curl -H "Authorization: Bearer <token>" https://<your Cortex>/api/v1/`
+  lists what the token can do; the full description is at `/api/v1/openapi.json`.
+
+When `CORTEX_URL` is https, tokens are refused over plain http.
+
+**Watch and stop it.** Each token's page shows requests per day, its log
+(30 days) and the name the MCP client reported. Turn off stops the agent on
+its next call; Revoke deletes the token.
+
+**What a token can't do**, whatever its permissions: anything in Settings
+(users, account, connections and their keys, AI, backup, other tokens),
+emptying or restoring Trash, changing flows, or reaching addresses on your
+own network. Your own saved connections (Seerr, Lidarr) still work when an
+agent adds a title or an artist.
+
+Agents can be misled by what they read, such as a saved web page. Give
+each one only the apps it needs, leave deleting off unless it needs it, and
+use the agent's own approval settings for actions.
 
 ## Coming from Cortex v0 (Supabase)
 

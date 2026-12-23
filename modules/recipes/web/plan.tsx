@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useRouter } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { dateLocale, Button, Icon } from "@cortex/ui";
 import type { PlanEntry } from "../shared/types";
 import { Hero } from "./hero";
 import { useSendToList } from "./shopping";
@@ -19,7 +19,7 @@ export function weekLabel(start: string): string {
   if (start === addDays(cur, -7)) return "Last week";
   const s = new Date(`${start}T00:00:00`);
   const e = new Date(`${addDays(start, 6)}T00:00:00`);
-  const f = (d: Date) => d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const f = (d: Date) => d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
   return `${f(s)} – ${f(e)}`;
 }
 
@@ -88,7 +88,7 @@ export function WeekPlan({ compact = false }: { compact?: boolean }) {
               }}
             >
               <div className="rc-day__head">
-                <span className="rc-day__name">{date.toLocaleDateString(undefined, { weekday: "short" })}</span>
+                <span className="rc-day__name">{date.toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
                 <span className="rc-day__num">{date.getDate()}</span>
               </div>
               <ul className="rc-day__items">
@@ -120,7 +120,7 @@ export function WeekPlan({ compact = false }: { compact?: boolean }) {
                   );
                 })}
               </ul>
-              <button type="button" className="rc-day__add" aria-label={`Add a meal on ${date.toLocaleDateString(undefined, { weekday: "long" })}`} onClick={() => setPicking(d)}>
+              <button type="button" className="rc-day__add" aria-label={`Add a meal on ${date.toLocaleDateString(dateLocale(), { weekday: "long" })}`} onClick={() => setPicking(d)}>
                 <Icon name="plus" size={12} />
                 <span>Add</span>
               </button>
@@ -130,7 +130,7 @@ export function WeekPlan({ compact = false }: { compact?: boolean }) {
       </ol>
       {picking && (
         <RecipePicker
-          title={`Plan ${new Date(`${picking}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}`}
+          title={`Plan ${new Date(`${picking}T00:00:00`).toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "short" })}`}
           onClose={() => setPicking(null)}
           onPick={(r, note) => {
             add.mutate({ date: picking, recipeId: r?.id ?? null, note: note ?? "" });
@@ -147,7 +147,7 @@ export function planDayOptions() {
   const t = new Date();
   return Array.from({ length: 14 }, (_, i) => {
     const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i);
-    const label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
+    const label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "short" });
     return { label, value: isoDate(d) };
   });
 }

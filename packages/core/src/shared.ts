@@ -26,6 +26,10 @@ export interface UserSettings {
   disabledModules: string[];
   /** Clock times: follow the locale, or force 12- or 24-hour. */
   timeFormat?: "auto" | "12" | "24";
+  /** IANA time zone, for "today" in API calls (Settings → API). The server falls back to its own. */
+  timeZone?: string;
+  /** Date order: day first (default) or month first. */
+  dateOrder?: "dmy" | "mdy";
   /** App rail order as module ids. Apps missing from it (newly added) follow in registry order. */
   appOrder?: string[];
   /** Per-module preferences, keyed by module id (e.g. `finance.baseCurrency`). */
@@ -148,6 +152,25 @@ export interface AgendaRange {
  * lists). The owner asks which list to use, so callers only pass the items and
  * a name for a new list.
  */
+/** `flows.list`: the person's flows, for pickers in other apps. */
+export interface FlowSummary {
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** Starts with "Press Run" (a manual trigger), so it suits a button. */
+  manual: boolean;
+}
+/** `flows.run`: runs a flow now, as its Run button does (even when it's switched off). */
+export interface RunFlowInput {
+  flowId: string;
+}
+export interface RunFlowResult {
+  ok: boolean;
+  /** running, waiting, ok or error; "missing" if the flow is gone. */
+  status: string;
+  error?: string;
+}
+
 export interface AddItemsInput {
   items: string[];
   /** Offered as "New list: <name>" and preferred if a list with that name exists. */

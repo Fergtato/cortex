@@ -49,23 +49,14 @@ export function CountUp({ text, duration = 650 }: { text: string; duration?: num
   );
 }
 
-/** Types a title out once, with a block cursor; the full text reserves the space so nothing shifts. */
-export function TypeText({ text, speed = 22 }: { text: string; speed?: number }) {
-  const [n, setN] = useState(() => (reduced() ? text.length : 0));
-  useEffect(() => {
-    if (reduced()) return setN(text.length);
-    setN(0);
-    const id = window.setInterval(() => setN((c) => (c >= text.length ? (window.clearInterval(id), c) : c + 1)), Math.max(8, Math.min(speed, 500 / Math.max(1, text.length))));
-    return () => window.clearInterval(id);
-  }, [text, speed]);
-  const done = n >= text.length;
+/**
+ * A page title that settles in from a soft blur when its text changes.
+ * (It used to type out with a block cursor; the name stays for callers.)
+ */
+export function TypeText({ text }: { text: string; speed?: number }) {
   return (
-    <span className="cx-type" aria-label={text}>
-      <span aria-hidden>{text.slice(0, n)}</span>
-      {!done && <span className="cx-type__cursor" aria-hidden />}
-      <span className="cx-type__rest" aria-hidden>
-        {text.slice(n)}
-      </span>
+    <span key={text} className="cx-type">
+      {text}
     </span>
   );
 }

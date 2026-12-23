@@ -1,3 +1,4 @@
+import { booksApi } from "./api";
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -259,4 +260,4 @@ async function search(ctx: ServerContext, userId: string, text: string, limit: n
   return rows.map((r) => ({ source: "books", id: r.work_key, title: r.title, snippet: (JSON.parse(r.authors || "[]") as string[]).join(", "), href: `/books/w/${r.work_key}`, icon: "book" }));
 }
 
-export const booksServer: CortexServerModule = { id: "books", migrations, routes, search };
+export const booksServer: CortexServerModule = { id: "books", migrations, routes, search, api: booksApi };

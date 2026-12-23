@@ -1,3 +1,4 @@
+import { recipesApi } from "./api";
 import { Hono } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -6,6 +7,7 @@ import type { PlanEntry, Recipe, RecipeData } from "../shared/types";
 import type { SearchHit } from "@cortex/core/server";
 import { findRecipe, mapRecipe, pagePhoto } from "./import";
 import { aiRecipe, recipePrompt, toDraft } from "./ai";
+import { recipesTriggers } from "./automation";
 
 /*
  * Recipes. A recipe's queryable bits (title, favourite, cooking history) are
@@ -49,7 +51,11 @@ const recipeData = z.object({
   equipment: z.array(z.string().max(120)).max(50),
   steps: z.array(step).max(100),
   notes: z.string().max(20_000),
-  sourceUrl: z.string().max(2000),
+  // Shown as a link: only http(s). A bare domain gets https://, anything else is dropped.
+  sourceUrl: z
+    .string()
+    .max(2000)
+    .transform((v) => (v === "" || /^https?:\/\//i.test(v) ? v : /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i.test(v) ? `https://${v}` : "")),
 });
 
 const migrations = {
@@ -176,6 +182,7 @@ function routes(ctx: ServerContext) {
     }
     if (b.data.uncook) set.cook_count = Math.max(0, num(row.cook_count) - 1);
     if (Object.keys(set).length) await q(c).updateTable(T.recipes).set(set).where("id", "=", id).execute();
+    if (b.data.cooked) ctx.events.emit(c.get("userId"), "recipes.meal_cooked", { recipeId: id, title: row.title, date: set.last_cooked, cookCount: set.cook_count, url: `/recipes/r/${id}` });
     return c.json(toRecipe({ ...row, ...set }));
   });
 
@@ -279,6 +286,8 @@ function routes(ctx: ServerContext) {
     const last: any = await u.selectFrom(T.plan).select((eb) => eb.fn.max("sort").as("m")).where("date", "=", b.data.date).executeTakeFirst();
     const entry = { id: newId(), date: b.data.date, recipe_id: b.data.recipeId, note: b.data.note.trim(), sort: num(last?.m) + 1, created_at: now() };
     await u.insertInto(T.plan, entry).execute();
+    const recipe: any = entry.recipe_id ? await u.selectFrom(T.recipes).select("title").where("id", "=", entry.recipe_id).executeTakeFirst() : null;
+    ctx.events.emit(c.get("userId"), "recipes.meal_planned", { recipeId: entry.recipe_id, title: recipe?.title ?? entry.note, date: entry.date, note: entry.note, url: entry.recipe_id ? `/recipes/r/${entry.recipe_id}` : "/recipes/plan" });
     return c.json(toPlan(entry), 201);
   });
 
@@ -385,4 +394,4 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
 }
 
-export const recipesServer: CortexServerModule = { id: "recipes", migrations, routes, agenda, search };
+export const recipesServer: CortexServerModule = { id: "recipes", migrations, routes, agenda, search, triggers: recipesTriggers, api: recipesApi };

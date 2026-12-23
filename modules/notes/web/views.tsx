@@ -1,13 +1,14 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, InlineRename, Sidebar } from "@cortex/ui";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useProjectGroups, ProjectGroupHead, uses12Hour, PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
+import { dateLocale, Button, InlineRename, Sidebar } from "@cortex/ui";
 import "./notes.css";
+import "./editor.css";
 import { useStoreContext } from "./context";
 import type { Folder, Page } from "./types";
 import { buildPath, buildRouteTable, parsePath, selectionTitle, type Selection } from "./lib/routes";
 import { pickImage } from "./lib/image";
 import { PageDndProvider, PageTree, usePageDnd } from "./components/PageTree";
-import { Editor } from "./components/Editor";
+import { Editor, setToolbarPref, useToolbarPref } from "./components/Editor";
 import { Icon, isIconName } from "./components/Icon";
 import { IconPicker } from "./components/IconPicker";
 import { LinkedFrom } from "./components/LinkedFrom";
@@ -120,12 +121,15 @@ export function NotesSidebar({ subpath }: ModuleViewProps) {
   const smart = smartOf(subpath);
   const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
   const all = Object.values(store.pages);
-  const tree = (folderId: string | null, root = false) => (
+  const projects = useProjectGroups("pageIds", (id) => !!store.pages[id] && !store.pages[id].parentId);
+  const tree = (folderId: string | null, root = false, only?: string[]) => (
     <PageTree
       store={store}
       parentId={null}
       folderId={folderId}
       root={root}
+      hide={projects.hidden}
+      only={only}
       depth={folderId ? 1 : 0}
       selectedId={sel?.kind === "page" ? sel.id : null}
       onSelect={(id) => open({ kind: "page", id })}
@@ -168,6 +172,18 @@ export function NotesSidebar({ subpath }: ModuleViewProps) {
             </FolderRow>
           ))}
           {tree(null, true)}
+          {projects.hidden.size > 0 && store.folders.length === 0 && store.rootsIn(null).every((pg) => projects.hidden.has(pg.id)) && <p className="notes-side-empty">No other pages.</p>}
+          {projects.groups.length > 0 && (
+            <>
+              <SectionHead label="Projects" />
+              {projects.groups.map((g) => (
+                <div key={g.id}>
+                  <ProjectGroupHead group={g} />
+                  {tree(null, false, g.ids)}
+                </div>
+              ))}
+            </>
+          )}
         </PageDndProvider>
       )}
     </Sidebar>
@@ -303,7 +319,7 @@ function SmartPage({ id }: { id: SmartId }) {
                 {isIconName(p.icon) ? <Icon name={p.icon} size={18} color={p.iconColor} /> : <Icon name="file-text" size={18} />}
                 <span className="notes-smart__title">{p.title || "Untitled"}</span>
                 {trail(p) && <span className="notes-smart__trail">{trail(p)}</span>}
-                <span className="notes-smart__when">{new Date(p.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
+                <span className="notes-smart__when">{new Date(p.updatedAt).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}</span>
               </button>
             </li>
           ))}
@@ -390,7 +406,7 @@ function PageView({ page }: { page: Page }) {
   const { navigate } = useRouter();
   const { table } = useRoutes();
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
-  const titleRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const justCreated = useRef(false);
   const openPage = (id: string) => navigate(BASE + buildPath({ kind: "page", id }, table));
 
@@ -428,6 +444,8 @@ function PageView({ page }: { page: Page }) {
     ),
   ];
 
+  const showToolbar = useToolbarPref();
+  const [stats, setStats] = useState<{ words: number; chars: number } | null>(null);
   const setCover = async () => {
     const src = await pickImage();
     if (src) store.updatePage(page.id, { cover: src });
@@ -450,6 +468,7 @@ function PageView({ page }: { page: Page }) {
               />
             )}
           </span>
+          <Button size="sm" variant="ghost" icon="type" aria-label="Formatting toolbar" title={showToolbar ? "Hide formatting toolbar" : "Show formatting toolbar"} aria-pressed={showToolbar} onClick={() => setToolbarPref(!showToolbar)} />
           <Button size="sm" variant="ghost" icon="image" aria-label={page.cover ? "Change cover" : "Add cover"} title={page.cover ? "Change cover" : "Add cover"} onClick={setCover} />
           <Button
             size="sm"
@@ -496,24 +515,40 @@ function PageView({ page }: { page: Page }) {
           </div>
         )}
 
-        <div className="page-title-row">
+        <div className={`nx-page-head${page.cover ? " has-cover" : ""}${isIconName(page.icon) ? " has-icon" : ""}`}>
           {isIconName(page.icon) && (
-            <button className="page-icon" title="Change icon" onClick={() => setIconPickerOpen(true)}>
-              <Icon name={page.icon} size={26} color={page.iconColor} />
+            <button type="button" className="page-icon nx-page-icon" title="Change icon" aria-label="Change icon" onClick={() => setIconPickerOpen(true)}>
+              <Icon name={page.icon} size={40} color={page.iconColor} />
             </button>
           )}
-          <input
-            ref={titleRef}
-            className="page-title"
+          {(!isIconName(page.icon) || !page.cover) && (
+            <div className="nx-page-head__actions">
+              {!isIconName(page.icon) && (
+                <Button size="sm" variant="ghost" icon="smile" onClick={() => setIconPickerOpen(true)}>
+                  Add icon
+                </Button>
+              )}
+              {!page.cover && (
+                <Button size="sm" variant="ghost" icon="image" onClick={setCover}>
+                  Add cover
+                </Button>
+              )}
+            </div>
+          )}
+          <TitleInput
+            inputRef={titleRef}
             value={page.title}
-            placeholder="Untitled"
-            onChange={(e) => store.updatePage(page.id, { title: e.target.value })}
+            onChange={(title) => store.updatePage(page.id, { title })}
           />
         </div>
 
-
         <div className="page-meta">
-          <span>Edited {new Date(page.updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
+          <span>Edited {new Date(page.updatedAt).toLocaleString(dateLocale(), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: uses12Hour() })}</span>
+          {stats && stats.words > 0 && (
+            <span className="nx-stats" title={`${stats.chars.toLocaleString()} characters`}>
+              {stats.words.toLocaleString()} {stats.words === 1 ? "word" : "words"} · {Math.max(1, Math.round(stats.words / 230))} min read
+            </span>
+          )}
           {page.template && <span className="notes-badge">Template</span>}
         </div>
 
@@ -530,6 +565,7 @@ function PageView({ page }: { page: Page }) {
               justCreated.current = true;
             }}
             onOpenPage={openPage}
+            onStats={setStats}
           />
         </ErrorBoundary>
         <LinkedFrom page={page} onOpen={openPage} />
@@ -538,3 +574,50 @@ function PageView({ page }: { page: Page }) {
   );
 }
 
+
+/**
+ * The page title: wraps onto more lines instead of scrolling sideways. Enter
+ * (or ArrowDown at the end) moves into the page; it never adds a line break.
+ */
+function TitleInput({ value, onChange, inputRef }: { value: string; onChange: (v: string) => void; inputRef: React.RefObject<HTMLTextAreaElement> }) {
+  const fit = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${el.scrollHeight}px`;
+  };
+  useLayoutEffect(fit, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const intoPage = () => {
+    const pm = document.querySelector<HTMLElement & { editor?: { commands: { focus: (p: string) => void } } }>(".notes-root .ProseMirror");
+    // Focus synchronously (tiptap's focus waits a frame, and keys typed in
+    // between would still land in the title), then place the caret.
+    pm?.focus({ preventScroll: true });
+    pm?.editor?.commands.focus("start");
+  };
+  return (
+    <textarea
+      ref={inputRef}
+      className="page-title nx-page-title"
+      rows={1}
+      value={value}
+      placeholder="Untitled"
+      aria-label="Page title"
+      spellCheck
+      onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))}
+      onKeyDown={(e) => {
+        const el = e.currentTarget;
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          intoPage();
+        } else if (e.key === "ArrowDown" && el.selectionStart === el.value.length) {
+          e.preventDefault();
+          intoPage();
+        }
+      }}
+    />
+  );
+}

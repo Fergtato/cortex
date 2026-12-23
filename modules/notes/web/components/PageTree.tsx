@@ -56,6 +56,10 @@ interface Props {
   folderId?: string | null;
   /** Show the "move to top level" pad while dragging. */
   root?: boolean;
+  /** Top-level pages shown elsewhere (under a project), left out here. */
+  hide?: ReadonlySet<string>;
+  /** Show just these top-level pages, in this order (a project's). */
+  only?: string[];
 }
 
 export function PageTree(props: Props) {
@@ -94,9 +98,18 @@ function TreeList({
   onCreatedSelect,
   root,
   folderId = null,
+  hide,
+  only,
 }: Props) {
   const dnd = useContext(TreeDnd)!;
-  const pages = parentId === null ? store.rootsIn(folderId) : store.childrenOf(parentId);
+  const pages =
+    parentId !== null
+      ? store.childrenOf(parentId)
+      : only
+        ? only.map((id) => store.pages[id]).filter((p): p is Page => !!p)
+        : hide?.size
+          ? store.rootsIn(folderId).filter((p) => !hide.has(p.id))
+          : store.rootsIn(folderId);
   const [rootOver, setRootOver] = useState(false);
 
   return (

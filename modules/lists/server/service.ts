@@ -116,7 +116,12 @@ function listRow(e: Entity, at: string) {
 
 const chunks = <V>(a: V[], n = 400): V[][] => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
-export function listsService(db: Kysely<any>, userId: string) {
+/**
+ * `onItem` hears items added and ticked off, after the write (Flows
+ * triggers; see `automation.ts`). Inside a transaction, buffer the calls
+ * and replay them after it commits.
+ */
+export function listsService(db: Kysely<any>, userId: string, onItem?: (event: "item_added" | "item_done", item: ListItem) => void) {
   const q = forUser(db, userId);
 
   async function labelsOf(ids: string[]): Promise<Map<string, string[]>> {
@@ -295,7 +300,10 @@ export function listsService(db: Kysely<any>, userId: string) {
       })
       .execute();
     if (input.labels?.length) await setLabels(id, input.labels);
-    return (await getItem(id))!;
+    const item = (await getItem(id))!;
+    onItem?.("item_added", item);
+    if (done) onItem?.("item_done", item);
+    return item;
   }
 
   async function updateItem(id: string, p: z.infer<typeof itemPatch>): Promise<ListItem> {
@@ -347,7 +355,9 @@ export function listsService(db: Kysely<any>, userId: string) {
     }
     await q.updateTable(T.items).set(set).where("id", "=", id).execute();
     if (p.labels !== undefined) await setLabels(id, p.labels);
-    return (await getItem(id))!;
+    const item = (await getItem(id))!;
+    if (p.done && !num(cur.done)) onItem?.("item_done", item);
+    return item;
   }
 
   /**
@@ -363,7 +373,9 @@ export function listsService(db: Kysely<any>, userId: string) {
       const due = nextDue(cur.due_date ?? today, repeat, today);
       await q.updateTable(T.items).set({ due_date: due, done: 0, done_at: null, updated_at: at }).where("id", "=", id).execute();
       await q.updateTable(T.items).set({ done: 0, done_at: null, updated_at: at }).where("parent_id", "=", id).execute();
-      return { item: (await getItem(id))!, repeated: true };
+      const item = (await getItem(id))!;
+      onItem?.("item_done", item);
+      return { item, repeated: true };
     }
     await q
       .updateTable(T.items)
@@ -371,7 +383,9 @@ export function listsService(db: Kysely<any>, userId: string) {
       .where("id", "=", id)
       .execute();
     if (done) await q.updateTable(T.items).set({ done: 1, done_at: at, updated_at: at }).where("parent_id", "=", id).where("done", "=", 0).execute();
-    return { item: (await getItem(id))!, repeated: false };
+    const item = (await getItem(id))!;
+    if (done && !num(cur.done)) onItem?.("item_done", item);
+    return { item, repeated: false };
   }
 
   async function deleteItem(id: string) {

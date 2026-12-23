@@ -1,3 +1,4 @@
+import { canvasApi } from "./api";
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -207,6 +208,24 @@ function routes(ctx: ServerContext) {
     return c.json(out);
   });
 
+  // ---- pictures from other sites, for export (the page may only fetch its own origin)
+  app.get("/image", async (c) => {
+    const url = (c.req.query("url") ?? "").trim();
+    if (!/^https?:\/\/\S+$/i.test(url) || url.length > 2000) return bad(c, "Not a picture address");
+    try {
+      const res = await ctx.outbound(url, { "user-agent": "Mozilla/5.0 (compatible; Cortex board export)", accept: "image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9" });
+      const type = String(res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+      // Raster types only: an SVG could carry script.
+      if (res.status >= 400 || !/^image\/(jpeg|png|webp|gif|avif)$/.test(type)) return c.json({ error: "That isn't a picture." }, 404);
+      return new Response(new Uint8Array(res.bytes()), {
+        headers: { "content-type": type, "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox" },
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      return c.json({ error: /private/.test(msg) ? "That address isn't allowed." : "Couldn't fetch that picture." }, /private/.test(msg) ? 400 : 502);
+    }
+  });
+
   // ---- Mermaid with the person's AI
   app.post("/ai/mermaid", async (c) => {
     const b = z.object({ prompt: z.string().trim().min(3, "Describe the diagram").max(4000), code: z.string().max(LIMITS.code).optional() }).safeParse(await c.req.json().catch(() => null));
@@ -271,4 +290,4 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
 }
 
-export const canvasServer: CortexServerModule = { id: "canvas", migrations, routes, search };
+export const canvasServer: CortexServerModule = { id: "canvas", migrations, routes, search, api: canvasApi };

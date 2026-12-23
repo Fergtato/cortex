@@ -1,5 +1,6 @@
 import type { Database, DatabaseRow, PropertyDef } from "../../types";
 import type { Store } from "../../store";
+import { dateLocale } from "@cortex/ui";
 
 interface Props {
   db: Database;
@@ -26,7 +27,7 @@ function rowDate(row: DatabaseRow, dateProp: PropertyDef): number | null {
 }
 
 function fmt(ms: number): string {
-  return new Date(ms).toLocaleDateString(undefined, {
+  return new Date(ms).toLocaleDateString(dateLocale(), {
     year: "numeric",
     month: "short",
     day: "numeric",

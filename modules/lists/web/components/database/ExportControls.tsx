@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { Icon } from "@cortex/ui";
+import { Popover } from "../Popover";
 import type { Database } from "../../types";
 import { exportToCSV, exportToJSON, exportToMarkdown } from "../../lib/exportDB";
 import { downloadFile as download } from "../../lib/download";
@@ -28,55 +30,34 @@ export function exportDatabase(db: Database, fmt: Format) {
   else download(`${base}.md`, exportToMarkdown(db), "text/markdown");
 }
 
+const FORMAT_NAME: Record<Format, string> = { json: "JSON", csv: "CSV", md: "Markdown" };
+
 export function ExportControls({ db }: Props) {
   const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  function doExport(fmt: Format) {
-    exportDatabase(db, fmt);
-    setOpen(false);
-  }
-
+  const btnRef = useRef<HTMLButtonElement>(null);
   return (
-    <div className="export-wrap" ref={wrapRef}>
-      <button
-        className="export-btn"
-        title="Export list"
-        onClick={() => setOpen((v) => !v)}
-      >
-        Export ▾
+    <div className="export-wrap">
+      <button ref={btnRef} type="button" className="export-btn" title="Export list" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        Export
+        <Icon name="chevron-down" size={13} />
       </button>
       {open && (
-        <div className="export-menu" role="menu">
+        <Popover anchor={btnRef} onClose={() => setOpen(false)} placement="bottom-end" className="ls-menu" role="menu" aria-label="Export list">
           {(Object.keys(FORMAT_LABEL) as Format[]).map((fmt) => (
             <button
               key={fmt}
-              className="export-item"
+              type="button"
+              className="ls-menu__item"
               role="menuitem"
-              onClick={() => doExport(fmt)}
+              onClick={() => {
+                exportDatabase(db, fmt);
+                setOpen(false);
+              }}
             >
-              {FORMAT_LABEL[fmt]}
+              {FORMAT_NAME[fmt]}
             </button>
           ))}
-        </div>
+        </Popover>
       )}
     </div>
   );

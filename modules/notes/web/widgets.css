@@ -1,0 +1,20 @@
+/* Notes widgets on Home dashboards (ntw-*). Rows and headers come from Home's wg-* toolkit. */
+.ntw-row { width: 100%; }
+.ntw-row--rich { height: 52px; align-items: center; }
+.ntw-icon { flex: none; display: grid; place-items: center; width: 18px; color: var(--ink-300); }
+.ntw-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ntw-excerpt { font: var(--text-body-sm); font-size: 12px; color: var(--ink-300); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ntw-capture { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ntw-capture__input {
+  flex: 1; min-height: 32px; margin: 0 var(--space-4); padding: 0; resize: none;
+  background: transparent; border: 0; outline: none; color: var(--ink-100);
+  font: var(--text-body); line-height: 1.5;
+}
+.ntw-capture__input::placeholder { color: var(--ink-300); }
+.ntw-capture__foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3) var(--space-4); }
+.ntw-capture__hint { margin-right: auto; font: var(--text-data); color: var(--ink-300); }
+.ntw-capture__saved { margin-right: auto; padding: 0; background: none; border: 0; font: var(--text-data); color: var(--wg-accent); cursor: pointer; }
+.ntw-capture__saved:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ntw-capture:focus-within { box-shadow: inset 0 0 0 1px var(--line-300); border-radius: inherit; }
+@container wg (max-height: 120px) { .ntw-capture .wg-head { display: none; } .ntw-capture__input { margin-top: var(--space-3); } }

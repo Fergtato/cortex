@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { setTimeFormat, splitPath, useRouter, useSettings } from "@cortex/core";
-import { AppRail, Button, type RailApp } from "@cortex/ui";
+import { AppRail, Button, EmptyState, setDateOrder, type RailApp } from "@cortex/ui";
 import { HOME_ID, orderModules } from "./modules";
 import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
 import { UndoToast } from "./UndoToast";
@@ -42,6 +42,7 @@ export function Shell() {
   const { path, search, navigate, replaced } = useRouter();
   const { settings } = useSettings();
   setTimeFormat(settings.timeFormat);
+  setDateOrder(settings.dateOrder);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Wide screens can hide the sidebar for good (remembered per device); narrow
   // screens always start hidden and open it as an overlay.
@@ -155,7 +156,7 @@ export function Shell() {
   const Sidebar = isSettings ? SettingsSidebar : mod?.Sidebar;
 
   return (
-    <div className="cx-shell" data-sidebar-open={sidebarOpen} data-sidebar-hidden={sidebarHidden}>
+    <div className="cx-shell" data-app={activeId} data-sidebar-open={sidebarOpen} data-sidebar-hidden={sidebarHidden}>
       <AppRail apps={apps} active={activeId} onSelect={openApp} />
       {Sidebar && <Sidebar subpath={subpath} />}
       <main className="cx-main">
@@ -196,11 +197,17 @@ export function Shell() {
 function NotFound({ onHome }: { onHome: () => void }) {
   return (
     <div className="cx-canvas shell-empty">
-      <p className="cx-label">Not found</p>
-      <p>There is no app at this address, or it is switched off in Settings.</p>
-      <Button variant="secondary" onClick={onHome}>
-        Go home
-      </Button>
+      <EmptyState
+        icon="map"
+        title="Nothing here"
+        actions={
+          <Button variant="secondary" onClick={onHome}>
+            Go home
+          </Button>
+        }
+      >
+        There is no app at this address, or it is switched off in Settings.
+      </EmptyState>
     </div>
   );
 }

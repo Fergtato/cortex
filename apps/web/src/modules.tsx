@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
-import { ActionRegistryProvider, EmbedRegistryProvider, WidgetRegistryProvider, type CortexModule } from "@cortex/core";
+import { ActionRegistryProvider, EmbedRegistryProvider, ShareRegistryProvider, WidgetRegistryProvider, type CortexModule } from "@cortex/core";
+import { bookmarksModule } from "@cortex/module-bookmarks/web";
 import { booksModule } from "@cortex/module-books/web";
 import { calendarModule } from "@cortex/module-calendar/web";
 import { canvasModule } from "@cortex/module-canvas/web";
 import { financeModule } from "@cortex/module-finance/web";
+import { flowsModule } from "@cortex/module-flows/web";
+import { outfitsModule } from "@cortex/module-outfits/web";
+import { musicModule } from "@cortex/module-music/web";
+import { projectsModule } from "@cortex/module-projects/web";
+import { healthModule } from "@cortex/module-health/web";
 import { homeModule } from "@cortex/module-home/web";
 import { listsModule } from "@cortex/module-lists/web";
 import { notesModule } from "@cortex/module-notes/web";
@@ -17,7 +23,7 @@ import { PLACEHOLDER_MODULES } from "./placeholders";
  * entry here (its server half goes in apps/server/src/modules.ts).
  * Apps not built yet are placeholders (`placeholders.tsx`) at the end.
  */
-export const MODULES: CortexModule[] = [homeModule, notesModule, listsModule, calendarModule, financeModule, watchlistModule, booksModule, recipesModule, canvasModule, ...PLACEHOLDER_MODULES];
+export const MODULES: CortexModule[] = [homeModule, notesModule, listsModule, calendarModule, financeModule, watchlistModule, booksModule, recipesModule, canvasModule, healthModule, bookmarksModule, flowsModule, outfitsModule, musicModule, projectsModule, ...PLACEHOLDER_MODULES];
 
 export const HOME_ID = homeModule.id;
 
@@ -28,9 +34,10 @@ export function orderModules(order: string[] | undefined): CortexModule[] {
   return MODULES.map((m, i) => ({ m, i })).sort((a, b) => (rank.get(a.m.id) ?? 1e6 + a.i) - (rank.get(b.m.id) ?? 1e6 + b.i)).map((x) => x.m);
 }
 
-const WIDGETS = MODULES.flatMap((m) => m.widgets ?? []);
+const WIDGETS = MODULES.flatMap((m) => (m.widgets ?? []).map((w) => ({ ...w, app: w.app ?? { id: m.id, name: m.name, icon: m.icon } })));
 const EMBEDS = MODULES.flatMap((m) => m.embeds ?? []);
 const ACTIONS = MODULES.flatMap((m) => m.actions ?? []);
+const SHARES = MODULES.flatMap((m) => m.shares ?? []);
 
 /** Nests every module's Provider around the app (registry order) inside the widget and embed registries. */
 export function ModuleProviders({ children }: { children: ReactNode }) {
@@ -38,7 +45,9 @@ export function ModuleProviders({ children }: { children: ReactNode }) {
     <WidgetRegistryProvider defs={WIDGETS}>
       <EmbedRegistryProvider defs={EMBEDS}>
         <ActionRegistryProvider defs={ACTIONS}>
-          {MODULES.reduceRight<ReactNode>((inner, m) => (m.Provider ? <m.Provider>{inner}</m.Provider> : inner), children)}
+          <ShareRegistryProvider defs={SHARES}>
+            {MODULES.reduceRight<ReactNode>((inner, m) => (m.Provider ? <m.Provider>{inner}</m.Provider> : inner), children)}
+          </ShareRegistryProvider>
         </ActionRegistryProvider>
       </EmbedRegistryProvider>
     </WidgetRegistryProvider>

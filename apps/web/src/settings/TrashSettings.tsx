@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, PageFrame, restoreFromTrash, useDialog } from "@cortex/core";
-import { Button, Grid, Panel } from "@cortex/ui";
+import { Button, EmptyState, Grid, Panel, Skeleton } from "@cortex/ui";
 import { MODULES } from "../modules";
 
 /* Settings → Trash: everything deleted in the last 30 days, to restore or delete for good. */
@@ -55,8 +55,21 @@ export function TrashSettings() {
     >
       <Grid>
         <Panel span={12} label="Deleted" meta={q.isPending ? "Loading…" : `${items.length}`}>
-          {items.length === 0 ? (
-            !q.isPending && <p className="settings-muted">The trash is empty.</p>
+          {q.isPending ? (
+            <div className="trash-list" aria-busy>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="trash-row">
+                  <span className="trash-row__text">
+                    <Skeleton width="40%" height={14} />
+                    <Skeleton width="24%" height={12} />
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : items.length === 0 ? (
+            <EmptyState icon="trash" title="The trash is empty" compact>
+              Deleted notes, lists, events and more wait here so you can bring them back.
+            </EmptyState>
           ) : (
             <ul className="trash-list">
               {items.map((t) => (

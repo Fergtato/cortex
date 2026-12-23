@@ -1,0 +1,45 @@
+/* Books widgets on Home dashboards (bkw-*). Rows and headers come from Home's wg-* toolkit. */
+.bkw-bar { display: block; height: 3px; border-radius: 2px; background: var(--bg-400); overflow: hidden; }
+.bkw-bar > span { display: block; height: 100%; background: var(--wg-accent); }
+
+.bkw-page { flex: none; display: inline-flex; align-items: center; gap: 6px; font: var(--text-data); color: var(--ink-300); white-space: nowrap; }
+.bkw-page__input { width: 52px; height: 26px; padding: 0 6px; text-align: right; background: var(--bg-100); border: 1px solid var(--line-200); border-radius: var(--radius-xs); color: var(--ink-100); font: var(--text-data); font-variant-numeric: tabular-nums; }
+.bkw-page__input:hover { border-color: var(--line-300); }
+.bkw-page__input:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+.bkw-row { flex: none; height: 60px; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; }
+.bkw-row:hover { background: var(--bg-400); }
+.bkw-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.bkw-row__cover { width: 32px; flex: none; }
+.bkw-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.bkw-row__text .bkw-bar { margin-top: 3px; max-width: 220px; }
+.bkw-row__author, .bkw-focus__author { font: var(--text-body-sm); font-size: 12px; color: var(--ink-300); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.bkw-focus { flex: 1; min-height: 0; display: flex; gap: var(--space-4); padding: 0 var(--space-4) var(--space-4); cursor: pointer; overflow: hidden; }
+.bkw-focus:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-sm); }
+.bkw-focus__cover { flex: none; height: 100%; width: auto; aspect-ratio: 2 / 3; max-width: 40%; }
+.bkw-focus__cover img { height: 100%; object-fit: cover; }
+.bkw-focus__text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.bkw-focus__title { font-family: var(--font-display); font-weight: 400; font-size: clamp(16px, 9cqh, 26px); line-height: 1.15; color: var(--ink-100); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.bkw-focus__progress { display: flex; flex-direction: column; gap: 8px; margin-top: var(--space-3); }
+.bkw-focus__meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font: var(--text-data); color: var(--ink-300); }
+.bkw-focus__more { padding: var(--space-2) 0 0; }
+
+.bkw-covers { flex: 1; min-height: 0; display: grid; gap: 8px; align-content: start; padding: 0 var(--space-4) var(--space-3); overflow: hidden; }
+.bkw-covers__item { display: flex; flex-direction: column; gap: 4px; padding: 0; background: none; border: 0; cursor: pointer; border-radius: var(--radius-xs); }
+.bkw-covers__item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.bkw-goal { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); overflow: hidden; }
+.bkw-goal__label { font: var(--text-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-300); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bkw-goal__body { flex: 1; min-height: 0; display: flex; align-items: center; gap: var(--space-4); }
+.bkw-goal__ring { flex: none; }
+.bkw-goal__track { fill: none; stroke: var(--bg-400); stroke-width: 7; }
+.bkw-goal__fill { fill: none; stroke: var(--wg-accent); stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray var(--dur-3) var(--ease-out); }
+.bkw-goal__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bkw-goal__figure { font-family: var(--font-display); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink-100); white-space: nowrap; }
+.bkw-goal__figure small { margin-left: .25em; font-family: var(--font-mono); font-size: max(11px, .32em); color: var(--ink-300); }
+.bkw-goal__status { font: var(--text-data); color: var(--positive); white-space: nowrap; }
+.bkw-goal__status.is-behind { color: var(--ink-300); }
+.bkw-goal__covers { margin-left: auto; display: flex; gap: 6px; align-self: center; }
+.bkw-goal__cover { width: 30px; flex: none; }
+@container wg (max-height: 110px) { .bkw-goal__label { display: none; } }

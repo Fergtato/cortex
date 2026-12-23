@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PageFrame, useDialog, useRouter, type Crumb, type ModuleViewProps } from "@cortex/core";
-import { Badge, Button, Grid, Icon, Input, Panel, Segmented, Sidebar, Stat } from "@cortex/ui";
+import { DateInput, Badge, Button, Grid, Icon, Input, Panel, Segmented, Sidebar, Stat } from "@cortex/ui";
 import "./books.css";
 import { coverUrl, readShare, STATUS_LABELS, STATUSES, type BookStatus, type BookSummary, type LibraryBook } from "../shared/types";
 import { localToday, useBookActions, useDetails, useLibrary, useLibraryMap, useSearch, useTrending } from "./data";
@@ -295,6 +295,8 @@ function BookPage({ id }: { id: string }) {
   const book = d.data ?? entry;
   if (!book) return <Frame crumbs={["Books", "…"]}>{d.isError ? <p className="bk-muted">Couldn't load this book from Open Library.</p> : <p className="bk-muted">Loading…</p>}</Frame>;
   const desc = d.data?.description ?? "";
+  // Open Library subjects include catalogue codes ("nyt:…=2018-04-29"); show the readable ones.
+  const subjects = (d.data?.subjects ?? []).filter((x) => !/[:=]/.test(x) && x.length <= 40).slice(0, 10);
   return (
     <Frame crumbs={["Books", book.title]}>
       <section className="bk-detail">
@@ -322,9 +324,9 @@ function BookPage({ id }: { id: string }) {
           </div>
           {entry && <Tracking b={entry} />}
           {desc && <p className="bk-detail__desc">{desc}</p>}
-          {d.data && d.data.subjects.length > 0 && (
-            <div className="bk-subjects">
-              {d.data.subjects.slice(0, 10).map((s) => (
+          {subjects.length > 0 && (
+            <div className="bk-subjects" aria-label="Subjects">
+              {subjects.map((s) => (
                 <button key={s} type="button" className="bk-subject" onClick={() => navigate(`${BASE}/search?q=${encodeURIComponent(`subject:"${s}"`)}`)}>
                   {s}
                 </button>
@@ -346,7 +348,7 @@ function Tracking({ b }: { b: LibraryBook }) {
   const date = (label: string, value: string | null, key: "startedAt" | "finishedAt") => (
     <label className="bk-field">
       <span className="cx-label">{label}</span>
-      <input className="cx-input" type="date" value={value ?? ""} max={localToday()} onChange={(e) => void act.update(b.key, { [key]: e.target.value || null })} />
+      <DateInput className="cx-input" value={value ?? ""} max={localToday()} onChange={(v) => void act.update(b.key, { [key]: v || null })} />
     </label>
   );
   return (

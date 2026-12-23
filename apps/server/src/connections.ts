@@ -78,7 +78,7 @@ export { isPrivateAddress };
  * so the address that is checked is the one connected to (no DNS-rebinding
  * window between a check and the request).
  */
-function guardedLookup(
+export function guardedLookup(
   hostname: string,
   options: { all?: boolean },
   cb: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void,
@@ -119,6 +119,20 @@ export interface UpstreamInit {
  * socket's DNS lookup, so no rebinding window) and follows up to 3 redirects
  * for GET/HEAD. Resolves once headers arrive, with the live response stream.
  */
+/**
+ * One connection pool per policy. Node keeps sockets alive and reuses them by
+ * host and port alone, so a socket opened for a request allowed onto the LAN
+ * would otherwise carry a later request that must stay off it, skipping
+ * guardedLookup. Sockets in the deny pools were all opened through it.
+ */
+const AGENTS = {
+  http: { allow: new http.Agent({ keepAlive: true }), deny: new http.Agent({ keepAlive: true }) },
+  https: { allow: new https.Agent({ keepAlive: true }), deny: new https.Agent({ keepAlive: true }) },
+};
+
+const CREDENTIAL_HEADERS = /^(authorization|proxy-authorization|cookie|x-api-key|x-emby-token|x-emby-authorization|x-plex-token|x-goog-api-key|api-key)$/i;
+const withoutCredentials = (h: UpstreamInit["headers"]) => Object.fromEntries(Object.entries(h ?? {}).filter(([k]) => !CREDENTIAL_HEADERS.test(k)));
+
 export function openUpstream(target: URL, init: UpstreamInit, redirectsLeft = 3): Promise<{ status: number; headers: http.IncomingHttpHeaders; res: http.IncomingMessage }> {
   const denyPrivate = denyPrivateNow();
   if (denyPrivate && isIP(target.hostname.replace(/^\[|\]$/g, "")) && isPrivateAddress(target.hostname)) {
@@ -133,6 +147,7 @@ export function openUpstream(target: URL, init: UpstreamInit, redirectsLeft = 3)
         method: init.method,
         headers: init.headers,
         timeout: init.timeoutMs ?? TIMEOUT_MS,
+        agent: AGENTS[target.protocol === "https:" ? "https" : "http"][denyPrivate ? "deny" : "allow"],
         ...(denyPrivate ? { lookup: guardedLookup as never } : {}),
       },
       (res) => {
@@ -147,7 +162,9 @@ export function openUpstream(target: URL, init: UpstreamInit, redirectsLeft = 3)
             return reject(new Error("bad redirect"));
           }
           if (next.protocol !== "http:" && next.protocol !== "https:") return reject(new Error("bad redirect"));
-          return resolve(openUpstream(next, init, redirectsLeft - 1));
+          // Keys and tokens stay with the site they were meant for.
+          const carry = next.origin === target.origin ? init : { ...init, headers: withoutCredentials(init.headers) };
+          return resolve(openUpstream(next, carry, redirectsLeft - 1));
         }
         resolve({ status, headers: res.headers, res });
       },
@@ -181,6 +198,8 @@ export async function upstreamRequest(target: URL, init: UpstreamInit): Promise<
     res.on("aborted", () => reject(new Error("upstream closed")));
   });
 }
+
+const safeProxyType = (t: string) => (/(javascript|ecmascript|html|svg|xml)/i.test(t) ? "text/plain; charset=utf-8" : t);
 
 // ---------------------------------------------------------------- routes
 
@@ -232,6 +251,12 @@ export function connectionsRouter(ctx: ServerContext) {
     const authKey = typeof body.authKey === "string" ? body.authKey.trim().slice(0, 200) : "";
     if (!name || !baseUrl || !auth) return c.json({ error: "Name, an http(s) base URL and an auth type are required" }, 400);
     const now = new Date().toISOString();
+    // A saved token goes only to the site it was saved for: a new site needs it typed again.
+    if (typeof body.token !== "string") {
+      const prev = await forUser(ctx.db, uid).selectFrom("connections").select("base_url").where("id", "=", id).executeTakeFirst();
+      const secret = await forUser(ctx.db, uid).selectFrom("connection_secrets").select("connection_id").where("connection_id", "=", id).executeTakeFirst();
+      if (prev && secret && new URL(prev.base_url).origin !== new URL(baseUrl).origin) return c.json({ error: "Enter the token again: the address changed." }, 400);
+    }
     await ctx.db.transaction().execute(async (trx) => {
       const t = forUser(trx, uid);
       await t
@@ -312,7 +337,9 @@ export function proxyRouter(ctx: ServerContext) {
       return new Response(new Uint8Array(up.body), {
         status: up.status,
         headers: {
-          "content-type": String(up.headers["content-type"] ?? "application/json"),
+          // Script, HTML and SVG answers come back as plain text: the page reads
+          // them as data, and the origin never serves them as code.
+          "content-type": safeProxyType(String(up.headers["content-type"] ?? "application/json")),
           // Never let an upstream response run as a same-origin page.
           "content-security-policy": "sandbox; default-src 'none'",
           "x-content-type-options": "nosniff",

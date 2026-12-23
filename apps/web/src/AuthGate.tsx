@@ -44,8 +44,10 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle?: Re
     <div className="auth-screen">
       <Panel className="auth-card">
         <div className="auth-brand">
-          <span className="cx-rail__mark"><LogoMark /></span>
-          <span className="cx-label">Cortex</span>
+          <span className="cx-rail__mark">
+            <LogoMark />
+          </span>
+          <span className="auth-brand__name">Cortex</span>
         </div>
         <div className="cx-page-head">
           <h1>{title}</h1>
@@ -112,7 +114,7 @@ function SignedOut({ info, onTwoFactor }: { info: InstanceInfo; onTwoFactor: () 
           invalid={!!error}
         />
         {error && <p className="auth-error">{error}</p>}
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Button type="submit" variant="primary" className="auth-submit" aria-busy={busy || undefined} disabled={busy}>
           {setup ? "Create admin account" : mode === "up" ? "Create account" : "Sign in"}
         </Button>
         {canSignUp && !setup && (
@@ -167,7 +169,7 @@ function TwoFactorStep({ onBack }: { onBack: () => void }) {
         />
         <Checkbox checked={trust} onChange={setTrust} label="Trust this device for 30 days" />
         {error && <p className="auth-error">{error}</p>}
-        <Button type="submit" variant="primary" disabled={busy || !code.trim()}>
+        <Button type="submit" variant="primary" className="auth-submit" aria-busy={busy || undefined} disabled={busy || !code.trim()}>
           Verify
         </Button>
         <Button

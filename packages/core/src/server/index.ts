@@ -3,7 +3,11 @@ import { sql, type Kysely } from "kysely";
 import type { Migration } from "kysely/migration";
 
 export * from "../shared";
+export * from "./api";
+export * from "./markdown";
+import type { ApiOperation } from "./api";
 import type { AgendaItem, AgendaRange, SearchHit } from "../shared";
+import type { AutomationActionDef, AutomationCatalog, EventBus, TriggerDef } from "./automation";
 
 /** Hono env for module routers: auth middleware has already set `userId`. */
 export type AppEnv = {
@@ -30,6 +34,11 @@ export interface ServerContext {
   outbound: (url: string, headers?: Record<string, string>, init?: OutboundInit) => Promise<OutboundResponse>;
   /** Like `outbound`, but resolves when headers arrive and yields the body as it streams (AI replies). */
   outboundStream: (url: string, headers?: Record<string, string>, init?: OutboundInit) => Promise<OutboundStream>;
+  /**
+   * A loopback http(s) proxy URL for programs Cortex runs (yt-dlp): it reaches
+   * public addresses on ports 80 and 443 only, whoever is asking.
+   */
+  publicProxy: () => Promise<string>;
   /** The person's connected AI (Settings → AI). Prompts live in module servers; never call a provider directly. */
   ai: AiService;
   /** Stores a file for a user (same storage as uploads) and returns its id, for a `cortex-file:<id>` ref. */
@@ -42,10 +51,27 @@ export interface ServerContext {
    * automatically; a job that fetches a URL someone gave must use it.
    */
   asUser: <T>(userId: string, fn: () => Promise<T>) => Promise<T>;
+  /**
+   * Runs work under the current person's own network policy. Only for clients
+   * whose address the caller can't choose: one from that person's saved row
+   * (Seerr, Lidarr) or a catalogue base the operator set (Open Library), so
+   * an API token's stricter policy doesn't block them.
+   */
+  savedConnection: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** Runs work that may fetch public addresses only, whoever the person is (Bookmarks' local copies). */
+  publicOnly: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** True when the current work runs with private addresses denied (an API token, or someone who isn't an admin). Work resumed later should keep it. */
+  privateDenied: () => boolean;
+  /** Things that happened, for Flows (see `automation.ts`). Emit after the write succeeds. */
+  events: EventBus;
+  /** Every module's triggers and actions (Flows reads this; other modules rarely need it). */
+  automation: AutomationCatalog;
+  /** Whether a person is a shared demo account (DEMO_EMAILS), for work outside a request. */
+  isDemo: (userId: string) => Promise<boolean>;
 }
 
 export interface OutboundInit {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: string;
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -123,6 +149,23 @@ export interface CortexServerModule {
    * most `limit` hits; match with `textMatch()` so it works on both databases.
    */
   search?: (ctx: ServerContext, userId: string, q: string, limit: number) => Promise<SearchHit[]>;
+  /** Events this module emits with `ctx.events.emit` that a flow can start from. */
+  triggers?: TriggerDef[];
+  /** Things a flow can make this module do. */
+  automationActions?: AutomationActionDef[];
+  /** People with an enabled automation starting from a trigger type (Flows answers; see `AutomationCatalog.watchers`). */
+  automationWatchers?: (ctx: ServerContext, type: string) => Promise<string[]>;
+  /**
+   * Public routes, mounted at `/api/<id>/hook` before the session check and
+   * the Origin check (webhooks from other services). The module must
+   * authenticate every request itself (a long random secret in the path);
+   * bodies are capped at 64 KB and each address is rate-limited.
+   */
+  hooks?: (ctx: ServerContext) => Hono;
+  /** Operations published to API tokens (REST, MCP, OpenAPI). */
+  api?: ApiOperation[];
+  /** Called once at boot after migrations (subscriptions to `ctx.events`). Returns an optional stop function. */
+  start?: (ctx: ServerContext) => void | (() => void);
 }
 
 /**
@@ -161,3 +204,4 @@ export function forUser(db: Kysely<any>, userId: string) {
 }
 export * from "./entities";
 export * from "./trash";
+export * from "./automation";

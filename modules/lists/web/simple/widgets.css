@@ -1,0 +1,9 @@
+/* Simple-list widgets on Home dashboards (lsw-*). */
+.lsw { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lsw-body { padding: 0 var(--space-3) var(--space-2) var(--space-4); }
+.lsw-group + .lsw-group { margin-top: var(--space-2); }
+.lsw-section { padding: var(--space-1) 0 2px; font: var(--text-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-300); }
+.lsw .ls-items--compact .ls-item { padding: 5px 0; }
+.lsw .ls-item--compact .ls-item__title { font: var(--text-body-sm); }
+.lsw-add { flex: none; padding: 4px var(--space-3) var(--space-2); border-top: 1px solid var(--line-100); }
+.lsw-add .ls-quickadd, .lsw-add form { margin: 0; }

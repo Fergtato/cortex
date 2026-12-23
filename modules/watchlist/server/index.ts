@@ -1,3 +1,4 @@
+import { watchlistApi } from "./api";
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -6,7 +7,10 @@ import type { CustomList, LibraryEntry, LibraryState, MediaDetails, MediaSummary
 import { isAnime, MOVIE_TO_TV, TV_TO_MOVIE } from "../shared/types";
 import type { SearchHit } from "@cortex/core/server";
 import { similarity, variants } from "./fuzzy";
-import { plexBase, PlexError, plexPin, plexPinToken, plexReach, plexSections, plexServers, plexWatched, type PlexIds, type PlexSection } from "./plex";
+import { extraRoutes } from "./extras";
+import { type HistoryDeps } from "./history";
+import { connectionsMigration, integrationRoutes, jellyfinJob, seerrOnWatchlisted } from "./integrations";
+import { added, episodesWatched, movieWatched, releaseJob, watchlistTriggers } from "./automation";
 import { airedEpisodeCount, TMDB_IMAGE_BASE, TmdbError, tmdbGet, toDetails, toEpisode, toPaged, toPerson, toProviders, TTL } from "./tmdb";
 
 /*
@@ -112,6 +116,8 @@ const migrations = {
       await db.schema.alterTable(T.entries).addColumn("queue_pos", "real").execute();
     },
   },
+  // Seerr / Jellyfin / Plex connections (numbered with a gap: other branches add migrations too).
+  "0013_connections": connectionsMigration,
 };
 
 // ------------------------------------------------------------ TMDB access
@@ -145,10 +151,12 @@ async function tmdb<T>(ctx: ServerContext, path: string, params: Record<string, 
   return tmdbGet<T>(key, path, { language: "en-GB", ...params }, ttl);
 }
 
-/** One cached TMDB call per title serves details and where to watch. */
+/** One cached TMDB call per title serves details, where to watch, release dates and streaming status. */
 function rawDetails(ctx: ServerContext, type: MediaType, id: number): Promise<any> {
-  const append = type === "tv" ? "aggregate_credits,videos,recommendations,external_ids,watch/providers" : "credits,videos,recommendations,watch/providers";
-  return tmdb(ctx, `/${type}/${id}`, { append_to_response: append }, TTL.details);
+  const append =
+    type === "tv" ? "aggregate_credits,videos,recommendations,external_ids,watch/providers,keywords,content_ratings" : "credits,videos,recommendations,watch/providers,keywords,release_dates";
+  // Videos follow `language`; also take untagged ones (many trailers have no language set).
+  return tmdb(ctx, `/${type}/${id}`, { append_to_response: append, include_video_language: "en,null" }, TTL.details);
 }
 
 async function details(ctx: ServerContext, type: MediaType, id: number): Promise<MediaDetails> {
@@ -178,9 +186,13 @@ async function regionOf(ctx: ServerContext, c: Context): Promise<string> {
 async function feedPage(ctx: ServerContext, path: string, params: Record<string, string | number | undefined>, page: number, type: MediaType | undefined, filter: ((m: MediaSummary) => boolean) | undefined, langs: Set<string> | null): Promise<Paged<MediaSummary>> {
   if (!langs) return toPaged(await tmdb<any>(ctx, path, { ...params, page }, TTL.list), type, filter);
   const keep = (m: MediaSummary) => langs.has(m.originalLanguage) && (!filter || filter(m));
-  const first = await tmdb<any>(ctx, path, { ...params, page: page * 2 - 1 }, TTL.list);
+  // Both pages at once: a page past the end just comes back empty (or fails, and is ignored).
+  const [first, maybeSecond] = await Promise.all([
+    tmdb<any>(ctx, path, { ...params, page: page * 2 - 1 }, TTL.list),
+    page * 2 <= 500 ? tmdb<any>(ctx, path, { ...params, page: page * 2 }, TTL.list).catch(() => null) : Promise.resolve(null),
+  ]);
   const total = Math.min(first.total_pages ?? 1, 500);
-  const second = total >= page * 2 ? await tmdb<any>(ctx, path, { ...params, page: page * 2 }, TTL.list).catch(() => null) : null;
+  const second = total >= page * 2 ? maybeSecond : null;
   const results = [...toPaged(first, type, keep).results, ...(second ? toPaged(second, type, keep).results : [])];
   return { page, totalPages: Math.max(1, Math.ceil(total / 2)), totalResults: first.total_results ?? results.length, results };
 }
@@ -301,6 +313,9 @@ async function recomputeTv(ctx: ServerContext, uid: string, id: number) {
   if (status !== entry.status) await u.updateTable(T.entries).set({ status, updated_at: now() }).where("media_type", "=", "tv").where("tmdb_id", "=", id).execute();
 }
 
+/** The one way to file a title and log a watch, shared with the Plex import and Jellyfin sync. */
+const historyDeps: HistoryDeps = { upsertEntry, recomputeTv, tmdb };
+
 const noAnime = (m: MediaSummary) => !isAnime(m);
 
 function emptyType(): TypeStats {
@@ -388,8 +403,10 @@ function routes(ctx: ServerContext) {
       [type === "movie" ? "primary_release_year" : "first_air_date_year"]: q.year || undefined,
       [type === "movie" ? "primary_release_date.lte" : "first_air_date.lte"]: q.sort === "newest" ? today() : undefined,
       with_status: anime && q.airing === "1" ? "0" : undefined,
+      with_keywords: /^\d{1,9}$/.test(q.keyword ?? "") ? q.keyword : undefined,
     };
-    return { params, langs: anime || oneLang ? null : langs, filter: anime ? undefined : noAnime };
+    // A keyword page shows every title with it, anime included.
+    return { params, langs: anime || oneLang ? null : langs, filter: anime || params.with_keywords ? undefined : noAnime };
   };
 
   /** Discover with filters. `anime=1` restricts to Japanese animation; otherwise anime is left out. */
@@ -501,6 +518,15 @@ function routes(ctx: ServerContext) {
     }),
   );
 
+  // ---- collections, keywords, release dates, streaming status, new trailers (server/extras.ts)
+  extraRoutes(app, {
+    tmdb: (path, params, ttl) => tmdb(ctx, path, params, ttl),
+    rawDetails: (type, id) => rawDetails(ctx, type, id),
+    guard,
+    regionOf: (c) => regionOf(ctx, c),
+    langsOf,
+  });
+
   // ---- library
   app.get("/library", async (c) => {
     const uid = c.get("userId");
@@ -533,10 +559,16 @@ function routes(ctx: ServerContext) {
       if (!b.success) return bad(c, "Expected { status }");
       const uid = c.get("userId");
       const entry = await upsertEntry(ctx, uid, type, id, b.data.status);
+      if (b.data.status === "watchlist") void seerrOnWatchlisted(ctx, uid, type, id);
+      if (entry.addedAt === entry.updatedAt) added(ctx, uid, { mediaType: type, tmdbId: id, title: entry.title, status: entry.status, releaseDate: entry.releaseDate });
       if (type === "movie" && b.data.status === "completed") {
         const u = forUser(ctx.db, uid);
         const has = await u.selectFrom(T.events).select("id").where("media_type", "=", "movie").where("tmdb_id", "=", id).limit(1).execute();
-        if (!has.length) await u.insertInto(T.events, { id: newId(), media_type: "movie", tmdb_id: id, season: null, episode: null, watched_at: now(), runtime: entry.runtime }).execute();
+        if (!has.length) {
+          const at = now();
+          await u.insertInto(T.events, { id: newId(), media_type: "movie", tmdb_id: id, season: null, episode: null, watched_at: at, runtime: entry.runtime }).execute();
+          movieWatched(ctx, uid, { tmdbId: id, title: entry.title, rewatch: false, at });
+        }
       }
       // Watched or stopped leaves the queue.
       if ((b.data.status === "completed" || b.data.status === "dropped") && entry.queuePos !== null) {
@@ -556,7 +588,11 @@ function routes(ctx: ServerContext) {
       const uid = c.get("userId");
       const u = forUser(ctx.db, uid);
       const has: any = await u.selectFrom(T.entries).select("status").where("media_type", "=", type).where("tmdb_id", "=", id).executeTakeFirst();
-      if (!has) await upsertEntry(ctx, uid, type, id, "watchlist");
+      if (!has) {
+        const e = await upsertEntry(ctx, uid, type, id, "watchlist");
+        void seerrOnWatchlisted(ctx, uid, type, id);
+        added(ctx, uid, { mediaType: type, tmdbId: id, title: e.title, status: e.status, releaseDate: e.releaseDate });
+      }
       const last: any = await u.selectFrom(T.entries).select((eb: any) => eb.fn.max("queue_pos").as("m")).executeTakeFirst();
       await u.updateTable(T.entries).set({ queue_pos: num(last?.m) + 1 }).where("media_type", "=", type).where("tmdb_id", "=", id).execute();
       return c.json({ ok: true });
@@ -625,11 +661,16 @@ function routes(ctx: ServerContext) {
       const u = forUser(ctx.db, uid);
       const body = await c.req.json().catch(() => ({}));
       let entry: any = await u.selectFrom(T.entries).selectAll().where("media_type", "=", type).where("tmdb_id", "=", id).executeTakeFirst();
-      if (!entry) entry = await upsertEntry(ctx, uid, type, id, type === "movie" ? "completed" : "watching");
+      if (!entry) {
+        entry = await upsertEntry(ctx, uid, type, id, type === "movie" ? "completed" : "watching");
+        added(ctx, uid, { mediaType: type, tmdbId: id, title: entry.title, status: entry.status, releaseDate: entry.releaseDate });
+      }
       const runtime = num(entry.runtime);
       const at = typeof body.watchedAt === "string" && !Number.isNaN(Date.parse(body.watchedAt)) ? new Date(body.watchedAt).toISOString() : now();
       if (type === "movie") {
+        const prior = await u.selectFrom(T.events).select("id").where("media_type", "=", "movie").where("tmdb_id", "=", id).limit(1).execute();
         await u.insertInto(T.events, { id: newId(), media_type: "movie", tmdb_id: id, season: null, episode: null, watched_at: at, runtime }).execute();
+        movieWatched(ctx, uid, { tmdbId: id, title: entry.title, rewatch: prior.length > 0, at });
         await u.updateTable(T.entries).set({ status: "completed", queue_pos: null, updated_at: now() }).where("media_type", "=", "movie").where("tmdb_id", "=", id).execute();
         return c.json({ ok: true });
       }
@@ -650,6 +691,7 @@ function routes(ctx: ServerContext) {
         await u.insertInto(T.events, { id: newId(), media_type: "tv", tmdb_id: id, season: e.season, episode: e.episode, watched_at: at, runtime: length }).execute();
       }
       await recomputeTv(ctx, uid, id);
+      episodesWatched(ctx, uid, { tmdbId: id, title: entry.title, at, episodes: b.data.episodes });
       return c.json({ ok: true });
     }),
   );
@@ -683,6 +725,7 @@ function routes(ctx: ServerContext) {
       const watched = new Set(((await u.selectFrom(T.events).select(["season", "episode"]).where("media_type", "=", "tv").where("tmdb_id", "=", id).execute()) as any[]).map((e) => `${e.season}x${e.episode}`));
       const day = today();
       let added = 0;
+      const logged: { season: number; episode: number }[] = [];
       const t = now();
       for (const s of d.seasons) {
         if (s.seasonNumber <= 0 || (onlySeason !== null && s.seasonNumber !== onlySeason) || (upTo !== null && s.seasonNumber > upTo)) continue;
@@ -691,9 +734,11 @@ function routes(ctx: ServerContext) {
           if (!e.air_date || e.air_date > day || watched.has(`${s.seasonNumber}x${e.episode_number}`)) continue;
           await u.insertInto(T.events, { id: newId(), media_type: "tv", tmdb_id: id, season: s.seasonNumber, episode: e.episode_number, watched_at: t, runtime: e.runtime ?? entry.runtime }).execute();
           added++;
+          logged.push({ season: s.seasonNumber, episode: e.episode_number });
         }
       }
       await recomputeTv(ctx, uid, id);
+      if (logged.length) episodesWatched(ctx, uid, { tmdbId: id, title: entry.title, at: t, episodes: logged });
       return c.json({ added });
     }),
   );
@@ -870,126 +915,8 @@ function routes(ctx: ServerContext) {
     }),
   );
 
-  // ---- import from Plex (one-off; the token is used for this request only and never stored)
-  const plexBody = z.object({ url: z.string().min(1).optional(), urls: z.array(z.string().min(1)).max(20).optional(), token: z.string().min(1), sections: z.array(z.string()).optional(), dryRun: z.boolean().optional() });
-  /** A stable client id for this Cortex, so Plex lists it as one device. */
-  const plexClientId = async () => {
-    const row: any = await ctx.db.selectFrom(T.config).select("value").where("key", "=", "plex_client_id").executeTakeFirst();
-    if (row?.value) return row.value as string;
-    const id = `cortex-${newId()}`;
-    await ctx.db.insertInto(T.config).values({ key: "plex_client_id", value: id }).execute().catch(() => {});
-    return id;
-  };
-
-  app.post("/import/plex/pin", (c) => plexGuard(c, async () => c.json(await plexPin(ctx, await plexClientId()))));
-  app.get("/import/plex/pin/:id", (c) => plexGuard(c, async () => c.json({ token: await plexPinToken(ctx, await plexClientId(), Number(c.req.param("id"))) })));
-  app.post("/import/plex/servers", (c) =>
-    plexGuard(c, async () => {
-      const b = z.object({ token: z.string().min(1) }).safeParse(await c.req.json().catch(() => null));
-      if (!b.success) return bad(c, "Sign in with Plex first.");
-      return c.json(await plexServers(ctx, await plexClientId(), b.data.token));
-    }),
-  );
-  const plexGuard = async (c: Context<AppEnv>, fn: () => Promise<Response>) => {
-    try {
-      return await guard(c, fn);
-    } catch (e) {
-      if (e instanceof PlexError) return c.json({ error: e.message }, e.status as 400);
-      if (e instanceof TypeError) return c.json({ error: "That doesn't look like a server address." }, 400);
-      throw e;
-    }
-  };
-
-  app.post("/import/plex/sections", (c) =>
-    plexGuard(c, async () => {
-      const b = plexBody.safeParse(await c.req.json().catch(() => null));
-      if (!b.success || (!b.data.url && !b.data.urls?.length)) return bad(c, "Enter the server address and token.");
-      const { base, sections } = await plexReach(ctx, b.data.urls ?? [b.data.url!], b.data.token.trim());
-      return c.json({ url: base, sections });
-    }),
-  );
-
-  /** Resolves Plex ids to a TMDB id: tmdb directly, else TMDB's /find by imdb or tvdb id. */
-  const tmdbIdFor = async (ids: PlexIds, type: MediaType): Promise<number | null> => {
-    if (ids.tmdb) return ids.tmdb;
-    for (const [value, source] of [
-      [ids.imdb, "imdb_id"],
-      [ids.tvdb, "tvdb_id"],
-    ] as const) {
-      if (!value) continue;
-      const r = await tmdb<any>(ctx, `/find/${value}`, { external_source: source }, TTL.details).catch(() => null);
-      const hit = (type === "movie" ? r?.movie_results : r?.tv_results)?.[0];
-      if (hit?.id) return Number(hit.id);
-    }
-    return null;
-  };
-
-  app.post("/import/plex", (c) =>
-    plexGuard(c, async () => {
-      const b = plexBody.safeParse(await c.req.json().catch(() => null));
-      if (!b.success || !b.data.sections?.length || !b.data.url) return bad(c, "Choose at least one library.");
-      const uid = c.get("userId");
-      const base = plexBase(b.data.url);
-      const token = b.data.token.trim();
-      const all = await plexSections(ctx, base, token);
-      const chosen: PlexSection[] = all.filter((s) => b.data.sections!.includes(s.id));
-      const { movies, shows, episodes } = await plexWatched(ctx, base, token, chosen);
-      const u = forUser(ctx.db, uid);
-      const have = new Set(
-        ((await u.selectFrom(T.events).select(["media_type", "tmdb_id", "season", "episode"]).execute()) as any[]).map((e) => `${e.media_type}:${num(e.tmdb_id)}:${e.season ?? ""}:${e.episode ?? ""}`),
-      );
-      const unmatched: string[] = [];
-      const result = { movies: { watched: movies.length, added: 0 }, shows: { watched: shows.length, added: 0 }, episodes: { watched: episodes.length, added: 0 }, unmatched };
-
-      // Movies: one viewing each, dated when Plex last saw it played; skipped if already logged.
-      const movieIds: { id: number; m: (typeof movies)[number] }[] = [];
-      for (const m of movies) {
-        const id = await tmdbIdFor(m.ids, "movie");
-        if (!id) unmatched.push(`${m.title}${m.year ? ` (${m.year})` : ""}`);
-        else if (!have.has(`movie:${id}::`) && !movieIds.some((x) => x.id === id)) movieIds.push({ id, m });
-      }
-      result.movies.added = movieIds.length;
-
-      // TV: map each Plex show to TMDB, then add the episodes not logged yet.
-      const showIds = new Map<string, number>();
-      for (const sh of shows) {
-        const id = await tmdbIdFor(sh.ids, "tv");
-        if (id) showIds.set(sh.key, id);
-        else unmatched.push(sh.title);
-      }
-      const newEps = episodes.filter((e) => {
-        const id = showIds.get(e.showKey);
-        return id !== undefined && !have.has(`tv:${id}:${e.season}:${e.episode}`);
-      });
-      const touchedShows = new Set(newEps.map((e) => showIds.get(e.showKey)!));
-      result.episodes.added = newEps.length;
-      result.shows.added = touchedShows.size;
-      if (b.data.dryRun) return c.json(result);
-
-      for (const { id, m } of movieIds) {
-        try {
-          const entry = await upsertEntry(ctx, uid, "movie", id, "completed");
-          await u.insertInto(T.events, { id: newId(), media_type: "movie", tmdb_id: id, season: null, episode: null, watched_at: m.viewedAt, runtime: m.minutes || entry.runtime }).execute();
-        } catch {
-          unmatched.push(m.title);
-          result.movies.added--;
-        }
-      }
-      for (const showId of touchedShows) {
-        try {
-          const entry = await upsertEntry(ctx, uid, "tv", showId);
-          for (const e of newEps) {
-            if (showIds.get(e.showKey) !== showId) continue;
-            await u.insertInto(T.events, { id: newId(), media_type: "tv", tmdb_id: showId, season: e.season, episode: e.episode, watched_at: e.viewedAt, runtime: e.minutes || entry.runtime }).execute();
-          }
-          await recomputeTv(ctx, uid, showId);
-        } catch {
-          result.shows.added--;
-        }
-      }
-      return c.json(result);
-    }),
-  );
+  // ---- media servers: Plex import, Seerr, Jellyfin (server/integrations.ts)
+  app.route("/", integrationRoutes(ctx, historyDeps));
 
   // ---- discover: skipped titles
   app.get("/dismissed", async (c) => {
@@ -1117,4 +1044,20 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   }));
 }
 
-export const watchlistServer: CortexServerModule = { id: "watchlist", migrations, routes, agenda, search };
+export const watchlistServer: CortexServerModule = {
+  id: "watchlist",
+  api: watchlistApi,
+  migrations,
+  routes,
+  agenda,
+  search,
+  triggers: watchlistTriggers,
+  jobs: [
+    jellyfinJob(historyDeps),
+    releaseJob({
+      details,
+      hasKey: async (ctx) => !!(await tmdbKey(ctx)),
+      season: async (ctx, id, season) => ((await tmdb<any>(ctx, `/tv/${id}/season/${season}`, {}, TTL.details)).episodes ?? []).map((e: any) => ({ episode: e.episode_number, name: e.name ?? "", airDate: e.air_date ?? null })),
+    }),
+  ],
+};

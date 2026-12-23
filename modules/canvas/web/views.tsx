@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
-import { PageFrame, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, Icon, Input, Sidebar } from "@cortex/ui";
+import { PageFrame, ProjectGroupHead, useDialog, useProjectGroups, useRouter, type ModuleViewProps } from "@cortex/core";
+import { dateLocale, Button, Icon, Input, Sidebar } from "@cortex/ui";
 import "./canvas.css";
 import type { BoardSummary } from "../shared/types";
 import { BASE, boardPath, canvasApi, useBoards, useBoardsMutation } from "./data";
@@ -15,16 +15,42 @@ export function CanvasSidebar({ subpath }: ModuleViewProps) {
   const favs = boards.filter((b) => b.favourite);
   const active = subpath.startsWith("/b/") ? subpath : "/";
   const create = useCreate();
+  const projects = useProjectGroups("boardIds", (id) => boards.some((b) => b.id === id));
+  const titleOf = new Map(boards.map((b) => [b.id, b.title]));
   return (
     <Sidebar
       title="Canvas"
       sections={[
         { items: [{ id: "/", label: "All boards", icon: "grid", count: boards.length || undefined }] },
         ...(favs.length ? [{ label: "Favourites", items: favs.map((b) => ({ id: `/b/${b.id}`, label: b.title, icon: "heart" as const })) }] : []),
-        { label: "Recent", items: boards.slice(0, 12).map((b) => ({ id: `/b/${b.id}`, label: b.title })), add: "New board", onAdd: () => create("blank") },
+        { label: "Recent", items: boards.filter((b) => !projects.hidden.has(b.id)).slice(0, 12).map((b) => ({ id: `/b/${b.id}`, label: b.title })), add: "New board", onAdd: () => create("blank") },
       ]}
       active={active}
       onSelect={(id) => navigate(id === "/" ? BASE : BASE + id)}
+      after={
+        projects.groups.length > 0 && (
+          <div className="cx-side__section">
+            <div className="notes-side-head">
+              <span className="cx-label">Projects</span>
+            </div>
+            {projects.groups.map((g) => (
+              <div key={g.id}>
+                <ProjectGroupHead group={g} />
+                <ul className="cx-side__list">
+                  {g.ids.map((id) => (
+                    <li key={id}>
+                      <button type="button" className="cx-nav" aria-current={active === `/b/${id}` ? "page" : undefined} onClick={() => navigate(`${BASE}/b/${id}`)}>
+                        <Icon name="canvas" size={16} />
+                        <span className="cx-nav__label">{titleOf.get(id)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )
+      }
     />
   );
 }
@@ -54,7 +80,7 @@ const ago = (iso: string) => {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
   if (s < 7 * 86_400) return `${Math.floor(s / 86_400)} d ago`;
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: s > 300 * 86_400 ? "numeric" : undefined });
+  return new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: s > 300 * 86_400 ? "numeric" : undefined });
 };
 
 const STARTER_ICON = { blank: "plus", mindmap: "canvas", flowchart: "diamond", retro: "frame" } as const;

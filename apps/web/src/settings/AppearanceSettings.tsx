@@ -256,6 +256,15 @@ export function AppearanceSettings() {
                 onChange={(v) => update({ timeFormat: v === "auto" ? undefined : (v as "12" | "24") })}
               />
             </Row>
+            <Row label="Date order" hint="Dates and date fields across every app.">
+              <Segmented
+                size="sm"
+                aria-label="Date order"
+                options={[{ value: "dmy", label: "Day first · 22/12" }, { value: "mdy", label: "Month first · 12/22" }]}
+                value={settings.dateOrder ?? "dmy"}
+                onChange={(v) => update({ dateOrder: v === "mdy" ? "mdy" : undefined })}
+              />
+            </Row>
             <Row label="Retro effects" hint="CRT glow and scanlines, on themes that have them.">
               <Segmented size="sm" aria-label="Retro effects" options={[{ value: DEFAULT, label: "Theme" }, { value: "off", label: "Off" }]} {...choose("effects")} />
             </Row>

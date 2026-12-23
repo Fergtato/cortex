@@ -23,6 +23,12 @@ export const policyScope = new AsyncLocalStorage<RequestPolicy>();
 
 export const currentPolicy = (): RequestPolicy | undefined => policyScope.getStore();
 
+/** A policy for nested work (ctx.asUser inside a request): never looser than the one in force. */
+export function withStricterPolicy(next: RequestPolicy): RequestPolicy {
+  const cur = currentPolicy();
+  return cur?.denyPrivate ? { ...next, denyPrivate: true } : next;
+}
+
 export const isDemoEmail = (email: string | null | undefined) => !!email && config.demoEmails.has(email.trim().toLowerCase());
 
 /**
@@ -154,6 +160,32 @@ export function securityHeaders(csp: string): MiddlewareHandler {
     h.set("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()");
     h.set("x-robots-tag", "noindex, nofollow, noarchive");
     if (!h.has("content-security-policy") && (h.get("content-type") ?? "").startsWith("text/html")) h.set("content-security-policy", csp);
+  };
+}
+
+// ------------------------------------------------------------ https only
+
+/**
+ * On the public address (CORTEX_URL is https), plain http is never served:
+ * reads are sent to https and writes refused, so a password is never typed
+ * into a page that came over http. HSTS keeps the browser on https after
+ * that. Cloudflare sets X-Forwarded-Proto to the visitor's scheme. Other
+ * hosts (http://<LAN IP>:8080) are left alone.
+ */
+export function httpsOnly(): MiddlewareHandler {
+  const pub = config.publicUrl ? new URL(config.publicUrl) : null;
+  if (!pub || pub.protocol !== "https:") return async (_c, next) => next();
+  return async (c, next) => {
+    if ((c.req.header("host") ?? "").toLowerCase() !== pub.host.toLowerCase()) return next();
+    if ((c.req.header("x-forwarded-proto") ?? "").toLowerCase() === "http") {
+      const url = new URL(c.req.url);
+      // Never redirect a request that carries an API token: it has already gone out in the clear.
+      if (url.pathname.startsWith("/api/v1") || url.pathname === "/api/mcp") return c.json({ error: { code: "forbidden", message: "Use https" } }, 403);
+      if (c.req.method === "GET" || c.req.method === "HEAD") return c.redirect(`${pub.origin}${url.pathname}${url.search}`, 301);
+      return c.json({ error: "Use https" }, 403);
+    }
+    await next();
+    c.res.headers.set("strict-transport-security", "max-age=31536000");
   };
 }
 

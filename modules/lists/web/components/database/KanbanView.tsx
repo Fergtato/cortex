@@ -164,6 +164,7 @@ export function KanbanView({ db, store, rows, view, lockSchema, minimal }: Props
                     })
                   }
                 >
+                  <Icon name="plus" size={13} />
                   New
                 </button>
               )}

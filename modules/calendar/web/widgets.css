@@ -1,0 +1,39 @@
+/* Calendar widgets on Home dashboards (calw-*). Rows and headers come from Home's wg-* toolkit. */
+.calw-rows { padding-top: 0; }
+.calw-day { flex: none; height: 26px; display: flex; align-items: flex-end; padding: 0 var(--space-2) 4px; font: var(--text-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-300); }
+.calw-day:not(:first-child) { border-top: 1px solid var(--line-100); margin-top: 0; }
+.calw-row { height: 30px; width: 100%; }
+.calw-time { flex: none; width: 56px; font: var(--text-data); color: var(--ink-300); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calw-bar { flex: none; width: 3px; height: 16px; border-radius: 2px; background: var(--calw-c, var(--wg-accent)); }
+.calw-dot { flex: none; width: 7px; height: 7px; margin: 0 -2px; border-radius: 50%; border: 1.5px solid var(--calw-c, var(--ink-300)); }
+.calw-row.is-done .wg-row__main { color: var(--ink-300); text-decoration: line-through; }
+.calw-row.is-now { background: color-mix(in srgb, var(--calw-c) 12%, transparent); }
+.calw-row.is-now .calw-time { color: var(--ink-100); }
+.calw-loc { max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+@container wg (max-width: 260px) { .calw-loc { display: none; } .calw-time { width: 46px; } }
+
+.calw-next { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: var(--space-3) var(--space-4); background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.calw-next:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.calw-next__label { font: var(--text-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-300); }
+.calw-next__title { font-family: var(--font-display); font-size: clamp(16px, min(16cqh, 8cqw), 34px); line-height: 1.15; color: var(--ink-100); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.calw-next__when { display: flex; align-items: center; gap: var(--space-2); font: var(--text-data); color: var(--ink-200); white-space: nowrap; overflow: hidden; }
+.calw-next__foot { display: flex; gap: var(--space-3); font: var(--text-data); color: var(--ink-300); white-space: nowrap; overflow: hidden; }
+.calw-next__foot .is-live { color: var(--wg-accent); }
+.calw-next__loc { overflow: hidden; text-overflow: ellipsis; }
+@container wg (max-height: 110px) { .calw-next__label, .calw-next__foot { display: none; } .calw-next { gap: 4px; } }
+
+.calw-month { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 22px repeat(6, minmax(0, 1fr)); gap: 2px; padding: 0 var(--space-3) var(--space-3); }
+.calw-month__wd { display: grid; place-items: center; font: var(--text-label); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-300); }
+.calw-month__day { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 0; padding: 0; background: none; border: 0; border-radius: var(--radius-sm); color: var(--ink-100); font: var(--text-data); font-variant-numeric: tabular-nums; cursor: pointer; }
+.calw-month__day:hover { background: var(--bg-400); }
+.calw-month__day:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.calw-month__day.is-out { color: var(--ink-300); opacity: .45; }
+.calw-month__day.is-past:not(.is-today) .calw-month__num { color: var(--ink-300); }
+.calw-month__num { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; }
+.calw-month__day.is-today .calw-month__num { background: var(--wg-accent); color: var(--bg-100); font-weight: 600; }
+.calw-month__dots { position: absolute; left: 50%; bottom: max(1px, calc(50% - 19px)); transform: translateX(-50%); display: flex; gap: 2px; height: 4px; }
+.calw-month__dots > span { width: 4px; height: 4px; border-radius: 50%; }
+.calw-month.is-tight .calw-month__day { flex-direction: row; gap: 0; }
+.calw-month.is-tight .calw-month__dots { bottom: 1px; height: 3px; }
+.calw-month.is-tight .calw-month__dots > span { width: 3px; height: 3px; }
+.calw-month.is-tight .calw-month__num { height: 18px; min-width: 18px; }

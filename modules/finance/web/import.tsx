@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, PageFrame, useAiStatus, useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Checkbox, Grid, Panel, Segmented, Toggle } from "@cortex/ui";
+import { dateLocale, Badge, Button, Checkbox, Grid, Panel, Segmented, Toggle } from "@cortex/ui";
 import { useQuery } from "@tanstack/react-query";
 import { ACCOUNT_TYPES, type Account, type AccountType, type FinanceState, type ImportResult } from "../shared/types";
 import { formatMoney } from "../shared/money";
@@ -233,7 +233,7 @@ export function ImportPage({ state }: { state: FinanceState }) {
                   </select>
                   {sampleDate && (
                     <span className={sampleDate.parsed ? "fin-muted" : "settings-error"}>
-                      “{sampleDate.raw}” → {sampleDate.parsed ? new Date(`${sampleDate.parsed}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "can't read"}
+                      “{sampleDate.raw}” → {sampleDate.parsed ? new Date(`${sampleDate.parsed}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" }) : "can't read"}
                     </span>
                   )}
                 </div>

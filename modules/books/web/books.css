@@ -110,3 +110,63 @@
 /* Small thumbnails without a cover just show the blank. */
 .bk-reading__cover .bk-cover__blank { display: none; }
 .bk-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: calc(var(--space-6) * -0.5); }
+.bk-toolbar__end { margin-left: auto; }
+
+/* ---------- settings: spine palettes ---------- */
+.bk-palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3); }
+.bk-palette {
+  display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); min-width: 0;
+  background: var(--bg-200); border: 1px solid var(--line-100); border-radius: var(--radius-md);
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--dur-1, .12s) var(--ease-out, ease), background-color var(--dur-1, .12s) var(--ease-out, ease);
+}
+.bk-palette:hover:not(:disabled) { border-color: var(--line-300); }
+.bk-palette[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.bk-palette:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.bk-palette:disabled { cursor: default; opacity: .6; }
+.bk-palette__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bk-palette__name { font-size: 13px; font-weight: 500; }
+.bk-palette__hint { color: var(--ink-300); font: var(--text-body-sm); }
+.bk-swatch-shelf {
+  display: flex; align-items: flex-end; gap: 2px; height: 86px; padding: 0 var(--space-2) 4px; overflow: hidden;
+  border-bottom: 3px solid var(--line-300);
+}
+.bk-swatch-spine {
+  --spine: var(--bg-400);
+  --spine-ink: var(--ink-100);
+  flex: none; display: flex; justify-content: center; padding-top: 8px;
+  background: var(--spine); border: 1px solid color-mix(in oklab, var(--spine) 75%, #000); border-radius: 2px 2px 1px 1px;
+}
+@supports (color: oklch(from red l c h)) {
+  .bk-swatch-spine { --spine-ink: oklch(from var(--spine) clamp(0, (0.68 - l) * 1000, 1) 0 0); }
+}
+/* A title line in the spine's text colour, to judge contrast at a glance. */
+.bk-swatch-spine i { display: block; width: 2px; height: 55%; background: var(--spine-ink); border-radius: 1px; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .bk-palette { transition: none; } }
+
+/* ---------- polish ---------- */
+.bk-cover { border-radius: var(--radius-md); }
+.bk-card__hit .bk-cover { transition: transform var(--dur-2, .2s) var(--ease-out, ease), border-color var(--dur-1, .12s) var(--ease-out, ease); }
+.bk-card__hit:hover .bk-cover, .bk-card__hit:focus-visible .bk-cover { transform: translateY(-3px); }
+.bk-card__hit:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.bk-subject { border-radius: var(--radius-sm); transition: border-color var(--dur-1, .12s) var(--ease-out, ease), color var(--dur-1, .12s) var(--ease-out, ease); }
+@media (min-width: 641px) { .bk-detail__cover { position: sticky; top: var(--space-6); } }
+/* Spines: shading across the curve of a bound spine, and a plank to stand on. */
+.bk-spine {
+  background-image: linear-gradient(90deg, rgb(0 0 0 / 0.22), transparent 22%, rgb(255 255 255 / 0.08) 50%, transparent 78%, rgb(0 0 0 / 0.22));
+  transition: transform var(--dur-2, .2s) var(--ease-out, ease);
+}
+.bk-spine:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.bk-shelf {
+  background-image: repeating-linear-gradient(to bottom,
+    transparent 0 calc(var(--slot) - 10px),
+    color-mix(in oklab, var(--line-300) 80%, var(--ink-100)) calc(var(--slot) - 10px) calc(var(--slot) - 9px),
+    var(--line-300) calc(var(--slot) - 9px) calc(var(--slot) - 4px),
+    color-mix(in oklab, var(--line-300) 60%, var(--bg-000)) calc(var(--slot) - 4px) calc(var(--slot) - 2px),
+    transparent calc(var(--slot) - 2px) var(--slot));
+  border-radius: var(--radius-xs);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bk-card__hit .bk-cover, .bk-subject { transition: none; }
+  .bk-card__hit:hover .bk-cover { transform: none; }
+}
