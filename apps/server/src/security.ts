@@ -157,6 +157,30 @@ export function securityHeaders(csp: string): MiddlewareHandler {
   };
 }
 
+// ------------------------------------------------------------ https only
+
+/**
+ * On the public address (CORTEX_URL is https), plain http is never served:
+ * reads are sent to https and writes refused, so a password is never typed
+ * into a page that came over http. HSTS keeps the browser on https after
+ * that. Cloudflare sets X-Forwarded-Proto to the visitor's scheme. Other
+ * hosts (http://<LAN IP>:8080) are left alone.
+ */
+export function httpsOnly(): MiddlewareHandler {
+  const pub = config.publicUrl ? new URL(config.publicUrl) : null;
+  if (!pub || pub.protocol !== "https:") return async (_c, next) => next();
+  return async (c, next) => {
+    if ((c.req.header("host") ?? "").toLowerCase() !== pub.host.toLowerCase()) return next();
+    if ((c.req.header("x-forwarded-proto") ?? "").toLowerCase() === "http") {
+      const url = new URL(c.req.url);
+      if (c.req.method === "GET" || c.req.method === "HEAD") return c.redirect(`${pub.origin}${url.pathname}${url.search}`, 301);
+      return c.json({ error: "Use https" }, 403);
+    }
+    await next();
+    c.res.headers.set("strict-transport-security", "max-age=31536000");
+  };
+}
+
 // ------------------------------------------------------------ CSRF guard
 
 /**

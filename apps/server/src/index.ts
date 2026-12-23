@@ -18,7 +18,7 @@ import { SERVER_MODULES } from "./modules";
 import { settingsRouter } from "./settings";
 import { startTrashPurge, trashMiddleware, trashRouter } from "./trash";
 import { demoRouter, startDemoReset } from "./demo";
-import { checkDemoOutbound, contentSecurityPolicy, inlineScriptHashes, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders } from "./security";
+import { checkDemoOutbound, contentSecurityPolicy, inlineScriptHashes, httpsOnly, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders } from "./security";
 
 const { db, dialect } = createDb();
 const headersFor = (headers: Record<string, string>, body?: Buffer) => ({ "user-agent": "Cortex", ...headers, ...(body ? { "content-length": String(body.length) } : {}) });
@@ -85,6 +85,7 @@ const indexHtml = config.webDist ? readFileSync(join(config.webDist, "index.html
 
 // ---- every response: security headers (CSP on HTML), no stack traces ----
 app.use("*", securityHeaders(contentSecurityPolicy(inlineScriptHashes(indexHtml))));
+app.use("*", httpsOnly());
 app.onError((err, c) => {
   console.error(`[error] ${c.req.method} ${c.req.path}:`, err);
   return c.json({ error: "Something went wrong" }, 500);
