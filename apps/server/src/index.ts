@@ -23,6 +23,7 @@ import { onRateLimited, tokenGate } from "./api/gate";
 import { coreOps, testOps } from "./api/core-ops";
 import { buildRegistry } from "./api/registry";
 import { indexHandler, restRouter } from "./api/rest";
+import { mcpRouter } from "./api/mcp";
 import { logRateLimited, pruneActivity } from "./api/activity";
 import { checkDemoOutbound, currentPolicy, contentSecurityPolicy, inlineScriptHashes, httpsOnly, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders, withStricterPolicy } from "./security";
 
@@ -160,6 +161,7 @@ for (const path of ["/api/v1", "/api/v1/*", "/api/mcp"]) {
 const registry = buildRegistry(SERVER_MODULES, [...coreOps(ctx, SERVER_MODULES), ...(process.env.NODE_ENV === "test" ? testOps() : [])]);
 onRateLimited((c, row, ip) => logRateLimited(db, { userId: row.userId, tokenId: row.id, via: c.req.path === "/api/mcp" ? "mcp" : "rest", op: "-", ip }));
 const apiUrl = (c?: { req: { url: string } }) => config.publicUrl ?? (c ? new URL(c.req.url).origin : `http://localhost:${config.port}`);
+app.route("/api/mcp", mcpRouter(ctx, registry, SERVER_MODULES) as any);
 app.get("/api/v1/", indexHandler(registry) as any);
 app.route("/api/v1", restRouter(ctx, registry, SERVER_MODULES, () => apiUrl()) as any);
 

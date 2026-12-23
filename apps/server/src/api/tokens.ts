@@ -72,8 +72,13 @@ export async function findByToken(db: Kysely<any>, token: string): Promise<Token
   return r ? toTokenRow(r) : null;
 }
 
+/** The name an MCP client reports when it connects ("seen as Muse"). */
+export async function recordClient(db: Kysely<any>, tokenId: string, name: string): Promise<void> {
+  await db.updateTable("api_tokens").set({ client_name: name.slice(0, 80) }).where("id", "=", tokenId).execute();
+}
+
 /** Counts a request; the last-used time and address are written at most once a minute. */
-export async function touch(db: Kysely<any>, row: TokenRow, ip: string, clientName?: string): Promise<void> {
+export async function touch(db: Kysely<any>, row: TokenRow, ip: string): Promise<void> {
   const now = new Date();
   const set: Record<string, unknown> = {};
   const stale = !row.lastUsedAt || now.getTime() - Date.parse(row.lastUsedAt) > 60_000 || row.lastIp !== ip;
@@ -81,7 +86,6 @@ export async function touch(db: Kysely<any>, row: TokenRow, ip: string, clientNa
     set.last_used_at = now.toISOString();
     set.last_ip = ip.slice(0, 64);
   }
-  if (clientName) set.client_name = clientName.slice(0, 80);
   await db
     .updateTable("api_tokens")
     .set((eb: any) => ({ ...set, request_count: eb("request_count", "+", 1) }))
