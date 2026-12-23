@@ -43,7 +43,7 @@ export function ProjectPage({ id }: { id: string }) {
   if (!p)
     return (
       <PageFrame crumbs={[{ label: "Projects", to: BASE }, "Not found"]}>
-        <EmptyState icon="kanban" title="This project isn't here" actions={<Button onClick={() => navigate(BASE)}>All projects</Button>}>
+        <EmptyState icon="package" title="This project isn't here" actions={<Button onClick={() => navigate(BASE)}>All projects</Button>}>
           It may have been deleted. Deleted projects stay in Settings → Trash for 30 days.
         </EmptyState>
       </PageFrame>

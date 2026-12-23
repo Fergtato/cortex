@@ -606,6 +606,38 @@ its last commit if you need to look something up.
   live here (`modules/watchlist/web/connections.tsx`), and Music's Lidarr
   (`modules/music/web/connection.tsx`);
   `/watchlist/media-servers` redirects.
+- **API** (`apps/server/src/api/`, Settings → API): personal access tokens
+  for agents and other apps. Each module lists its operations in
+  `server/api.ts` with `defineOp` (`packages/core/src/server/api.ts`: id,
+  app, access read/write/delete, method, path, zod input, `run`, `summary`
+  for the log, optional `versions`), registered as `CortexServerModule.api`.
+  One list is published three ways: REST `/api/v1/…`, MCP (streamable HTTP)
+  `/api/mcp`, and OpenAPI `/api/v1/openapi.json`. **A new route is not
+  reachable by tokens until an operation is written for it.** Operations
+  call the module's own routes in-process as the owner (`call.module`,
+  paths relative to the module) or its service; ids come from the token's
+  row, never the input. `gate.ts` is the door: bearer only (cookies never
+  work there, tokens never work on `/api/*`), re-reads the token and owner
+  on every call (off, revoked, expired or banned stops the next call),
+  per-token rate limit, https when `CORTEX_URL` is https, demo accounts
+  refused. Token calls run with private networks denied, even for admins.
+  Two narrow escapes: `ctx.savedConnection(fn)` keeps the owner's own
+  policy for addresses the owner saved or the operator set (Seerr, Lidarr,
+  Open Library, Open Food Facts, Deezer), never for an address in the
+  input; `ctx.publicOnly(fn)` forces deny inside jobs that would otherwise
+  take the owner's policy (Bookmarks' local copies). Work resumed later keeps
+  it: a Flows wait stores `ctx.privateDenied()` and resumes under `publicOnly`.
+  Off limits whatever the
+  permissions: admin, users, account, Settings, connections and their
+  credentials, AI keys, other tokens (`/api/tokens` is session only),
+  backup, emptying or restoring Trash, raw `/sync` endpoints, Flows writes,
+  step settings and webhook addresses, widget config. Deletes need the
+  token's Allow deleting tick and go to Trash; content-replacing edits
+  declare `versions` so the earlier version goes to Trash as "Earlier
+  version of …". Search returns only apps the token can read. Activity
+  (`api_activity`) keeps a summary, never bodies, for 30 days. Tests: one
+  `test/<app>-api.test.ts` per app with `insertToken` (`test/db.ts`); fakes
+  on 127.0.0.1 prove the private-network rules.
 - **Trash.** Deleting copies the removed rows into one `trash` row per
   request: module code calls `trash({ module, kind, title, rows })` with
   rows read by `rowsWhere` *before* deleting (include children: subtasks,

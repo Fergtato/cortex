@@ -26,6 +26,8 @@ export interface UserSettings {
   disabledModules: string[];
   /** Clock times: follow the locale, or force 12- or 24-hour. */
   timeFormat?: "auto" | "12" | "24";
+  /** IANA time zone, for "today" in API calls (Settings → API). The server falls back to its own. */
+  timeZone?: string;
   /** Date order: day first (default) or month first. */
   dateOrder?: "dmy" | "mdy";
   /** App rail order as module ids. Apps missing from it (newly added) follow in registry order. */

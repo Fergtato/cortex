@@ -1,3 +1,4 @@
+import { financeApi } from "./api";
 import { Hono } from "hono";
 import { sql, type Kysely } from "kysely";
 import { z } from "zod";
@@ -1043,4 +1044,4 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   ].slice(0, limit);
 }
 
-export const financeServer: CortexServerModule = { id: "finance", migrations, routes, search, agenda };
+export const financeServer: CortexServerModule = { id: "finance", migrations, routes, search, agenda, api: financeApi };

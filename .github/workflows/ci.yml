@@ -26,5 +26,6 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
+      - run: npm test -w @cortex/server
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high

@@ -140,9 +140,12 @@ export async function seerrOnWatchlisted(ctx: ServerContext, uid: string, type: 
   try {
     const c = await seerrCreds(ctx, uid);
     if (!c?.autoRequest || (await isDemoUser(ctx, uid))) return;
-    const state = await cachedSeerrStatus(ctx, uid, c, type, id, true);
-    if (state !== "none") return;
-    await seerrRequest(ctx, c, type, id, c.tvSeasons);
+    // The owner's own network rules: an API token's stricter ones would block a LAN Seerr.
+    await ctx.savedConnection(async () => {
+      const state = await cachedSeerrStatus(ctx, uid, c, type, id, true);
+      if (state !== "none") return;
+      await seerrRequest(ctx, c, type, id, c.tvSeasons);
+    });
     seerrCache.delete(seerrKey(uid, type, id));
     await writeRow(ctx, uid, "seerr", { last_error: null });
   } catch (e) {

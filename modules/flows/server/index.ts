@@ -1,3 +1,4 @@
+import { flowsApi } from "./api";
 import { createHash, randomBytes } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { sql, type Kysely } from "kysely";
@@ -417,6 +418,7 @@ async function automationWatchers(ctx: ServerContext, type: string): Promise<str
 
 export const flowsServer: CortexServerModule = {
   id: "flows",
+  api: flowsApi,
   migrations,
   routes,
   hooks,

@@ -29,7 +29,7 @@ export function ProjectsSidebar({ subpath }: ModuleViewProps) {
         sections={[
           {
             items: [
-              { id: "/", label: "All projects", icon: "kanban", count: s.projects.length || undefined },
+              { id: "/", label: "All projects", icon: "package", count: s.projects.length || undefined },
               ...(overdue ? [{ id: "?overdue=1", label: "Overdue", icon: "clock" as const, count: overdue }] : []),
             ],
           },

@@ -246,7 +246,8 @@ export function createEngine(ctx: ServerContext) {
                 run_id: env.runId,
                 flow_id: env.flowId,
                 due_at: until,
-                data: JSON.stringify({ queue: rest, state: { ...state, unhandled: null }, depth: env.depth, chain: env.chain }),
+                // A run started with private addresses denied (an API token) keeps that after the wait.
+                data: JSON.stringify({ queue: rest, state: { ...state, unhandled: null }, depth: env.depth, chain: env.chain, deny: ctx.privateDenied() }),
                 created_at: now(),
               })
               .execute();
@@ -413,7 +414,7 @@ export function createEngine(ctx: ServerContext) {
       const row = (await u.selectFrom(T.flows).selectAll().where("id", "=", p.flow_id).executeTakeFirst()) as FlowRow | undefined;
       if (!run) continue;
       const steps = parseJson<StepLog[]>(run.steps, []);
-      const saved = parseJson<{ queue: QueueItem[]; state: WalkState; depth: number; chain: string[] }>(p.data, { queue: [], state: { vars: { trigger: {}, now: {}, step: {} }, joins: {}, fired: [], count: 0, unhandled: null }, depth: 0, chain: [] });
+      const saved = parseJson<{ queue: QueueItem[]; state: WalkState; depth: number; chain: string[]; deny?: boolean }>(p.data, { queue: [], state: { vars: { trigger: {}, now: {}, step: {} }, joins: {}, fired: [], count: 0, unhandled: null }, depth: 0, chain: [] });
       const state: WalkState = { ...saved.state, unhandled: run.error ?? null };
       if (!row || !num(row.enabled)) {
         state.unhandled ??= row ? "The flow was turned off while waiting." : "The flow was deleted while waiting.";
@@ -424,7 +425,8 @@ export function createEngine(ctx: ServerContext) {
       } else {
         const env: Env = { userId: p.user_id, flowId: row.id, runId: run.id, tz: row.tz, graph: parseJson<FlowGraph>(row.graph, { nodes: [], edges: [] }), depth: saved.depth, chain: saved.chain, dry: false };
         try {
-          await walk(env, state, saved.queue, steps);
+          const go = () => walk(env, state, saved.queue, steps);
+          await (saved.deny ? ctx.publicOnly(go) : go());
         } catch (err) {
           state.unhandled ??= (err as Error)?.message || "The run failed.";
         }

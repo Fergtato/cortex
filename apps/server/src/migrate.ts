@@ -1,3 +1,4 @@
+import { apiMigration } from "./api/tokens";
 import type { Kysely } from "kysely";
 import { Migrator, type Migration } from "kysely/migration";
 import type { CortexServerModule } from "@cortex/core/server";
@@ -51,6 +52,7 @@ const coreMigrations: Record<string, Migration> = {
   "0003_ai": aiMigration,
   "0004_trash": trashMigration,
   "0005_automation": automationMigration,
+  "0006_api": apiMigration,
 };
 
 /** Runs core migrations, then each module's (prefixed `<module>_`) in registry order. */

@@ -10,8 +10,9 @@ import { downloadVideo, findTools, VideoError } from "./ytdlp";
  * Local copies run in the background, one at a time per person (two video
  * downloads at once across the server). The queue is the database: an item
  * with copy_status "queued" waits its turn, so a restart picks up where it
- * left off. Each job runs inside ctx.asUser, so the person's network policy
- * and demo limits apply to everything it fetches.
+ * left off. Each job runs inside ctx.asUser (the person's demo limits) and
+ * ctx.publicOnly: copies fetch public addresses only, for everyone, like
+ * yt-dlp's proxy.
  */
 
 const PAGE_IMAGES = 40;
@@ -39,7 +40,8 @@ export function createCopier(ctx: ServerContext) {
       for (let guard = 0; guard < 1000; guard++) {
         const next: any = await forUser(ctx.db, uid).selectFrom(T.items).select(["id"]).where("copy_status", "=", "queued").orderBy("copy_at").executeTakeFirst();
         if (!next) break;
-        await ctx.asUser(uid, () => runOne(uid, next.id));
+        // Public addresses only, for everyone: a page or picture address comes from a site, not the person.
+        await ctx.asUser(uid, () => ctx.publicOnly(() => runOne(uid, next.id)));
       }
     } catch (e) {
       console.error("[bookmarks] copy queue:", e);

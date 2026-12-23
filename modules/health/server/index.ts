@@ -1,3 +1,4 @@
+import { healthApi } from "./api";
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -355,6 +356,7 @@ const MEAL_OPTIONS = MEALS.map((m) => ({ value: m.id, label: m.label }));
 
 export const healthServer: CortexServerModule = {
   id: "health",
+  api: healthApi,
   migrations,
   routes,
   agenda: (ctx, userId, range) => svc.agenda(ctx.db, userId, range),

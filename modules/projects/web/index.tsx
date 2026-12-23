@@ -29,7 +29,7 @@ const widgets: WidgetDef[] = [
     label: "Projects",
     description: "Projects you're planning or building, nearest deadline first.",
     keywords: ["projects", "deadline", "stage", "kanban", "progress"],
-    icon: "kanban",
+    icon: "package",
     defaultSize: { w: 4, h: 3 },
     minSize: { w: 2, h: 2 },
     preview: "list",
@@ -87,7 +87,7 @@ const backup: ModuleBackup = {
 export const projectsModule: CortexModule = {
   id: "projects",
   name: "Projects",
-  icon: "kanban",
+  icon: "package",
   Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),
   Page: withSuspense<ModuleViewProps>(LazyPage, <PageFrame crumbs={["Projects"]} />),
   widgets,

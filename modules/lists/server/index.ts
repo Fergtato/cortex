@@ -1,3 +1,4 @@
+import { listsApi } from "./api";
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -252,6 +253,7 @@ function routes(ctx: ServerContext) {
 
 export const listsServer: CortexServerModule = {
   id: "lists",
+  api: listsApi,
   migrations,
   routes,
   agenda: (ctx, userId, range) => listsService(ctx.db, userId).agenda(range),

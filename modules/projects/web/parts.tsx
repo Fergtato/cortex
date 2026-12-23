@@ -63,7 +63,7 @@ export function DueChip({ project }: { project: Project }) {
 export function HeroPicture({ project, category, className }: { project: Project; category?: Category; className?: string }) {
   return (
     <span className={`pj-hero ${className ?? ""}`} style={{ ["--pj-cat" as string]: colourVar(category?.colour) }}>
-      {project.hero ? <StoredImg src={project.hero} alt="" loading="lazy" /> : <span className="pj-hero__blank" aria-hidden><Icon name="kanban" size={22} /></span>}
+      {project.hero ? <StoredImg src={project.hero} alt="" loading="lazy" /> : <span className="pj-hero__blank" aria-hidden><Icon name="package" size={22} /></span>}
     </span>
   );
 }

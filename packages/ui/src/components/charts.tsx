@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { fitLabel } from "./fitLabel";
 
 /*
  * Charts for every module, built to the dataviz rules: single series in
@@ -84,11 +85,16 @@ export function BarChart({ bars, format, formatTick, height = 200, label }: { ba
             return (
               <g key={b.key}>
                 <path className={`cx-chart__bar${b.highlight ? " is-highlight" : ""}${hover === i ? " is-hover" : ""}`} d={roundedTop(cx - barW / 2, y(b.value), barW, h)} />
-                {b.highlight && b.value > 0 && (
-                  <text className="cx-chart__value" x={cx} y={y(b.value) - 6} textAnchor="middle">
-                    {format(b.value)}
-                  </text>
-                )}
+                {b.highlight && b.value > 0 && (() => {
+                  // Kept inside the chart: centred on the bar, or pinned to the edge it would cross.
+                  const text = format(b.value);
+                  const at = fitLabel(cx, text.length * 7.5, padL, width);
+                  return (
+                    <text className="cx-chart__value" x={at.x} y={y(b.value) - 6} textAnchor={at.anchor}>
+                      {text}
+                    </text>
+                  );
+                })()}
                 {(b.highlight || (bars.length - 1 - i) % labelEvery === 0) && (
                   <text className={`cx-chart__tick${b.highlight ? " is-strong" : ""}`} x={cx} y={height - 6} textAnchor="middle">
                     {b.label}

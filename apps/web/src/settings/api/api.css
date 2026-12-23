@@ -1,0 +1,42 @@
+/* Settings → API (lazy chunk). */
+.api-label { font: var(--text-label); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-300); }
+.api-field { display: flex; flex-direction: column; gap: 6px; min-width: 180px; }
+.api-limits { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.api-h { margin: 0 0 var(--space-2); font: var(--text-body); font-weight: 600; color: var(--ink-100); }
+.api-hint { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-300); }
+.api-dim { color: var(--ink-300); }
+.api-num { text-align: right; font-variant-numeric: tabular-nums; }
+.api-big { font: var(--text-body); color: var(--ink-100); }
+.api-more { display: flex; justify-content: center; padding: var(--space-3); }
+.api-filter { width: auto; min-width: 110px; }
+
+.api-table { width: 100%; border-collapse: collapse; font: var(--text-body-sm); }
+.api-table th { text-align: left; padding: var(--space-2) var(--space-4); font: var(--text-label); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-300); border-bottom: 1px solid var(--line-200); }
+.api-table td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line-100); vertical-align: top; color: var(--ink-100); }
+.api-table tbody tr:last-child td { border-bottom: 0; }
+.api-table tbody tr { cursor: pointer; }
+.api-table tbody tr:hover td { background: var(--fill-hover); }
+.api-table a { color: var(--ink-100); text-decoration: none; font-weight: 600; }
+.api-table a:hover { text-decoration: underline; }
+.api-table a:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
+.api-table--log tbody tr { cursor: default; }
+.api-table--log code { font-family: var(--font-mono); font-size: 12px; color: var(--ink-200); }
+.api-table th.api-num { text-align: right; }
+
+.api-scopes { display: flex; flex-direction: column; gap: var(--space-2); }
+.api-scopes__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.api-scopes__rows { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line-200); border-radius: var(--radius-sm); }
+.api-scopes__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 6px var(--space-3); font: var(--text-body-sm); color: var(--ink-100); }
+.api-scopes__row + .api-scopes__row { border-top: 1px solid var(--line-100); }
+
+.api-connect { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-5); }
+.api-connect section { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.api-connect code { font-family: var(--font-mono); font-size: 12px; color: var(--ink-200); word-break: break-all; }
+.api-copy { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--line-200); border-radius: var(--radius-sm); background: var(--bg-100); }
+.api-copy__text { flex: 1; min-width: 0; margin: 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: var(--ink-100); overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
+
+@media (max-width: 639px) {
+  .api-table th:nth-child(2), .api-table td:nth-child(2), .api-table th:nth-child(3), .api-table td:nth-child(3) { display: none; }
+  .api-table--log th:nth-child(2), .api-table--log td:nth-child(2) { display: table-cell; }
+  .api-scopes__row { flex-direction: column; align-items: flex-start; }
+}

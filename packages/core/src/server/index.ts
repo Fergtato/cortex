@@ -3,6 +3,9 @@ import { sql, type Kysely } from "kysely";
 import type { Migration } from "kysely/migration";
 
 export * from "../shared";
+export * from "./api";
+export * from "./markdown";
+import type { ApiOperation } from "./api";
 import type { AgendaItem, AgendaRange, SearchHit } from "../shared";
 import type { AutomationActionDef, AutomationCatalog, EventBus, TriggerDef } from "./automation";
 
@@ -48,6 +51,17 @@ export interface ServerContext {
    * automatically; a job that fetches a URL someone gave must use it.
    */
   asUser: <T>(userId: string, fn: () => Promise<T>) => Promise<T>;
+  /**
+   * Runs work under the current person's own network policy. Only for clients
+   * whose address the caller can't choose: one from that person's saved row
+   * (Seerr, Lidarr) or a catalogue base the operator set (Open Library), so
+   * an API token's stricter policy doesn't block them.
+   */
+  savedConnection: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** Runs work that may fetch public addresses only, whoever the person is (Bookmarks' local copies). */
+  publicOnly: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** True when the current work runs with private addresses denied (an API token, or someone who isn't an admin). Work resumed later should keep it. */
+  privateDenied: () => boolean;
   /** Things that happened, for Flows (see `automation.ts`). Emit after the write succeeds. */
   events: EventBus;
   /** Every module's triggers and actions (Flows reads this; other modules rarely need it). */
@@ -148,6 +162,8 @@ export interface CortexServerModule {
    * bodies are capped at 64 KB and each address is rate-limited.
    */
   hooks?: (ctx: ServerContext) => Hono;
+  /** Operations published to API tokens (REST, MCP, OpenAPI). */
+  api?: ApiOperation[];
   /** Called once at boot after migrations (subscriptions to `ctx.events`). Returns an optional stop function. */
   start?: (ctx: ServerContext) => void | (() => void);
 }

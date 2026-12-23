@@ -1,3 +1,4 @@
+import { projectsApi } from "./api";
 import { Hono } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -307,9 +308,9 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
     const inDesc = d.description?.toLowerCase().includes(ql);
     if (!named && !tag && !inDesc) continue;
     const snippet = named ? stageLabel(r.stage) : tag ? `Tag: ${tag}` : snippetOf(d.description ?? "", q);
-    hits.push({ source: "projects", id: r.id, title: r.name, snippet, href: `/projects/p/${r.id}`, icon: "kanban", score: named ? (r.name.toLowerCase().startsWith(ql) ? 3 : 2) : 1 });
+    hits.push({ source: "projects", id: r.id, title: r.name, snippet, href: `/projects/p/${r.id}`, icon: "package", score: named ? (r.name.toLowerCase().startsWith(ql) ? 3 : 2) : 1 });
   }
   return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
 }
 
-export const projectsServer: CortexServerModule = { id: "projects", migrations, routes, agenda, search };
+export const projectsServer: CortexServerModule = { id: "projects", migrations, routes, agenda, search, api: projectsApi };

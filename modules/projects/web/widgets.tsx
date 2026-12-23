@@ -24,7 +24,7 @@ export function ActiveProjectsWidget(_: WidgetProps) {
       <div className="pjw">
         <WidgetHeader title="Projects" to={BASE} />
         <WidgetEmpty
-          icon="kanban"
+          icon="package"
           title="Nothing under way"
           hint="Projects you're planning or building show here."
           action={

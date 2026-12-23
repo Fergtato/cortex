@@ -1,16 +1,13 @@
+import { outfitsApi } from "./api";
 import { Hono } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { forUser, newId, rowsWhere, textMatch, trash, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type SearchHit, type ServerContext } from "@cortex/core/server";
+import { IDS, itemData, outfitData, planInput, tripInput, wearInput } from "./schema";
 import {
-  ARCHIVE_REASONS,
   blankItem,
   blankOutfit,
-  CATEGORY_IDS,
-  COLOUR_IDS,
   LAUNDRY,
-  SEASON_IDS,
-  STATUSES,
   type Item,
   type ItemData,
   type Outfit,
@@ -31,54 +28,6 @@ const T = { items: "outfits_items", outfits: "outfits_outfits", wears: "outfits_
 
 const now = () => new Date().toISOString();
 const num = (v: unknown) => Number(v ?? 0);
-const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const OPT_DATE = z.union([DATE, z.literal("")]);
-const ID = z.string().min(1).max(64);
-const IDS = z.array(ID).max(500);
-const PHOTO = z.string().max(300).regex(/^(cortex-file:[\w-]+)?$/);
-const TAGS = z.array(z.string().trim().toLowerCase().min(1).max(40)).max(40);
-const SHORT = z.string().trim().max(200);
-const LONG = z.string().max(10_000);
-
-const itemData = z.object({
-  name: z.string().trim().min(1, "Give it a name").max(200),
-  category: z.enum(CATEGORY_IDS),
-  kind: SHORT,
-  brand: SHORT,
-  size: z.string().trim().max(40),
-  colours: z.array(z.enum(COLOUR_IDS)).max(6),
-  materials: SHORT,
-  photo: PHOTO,
-  purchaseDate: OPT_DATE,
-  price: z.number().int().min(0).max(1e10).nullable(),
-  currency: z.string().regex(/^[A-Z]{3}$/),
-  store: SHORT,
-  link: z.string().trim().max(2000).regex(/^(https?:\/\/\S+)?$/i, "The link should start with http:// or https://"),
-  seasons: z.array(z.enum(SEASON_IDS)).max(4),
-  tags: TAGS,
-  care: z.string().max(2000),
-  notes: LONG,
-  status: z.enum(STATUSES),
-  archivedReason: z.union([z.enum(ARCHIVE_REASONS.map((r) => r.id) as [string, ...string[]]), z.literal("")]),
-  archivedAt: OPT_DATE,
-  laundry: z.enum(LAUNDRY.map((l) => l.id) as [string, ...string[]]),
-});
-
-const outfitData = z.object({
-  name: z.string().trim().min(1, "Give the outfit a name").max(200),
-  itemIds: IDS,
-  photo: PHOTO,
-  tags: TAGS,
-  seasons: z.array(z.enum(SEASON_IDS)).max(4),
-  notes: LONG,
-});
-
-const wearInput = z.object({ date: DATE, outfitId: ID.nullable().default(null), itemIds: IDS.default([]), note: z.string().max(500).default("") });
-const planInput = z.object({ date: DATE, outfitId: ID.nullable().default(null), note: z.string().max(500).default("") });
-const tripInput = z
-  .object({ name: z.string().trim().min(1, "Give the trip a name").max(200), start: DATE, end: DATE, outfitIds: IDS.default([]), itemIds: IDS.default([]), packed: IDS.default([]), notes: LONG.default("") })
-  .refine((t) => t.end >= t.start, { message: "The trip ends before it starts" });
-
 const migrations = {
   "0001_init": {
     async up(db: Kysely<any>) {
@@ -442,4 +391,4 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
 }
 
-export const outfitsServer: CortexServerModule = { id: "outfits", migrations, routes, agenda, search };
+export const outfitsServer: CortexServerModule = { id: "outfits", migrations, routes, agenda, search, api: outfitsApi };
