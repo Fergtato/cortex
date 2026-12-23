@@ -436,6 +436,9 @@ its last commit if you need to look something up.
   yt-dlp (`server/ytdlp.ts`): `execFile`, no shell, fixed args,
   `--ignore-config`, no cookies/plugins/cache, `--use-extractors` limited
   to the site's (the `VIDEO_HOSTS` allowlist; never the generic extractor),
+  all its traffic through `ctx.publicProxy()` (`apps/server/src/egress.ts`:
+  a loopback proxy with a random password, public addresses on 80/443 only,
+  for everyone; sites can name any media host) and `--downloader native`,
   ≤720 on the short side (`-S vcodec:h264,res:720…`: portrait videos
   are 1280 tall, and TikTok's 720p is H.265, which browsers can't all
   play), size cap and timeout from `VIDEO_DOWNLOAD_MAX_MB` (300) /

@@ -78,7 +78,7 @@ export { isPrivateAddress };
  * so the address that is checked is the one connected to (no DNS-rebinding
  * window between a check and the request).
  */
-function guardedLookup(
+export function guardedLookup(
   hostname: string,
   options: { all?: boolean },
   cb: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void,

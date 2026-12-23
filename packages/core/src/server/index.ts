@@ -31,6 +31,11 @@ export interface ServerContext {
   outbound: (url: string, headers?: Record<string, string>, init?: OutboundInit) => Promise<OutboundResponse>;
   /** Like `outbound`, but resolves when headers arrive and yields the body as it streams (AI replies). */
   outboundStream: (url: string, headers?: Record<string, string>, init?: OutboundInit) => Promise<OutboundStream>;
+  /**
+   * A loopback http(s) proxy URL for programs Cortex runs (yt-dlp): it reaches
+   * public addresses on ports 80 and 443 only, whoever is asking.
+   */
+  publicProxy: () => Promise<string>;
   /** The person's connected AI (Settings → AI). Prompts live in module servers; never call a provider directly. */
   ai: AiService;
   /** Stores a file for a user (same storage as uploads) and returns its id, for a `cortex-file:<id>` ref. */

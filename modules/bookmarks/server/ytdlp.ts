@@ -10,8 +10,10 @@ import { videoHost } from "../shared/types";
  * is locked down:
  * - only links on a fixed list of public video sites (`VIDEO_HOSTS`), and
  *   only those sites' extractors (`--use-extractors`): the generic
- *   extractor never runs, so yt-dlp can't be pointed at an arbitrary page
- *   or a private address;
+ *   extractor never runs, so yt-dlp can't be pointed at an arbitrary page;
+ * - every request it makes goes through `ctx.publicProxy()` (public
+ *   addresses, ports 80/443), because a site can still name any media
+ *   address (a Bluesky author chooses their own media host);
  * - `execFile` with a fixed argument list (no shell), the URL after `--`;
  * - no config files, plugins, cookies, cache or exec hooks; a clean
  *   environment whose HOME is the job's own temp dir;
@@ -105,7 +107,7 @@ export interface Downloaded {
  * Downloads one video into memory (then the caller stores it with
  * ctx.files.save). `onProgress` gets 0–1 when the size is known.
  */
-export async function downloadVideo(url: string, onProgress: (share: number | null) => void, signal?: AbortSignal): Promise<Downloaded> {
+export async function downloadVideo(url: string, proxy: string, onProgress: (share: number | null) => void, signal?: AbortSignal): Promise<Downloaded> {
   const t = await findTools();
   if (!t.ytdlp) throw new VideoError("Video downloads aren't set up on this server.");
   const site = videoHost(url);
@@ -127,6 +129,12 @@ export async function downloadVideo(url: string, onProgress: (share: number | nu
     "--no-cookies",
     ...(has("--no-cookies-from-browser") ? ["--no-cookies-from-browser"] : []),
     ...(has("--no-exec") ? ["--no-exec"] : []),
+    // Every request yt-dlp makes goes through Cortex's public-only proxy: a site
+    // can name any media address, and yt-dlp's own requests skip ctx.outbound.
+    "--proxy",
+    proxy,
+    // Its own downloader for every protocol, so ffmpeg never fetches anything.
+    ...(has("--downloader") ? ["--downloader", "native"] : []),
     "--use-extractors",
     site.extractors.join(","),
     "--no-playlist",

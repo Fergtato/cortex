@@ -89,7 +89,7 @@ export function createCopier(ctx: ServerContext) {
     const release = await videoSlot();
     try {
       let last = 0;
-      const video = await downloadVideo(r.url, (share) => {
+      const video = await downloadVideo(r.url, await ctx.publicProxy(), (share) => {
         const t = Date.now();
         if (share === null || t - last < 1000) return;
         last = t;

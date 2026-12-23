@@ -18,6 +18,7 @@ import { SERVER_MODULES } from "./modules";
 import { settingsRouter } from "./settings";
 import { startTrashPurge, trashMiddleware, trashRouter } from "./trash";
 import { demoRouter, startDemoReset } from "./demo";
+import { publicProxyUrl } from "./egress";
 import { checkDemoOutbound, contentSecurityPolicy, inlineScriptHashes, httpsOnly, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders } from "./security";
 
 const { db, dialect } = createDb();
@@ -50,6 +51,7 @@ const ctx: ServerContext = {
   secrets: { encrypt: encryptToken, decrypt: decryptToken },
   outbound,
   outboundStream,
+  publicProxy: publicProxyUrl,
   ai: createAiService(db, aiTransport),
   files: { save: (uid, data, name, type) => saveUserFile(db, config.dataDir, uid, data, name, type) },
   // A module whose agenda fails is left out rather than breaking Calendar.
