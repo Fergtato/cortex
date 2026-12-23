@@ -458,8 +458,28 @@ export function integrationRoutes(ctx: ServerContext, deps: HistoryDeps) {
     return id;
   };
 
-  app.post("/import/plex/pin", (c) => handle(c, async () => (noDemo(c) ?? c.json(await plexPin(ctx, await plexClientId())))));
-  app.get("/import/plex/pin/:id", (c) => handle(c, async () => (noDemo(c) ?? c.json({ token: await plexPinToken(ctx, await plexClientId(), Number(c.req.param("id"))) }))));
+  // Every person shares one Plex client id, so a PIN is checked only by whoever asked for it.
+  const pinOwners = new Map<number, { uid: string; at: number }>();
+  app.post("/import/plex/pin", (c) =>
+    handle(c, async () => {
+      const blocked = noDemo(c);
+      if (blocked) return blocked;
+      const pin = await plexPin(ctx, await plexClientId());
+      const now = Date.now();
+      for (const [k, v] of pinOwners) if (now - v.at > 30 * 60_000) pinOwners.delete(k);
+      pinOwners.set(Number(pin.id), { uid: c.get("userId"), at: now });
+      return c.json(pin);
+    }),
+  );
+  app.get("/import/plex/pin/:id", (c) =>
+    handle(c, async () => {
+      const blocked = noDemo(c);
+      if (blocked) return blocked;
+      const id = Number(c.req.param("id"));
+      if (pinOwners.get(id)?.uid !== c.get("userId")) return c.json({ error: "Sign in with Plex again." }, 404);
+      return c.json({ token: await plexPinToken(ctx, await plexClientId(), id) });
+    }),
+  );
   app.post("/import/plex/servers", (c) =>
     handle(c, async () => {
       const blocked = noDemo(c);
