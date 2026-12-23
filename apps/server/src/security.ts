@@ -23,6 +23,12 @@ export const policyScope = new AsyncLocalStorage<RequestPolicy>();
 
 export const currentPolicy = (): RequestPolicy | undefined => policyScope.getStore();
 
+/** A policy for nested work (ctx.asUser inside a request): never looser than the one in force. */
+export function withStricterPolicy(next: RequestPolicy): RequestPolicy {
+  const cur = currentPolicy();
+  return cur?.denyPrivate ? { ...next, denyPrivate: true } : next;
+}
+
 export const isDemoEmail = (email: string | null | undefined) => !!email && config.demoEmails.has(email.trim().toLowerCase());
 
 /**
@@ -173,6 +179,8 @@ export function httpsOnly(): MiddlewareHandler {
     if ((c.req.header("host") ?? "").toLowerCase() !== pub.host.toLowerCase()) return next();
     if ((c.req.header("x-forwarded-proto") ?? "").toLowerCase() === "http") {
       const url = new URL(c.req.url);
+      // Never redirect a request that carries an API token: it has already gone out in the clear.
+      if (url.pathname.startsWith("/api/v1") || url.pathname === "/api/mcp") return c.json({ error: { code: "forbidden", message: "Use https" } }, 403);
       if (c.req.method === "GET" || c.req.method === "HEAD") return c.redirect(`${pub.origin}${url.pathname}${url.search}`, 301);
       return c.json({ error: "Use https" }, 403);
     }

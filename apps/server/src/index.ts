@@ -19,7 +19,8 @@ import { settingsRouter } from "./settings";
 import { startTrashPurge, trashMiddleware, trashRouter } from "./trash";
 import { demoRouter, startDemoReset } from "./demo";
 import { publicProxyUrl } from "./egress";
-import { checkDemoOutbound, currentPolicy, contentSecurityPolicy, inlineScriptHashes, httpsOnly, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders } from "./security";
+import { tokenGate } from "./api/gate";
+import { checkDemoOutbound, currentPolicy, contentSecurityPolicy, inlineScriptHashes, httpsOnly, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders, withStricterPolicy } from "./security";
 
 const { db, dialect } = createDb();
 const headersFor = (headers: Record<string, string>, body?: Buffer) => ({ "user-agent": "Cortex", ...headers, ...(body ? { "content-length": String(body.length) } : {}) });
@@ -68,7 +69,7 @@ const ctx: ServerContext = {
     ).flat(),
   asUser: async (uid, fn) => {
     const u = (await db.selectFrom("user").select(["role", "email"]).where("id", "=", uid).executeTakeFirst()) as { role?: string | null; email?: string } | undefined;
-    return policyScope.run(policyFor(uid, u?.role ?? "user", u?.email), fn);
+    return policyScope.run(withStricterPolicy(policyFor(uid, u?.role ?? "user", u?.email)), fn);
   },
   savedConnection: async (fn) => {
     const uid = currentPolicy()?.uid;
@@ -102,7 +103,7 @@ const tooLarge = (c: any) => c.json({ error: "Request too large" }, 413);
 // Signed-out requests get a small body; uploads and backups get room.
 app.use("/api/auth/*", bodyLimit({ maxSize: 64 * 1024, onError: tooLarge }));
 app.use("/api/files", bodyLimit({ maxSize: config.maxUploadBytes + 1024 * 1024, onError: tooLarge }));
-app.use("/api/*", async (c, next) => (c.req.path.startsWith("/api/auth/") || c.req.path === "/api/files" ? next() : bodyLimit({ maxSize: 50 * 1024 * 1024, onError: tooLarge })(c, next)));
+app.use("/api/*", async (c, next) => (c.req.path.startsWith("/api/auth/") || c.req.path === "/api/files" || c.req.path.startsWith("/api/v1") || c.req.path === "/api/mcp" ? next() : bodyLimit({ maxSize: 50 * 1024 * 1024, onError: tooLarge })(c, next)));
 
 // Nothing here is for search engines or AI crawlers: everything is behind sign-in.
 app.get("/robots.txt", (c) => c.text("User-agent: *\nDisallow: /\n"));
@@ -145,6 +146,15 @@ for (const mod of SERVER_MODULES) {
   });
   app.route(base, mod.hooks(ctx));
 }
+
+// ---- API tokens (/api/v1, /api/mcp): a bearer token, never a session cookie ----
+for (const path of ["/api/v1", "/api/v1/*", "/api/mcp"]) {
+  app.use(path, bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge }));
+  app.use(path, tokenGate(ctx) as any);
+  app.use(path, trashMiddleware(db));
+}
+app.get("/api/v1", (c) => c.json({ operations: [] }));
+app.get("/api/v1/", (c) => c.json({ operations: [] }));
 
 // ---- everything else under /api needs a session ----
 app.use("/api/*", originCheck());

@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -26,7 +28,8 @@ export interface TestServer {
   base: string;
   port: number;
   dataDir: string;
-  stop(): Promise<void>;
+  /** Stops the server; its data directory is removed unless `keepData` (or it was passed in). */
+  stop(opts?: { keepData?: boolean }): Promise<void>;
 }
 
 export async function startServer(env: Record<string, string> = {}, keepDataDir?: string): Promise<TestServer> {
@@ -57,13 +60,13 @@ export async function startServer(env: Record<string, string> = {}, keepDataDir?
     base,
     port,
     dataDir,
-    async stop() {
+    async stop(opts) {
       if (child.exitCode === null) {
         const gone = new Promise((r) => child.once("exit", r));
         child.kill();
         await gone;
       }
-      if (!keepDataDir) rmSync(dataDir, { recursive: true, force: true });
+      if (!keepDataDir && !opts?.keepData) rmSync(dataDir, { recursive: true, force: true });
     },
   };
 }
@@ -121,4 +124,26 @@ export async function req(base: string, method: string, path: string, opts: { co
     json = text ? JSON.parse(text) : null;
   } catch {}
   return { status: res.status, json, text, headers: res.headers };
+}
+
+/** A request with a chosen Host header (fetch won't set one). */
+export function rawRequest(base: string, method: string, path: string, headers: Record<string, string>, body?: string): Promise<{ status: number; json: any }> {
+  const { request } = require("node:http") as typeof import("node:http");
+  const u = new URL(base);
+  return new Promise((ok, fail) => {
+    const r = request({ host: u.hostname, port: u.port, method, path, headers }, (res) => {
+      let text = "";
+      res.on("data", (d) => (text += d));
+      res.on("end", () => {
+        let json: any = null;
+        try {
+          json = JSON.parse(text);
+        } catch {}
+        ok({ status: res.statusCode ?? 0, json });
+      });
+    });
+    r.on("error", fail);
+    if (body) r.write(body);
+    r.end();
+  });
 }
