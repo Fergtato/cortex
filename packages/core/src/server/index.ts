@@ -4,6 +4,7 @@ import type { Migration } from "kysely/migration";
 
 export * from "../shared";
 export * from "./api";
+export * from "./markdown";
 import type { ApiOperation } from "./api";
 import type { AgendaItem, AgendaRange, SearchHit } from "../shared";
 import type { AutomationActionDef, AutomationCatalog, EventBus, TriggerDef } from "./automation";
