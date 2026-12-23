@@ -19,7 +19,7 @@ import { settingsRouter } from "./settings";
 import { startTrashPurge, trashMiddleware, trashRouter } from "./trash";
 import { demoRouter, startDemoReset } from "./demo";
 import { publicProxyUrl } from "./egress";
-import { checkDemoOutbound, contentSecurityPolicy, inlineScriptHashes, httpsOnly, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders } from "./security";
+import { checkDemoOutbound, currentPolicy, contentSecurityPolicy, inlineScriptHashes, httpsOnly, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders } from "./security";
 
 const { db, dialect } = createDb();
 const headersFor = (headers: Record<string, string>, body?: Buffer) => ({ "user-agent": "Cortex", ...headers, ...(body ? { "content-length": String(body.length) } : {}) });
@@ -67,6 +67,12 @@ const ctx: ServerContext = {
       )
     ).flat(),
   asUser: async (uid, fn) => {
+    const u = (await db.selectFrom("user").select(["role", "email"]).where("id", "=", uid).executeTakeFirst()) as { role?: string | null; email?: string } | undefined;
+    return policyScope.run(policyFor(uid, u?.role ?? "user", u?.email), fn);
+  },
+  savedConnection: async (fn) => {
+    const uid = currentPolicy()?.uid;
+    if (!uid) return fn();
     const u = (await db.selectFrom("user").select(["role", "email"]).where("id", "=", uid).executeTakeFirst()) as { role?: string | null; email?: string } | undefined;
     return policyScope.run(policyFor(uid, u?.role ?? "user", u?.email), fn);
   },

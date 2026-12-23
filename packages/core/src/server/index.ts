@@ -3,6 +3,8 @@ import { sql, type Kysely } from "kysely";
 import type { Migration } from "kysely/migration";
 
 export * from "../shared";
+export * from "./api";
+import type { ApiOperation } from "./api";
 import type { AgendaItem, AgendaRange, SearchHit } from "../shared";
 import type { AutomationActionDef, AutomationCatalog, EventBus, TriggerDef } from "./automation";
 
@@ -48,6 +50,12 @@ export interface ServerContext {
    * automatically; a job that fetches a URL someone gave must use it.
    */
   asUser: <T>(userId: string, fn: () => Promise<T>) => Promise<T>;
+  /**
+   * Runs work under the current person's own network policy. Only for clients
+   * whose address comes from that person's saved row (Seerr, Lidarr), so an
+   * API token's stricter policy doesn't block integrations the owner set up.
+   */
+  savedConnection: <T>(fn: () => Promise<T>) => Promise<T>;
   /** Things that happened, for Flows (see `automation.ts`). Emit after the write succeeds. */
   events: EventBus;
   /** Every module's triggers and actions (Flows reads this; other modules rarely need it). */
@@ -148,6 +156,8 @@ export interface CortexServerModule {
    * bodies are capped at 64 KB and each address is rate-limited.
    */
   hooks?: (ctx: ServerContext) => Hono;
+  /** Operations published to API tokens (REST, MCP, OpenAPI). */
+  api?: ApiOperation[];
   /** Called once at boot after migrations (subscriptions to `ctx.events`). Returns an optional stop function. */
   start?: (ctx: ServerContext) => void | (() => void);
 }
