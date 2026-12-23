@@ -99,3 +99,17 @@ test("demo accounts, bearer tokens and bad zones are refused", async () => {
   const settings = await req(s.base, "GET", "/api/settings", { cookie });
   assert.equal(settings.json.timeZone, "Asia/Tokyo");
 });
+
+test("saving other settings keeps the API time zone", async () => {
+  assert.equal((await manage("PUT", "/zone", { zone: "Pacific/Auckland" })).status, 200);
+  // A tab that loaded settings before the zone was set saves them back.
+  const put = await req(s.base, "PUT", "/api/settings", { cookie, body: { themeId: "light" } });
+  assert.equal(put.status, 200, put.text);
+  assert.equal(put.json.timeZone, "Pacific/Auckland", "the response carries the kept zone");
+  // ...or one holding an older zone.
+  await req(s.base, "PUT", "/api/settings", { cookie, body: { themeId: "dark", timeZone: "Europe/London" } });
+  const got = await req(s.base, "GET", "/api/settings", { cookie });
+  assert.equal(got.json.themeId, "dark");
+  assert.equal(got.json.timeZone, "Pacific/Auckland");
+  assert.equal((await manage("GET", "")).json.zone, "Pacific/Auckland");
+});

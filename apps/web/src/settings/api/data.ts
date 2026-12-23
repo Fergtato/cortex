@@ -61,7 +61,8 @@ export function useTokens() {
 
 export function useRefreshTokens() {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: KEY });
+  // The time zone lives in the settings row too, so the shared settings query must see it.
+  return () => Promise.all([qc.invalidateQueries({ queryKey: KEY }), qc.invalidateQueries({ queryKey: ["settings"] })]);
 }
 
 export function useUsage(id: string) {
