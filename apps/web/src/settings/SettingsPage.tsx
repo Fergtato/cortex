@@ -13,6 +13,13 @@ const AppearanceSettings = () => (
     <LazyAppearance />
   </Suspense>
 );
+// Settings → API (tokens, activity, charts) is its own chunk too.
+const LazyApi = lazy(() => import("./api/ApiSettings").then((m) => ({ default: m.ApiSettings })));
+const ApiSettings = ({ subpath }: { subpath: string }) => (
+  <Suspense fallback={<PageFrame crumbs={["Settings", "API"]} title="API" />}>
+    <LazyApi subpath={subpath} />
+  </Suspense>
+);
 import { BackupSettings } from "./BackupSettings";
 import { TrashSettings } from "./TrashSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
@@ -50,6 +57,7 @@ export function SettingsSidebar({ subpath }: ModuleViewProps) {
           : [
               { id: "/ai", label: "AI", icon: "sparkle" as const },
               { id: "/connections", label: "Connections", icon: "bolt" as const },
+              { id: "/api", label: "API", icon: "code" as const },
             ]),
         { id: "/backup", label: "Backup", icon: "archive" },
         { id: "/trash", label: "Trash", icon: "trash" },
@@ -64,7 +72,7 @@ export function SettingsSidebar({ subpath }: ModuleViewProps) {
     <Sidebar
       title="Settings"
       sections={sections}
-      active={subpath.startsWith("/connections") ? "/connections" : subpath}
+      active={subpath.startsWith("/connections") ? "/connections" : subpath.startsWith("/api") ? "/api" : subpath}
       onSelect={(id) => navigate(id === "/" ? "/settings" : `/settings${id}`)}
     />
   );
@@ -72,9 +80,11 @@ export function SettingsSidebar({ subpath }: ModuleViewProps) {
 
 export function SettingsPage({ subpath }: ModuleViewProps) {
   const admin = useIsAdmin();
+  const demo = useIsDemo();
   const mod = MODULE_SECTIONS.find((s) => s.path === subpath);
   if (mod) return <mod.Component />;
   if (subpath === "/connections" || subpath.startsWith("/connections/")) return <ConnectionsSettings subpath={subpath} />;
+  if (subpath === "/api" || subpath.startsWith("/api/")) return demo ? <AppearanceSettings /> : <ApiSettings subpath={subpath} />;
   // Media servers used to be a Watchlist settings page.
   if (subpath === "/watchlist/media-servers") return <Redirect to="/settings/connections?category=media" />;
   switch (subpath) {

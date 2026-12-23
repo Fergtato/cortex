@@ -24,6 +24,7 @@ import { coreOps, testOps } from "./api/core-ops";
 import { buildRegistry } from "./api/registry";
 import { indexHandler, restRouter } from "./api/rest";
 import { mcpRouter } from "./api/mcp";
+import { manageRouter } from "./api/manage";
 import { logRateLimited, pruneActivity } from "./api/activity";
 import { checkDemoOutbound, currentPolicy, contentSecurityPolicy, inlineScriptHashes, httpsOnly, isDemoEmail, originCheck, policyFor, policyScope, securityHeaders, withStricterPolicy } from "./security";
 
@@ -184,6 +185,7 @@ app.use("/api/*", async (c, next) => {
 app.use("/api/*", trashMiddleware(db));
 
 app.route("/api/settings", settingsRouter(ctx));
+app.route("/api/tokens", manageRouter(ctx, registry, () => config.publicUrl ?? null));
 app.route("/api/trash", trashRouter(db));
 app.route("/api/files", filesRouter(ctx));
 app.route("/api/connections", connectionsRouter(ctx));
