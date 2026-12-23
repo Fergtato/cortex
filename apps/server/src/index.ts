@@ -87,6 +87,7 @@ const ctx: ServerContext = {
     const cur = currentPolicy();
     return policyScope.run({ uid: cur?.uid ?? "", demo: cur?.demo ?? false, denyPrivate: true }, fn);
   },
+  privateDenied: () => !!currentPolicy()?.denyPrivate,
   events: createEventBus(db),
   automation: createAutomationCatalog(SERVER_MODULES, () => ctx),
   isDemo: async (uid) => {

@@ -625,7 +625,9 @@ its last commit if you need to look something up.
   policy for addresses the owner saved or the operator set (Seerr, Lidarr,
   Open Library, Open Food Facts, Deezer), never for an address in the
   input; `ctx.publicOnly(fn)` forces deny inside jobs that would otherwise
-  take the owner's policy (Bookmarks' local copies). Off limits whatever the
+  take the owner's policy (Bookmarks' local copies). Work resumed later keeps
+  it: a Flows wait stores `ctx.privateDenied()` and resumes under `publicOnly`.
+  Off limits whatever the
   permissions: admin, users, account, Settings, connections and their
   credentials, AI keys, other tokens (`/api/tokens` is session only),
   backup, emptying or restoring Trash, raw `/sync` endpoints, Flows writes,

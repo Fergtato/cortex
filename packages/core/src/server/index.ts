@@ -60,6 +60,8 @@ export interface ServerContext {
   savedConnection: <T>(fn: () => Promise<T>) => Promise<T>;
   /** Runs work that may fetch public addresses only, whoever the person is (Bookmarks' local copies). */
   publicOnly: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** True when the current work runs with private addresses denied (an API token, or someone who isn't an admin). Work resumed later should keep it. */
+  privateDenied: () => boolean;
   /** Things that happened, for Flows (see `automation.ts`). Emit after the write succeeds. */
   events: EventBus;
   /** Every module's triggers and actions (Flows reads this; other modules rarely need it). */
