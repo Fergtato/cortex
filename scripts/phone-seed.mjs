@@ -16,7 +16,7 @@ if (!signIn.ok) throw new Error(`Sign-in failed (${signIn.status})`);
 const cookie = signIn.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
 const session = { cookie, origin: B, "content-type": "application/json" };
 
-const APPS = ["notes", "lists", "home", "finance", "watchlist", "recipes", "canvas", "calendar", "books", "health", "bookmarks", "flows", "outfits", "music", "projects"];
+const APPS = ["notes", "lists", "home", "finance", "watchlist", "recipes", "canvas", "calendar", "books", "health", "bookmarks", "flows", "outfits", "music", "projects", "capture"];
 const made = await (await fetch(`${B}/api/tokens`, { method: "POST", headers: session, body: JSON.stringify({ name: "Phone seed", scopes: Object.fromEntries(APPS.map((a) => [a, "write"])), allowDelete: false, ratePerMin: 300, expiresInDays: 30 }) })).json();
 if (!made.token) throw new Error(`Couldn't make a token: ${JSON.stringify(made)}`);
 const auth = { authorization: `Bearer ${made.token}`, "content-type": "application/json" };
@@ -87,6 +87,12 @@ try {
   for (const u of ["https://example.com/", "https://www.iana.org/help/example-domains", "https://en.wikipedia.org/wiki/Japanese_carpentry"]) await api("POST", "/bookmarks", { url: u, collectionIds: coll ? [coll] : undefined });
   const board = idOf(await api("POST", "/canvas/boards", { title: "Shed layout" }));
   if (board) await api("POST", `/canvas/boards/${board}/items`, { items: [{ kind: "note", text: "Door on the south side" }, { kind: "note", text: "Workbench along the back wall" }] });
+
+  }
+  if (!(await has("/capture", "Call the plumber"))) {
+  // Capture: a few things waiting to be sorted.
+  for (const t of ["Call the plumber about the dripping tap", "Ideas for the garden:\nraised beds\nherb spiral\nsmall pond", "https://en.wikipedia.org/wiki/Japanese_carpentry worth reading before the shed build"])
+    await api("POST", "/capture", { text: t });
 
   }
   // Media (needs the server's TMDB / Open Library / Deezer access; failures are listed, not fatal).

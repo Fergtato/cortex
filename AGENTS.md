@@ -1,7 +1,7 @@
 # cortex — context for AI assistants / new contributors
 
 Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Lists, Calendar, Finance,
-Watchlist, Books, Recipes, Canvas, Health, Bookmarks, Flows, Outfits, Music, Projects…) built as **one modular monolith**: one
+Watchlist, Books, Recipes, Canvas, Health, Bookmarks, Flows, Outfits, Music, Projects, Capture…) built as **one modular monolith**: one
 repo, one Docker image, one database. Home dashboards pull widgets from every
 module. Full brief: **[docs/v2-architecture.md](docs/v2-architecture.md)**.
 Self-hosting: [docs/self-hosting.md](docs/self-hosting.md).
@@ -93,8 +93,9 @@ its last commit if you need to look something up.
     after any `100vh`, and `--safe-top` / `--safe-bottom` near the edges.
   - **Navigation.** The rail is hidden; the shell shows a floating bar
     (the app's sidebar button on the left, Today, Search, Apps, plus Capture
-    on the right when that module exists; `barSlots` in
-    `apps/web/src/phone/apps.ts`) and the app drawer. The top bar has no
+    on the right when that module exists, which opens the capture box and
+    shows the inbox count; `barSlots` in `apps/web/src/phone/apps.ts`) and
+    the app drawer. The top bar has no
     sidebar button on phones. Page content clears the bar with
     `--page-bottom`. Pages below an app's start show a back button top left
     (`backTarget`: history when the previous page was in the same app,
@@ -593,6 +594,26 @@ its last commit if you need to look something up.
   would be lost); each card's menu moves it without dragging. Deadlines are a
   movable Calendar source (`projects`, "Deadlines"). Widget `projects.active`.
   Styles `pj-*` in `web/projects.css`; the stage track is the app's one mark.
+- **Capture** (`modules/capture`): one table, `capture_items` (text,
+  source app/api), through `server/service.ts`. Saves go through the device
+  outbox (`web/outbox.ts`, localStorage `cortex.capture.outbox.<userId>`):
+  the client picks the id, so a retry after a lost response finds the
+  existing row instead of making a second one. Drafts send on mount, focus,
+  `online` and every 30 s while any wait; signing out asks first
+  (`registerSignOutCheck`, core `user.tsx`). The box opens from anywhere
+  through core's `openCapture()` (a window event) and Ctrl/⌘+Shift+Space,
+  both handled in Capture's Provider. Send to reaches other apps only
+  through actions: `lists.addItems` (with `quickAdd`, so dates and
+  priorities apply), `notes.appendToPage` (appends and `store.flush()`es;
+  the Notes editor takes in content changed outside it while open),
+  `bookmarks.save` and `projects.startList`, plus the `notes.pages` and
+  `projects.groups` shares. Filing (`POST /items/:id/filed`, bulk `filed`)
+  deletes without Trash and without Undo, deliberately: the text now lives
+  in the other app. Deleting goes to Trash. `fileCapture` (`web/file.ts`)
+  keeps the capture when the destination fails or is cancelled. Counts on
+  the rail, drawer and bar come from `CortexModule.useBadge`. API:
+  `capture.list` / `add` / `delete` (the iPhone Shortcut uses `POST
+  /api/v1/capture`).
 - **Agenda hook**: `CortexServerModule.agenda(ctx, userId, range)` returns
   `AgendaItem`s (core `shared.ts`); `ctx.agenda` gathers every module's
   and drops a failing one. Calendar shows them by source (Lists items with
@@ -865,4 +886,5 @@ docker compose up -d --build   # the one-container image on :8080
 - `modules/outfits`: `server/index.ts` (tables, API, agenda, search, backup), `shared/types.ts` (catalogues, `wearStats`, `packingList`), `web/` (`views.tsx` sidebar + router + wardrobe, `item.tsx`, `outfit.tsx` builder + page, `plan.tsx` plan + trips, `admin.tsx` care pages + stats + settings, `widgets.tsx`)
 - `modules/music`: `server/` (index.ts routes + migration, deezer.ts, musicbrainz.ts, lidarr.ts, library.ts sync/add/request), `shared/types.ts`, `web/` (`views.tsx` sidebar + router + home/search/genres, `cards.tsx`, `artist.tsx`, `album.tsx`, `add.tsx` add and choose-albums modals, `library.tsx`, `queue.tsx`, `player.tsx`, `connection.tsx`)
 - `modules/projects`: `server/index.ts` (tables, API, agenda, search, backup), `shared/types.ts` (stages, colours, `ProjectData`), `web/` (`views.tsx` sidebar + router, `browse.tsx` the four views and board drag, `project.tsx` project page, `refs.tsx` references and bookmark picker, `parts.tsx` stage track, category and new-project modals, `widgets.tsx`)
+- `modules/capture`: `server/` (service.ts, index.ts routes + migration, api.ts), `shared/` (types, schema), `web/` (`provider.tsx` outbox + shortcut + box, `CaptureBox.tsx`, `destinations.tsx`, `picker.tsx`, `views.tsx` inbox, `outbox.ts`, `file.ts`, `text.ts`)
 - `modules/lists`: `server/` (index.ts routes + migrations, service.ts all logic), `shared/` (types + dates/repeat, schema, quickadd, templates), `web/` (`store.ts` collection, `views.tsx` sidebar + router, `simple/` simple lists, `components/database/` advanced lists, `embed.tsx`, `widgets/`)
