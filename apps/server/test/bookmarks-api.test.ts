@@ -115,3 +115,13 @@ test("another person's bookmarks; deleting needs the tick", async () => {
   const w = insertToken(s.dataDir, A, { scopes: { bookmarks: "write" } }).token;
   assert.equal((await call("DELETE", `/bookmarks/${add.json.id}`, undefined, w)).status, 403);
 });
+
+test("saving a link again keeps the new note with the old one", async () => {
+  const first = await call("POST", "/bookmarks", { url: "https://unreachable.invalid/shed-guide", note: "for the shed" });
+  assert.equal(first.status, 200, first.text);
+  const again = await call("POST", "/bookmarks", { url: "https://unreachable.invalid/shed-guide", note: "read section 3 before Friday" });
+  assert.equal(again.json.existing, true);
+  assert.equal(again.json.note, "for the shed\nread section 3 before Friday");
+  const same = await call("POST", "/bookmarks", { url: "https://unreachable.invalid/shed-guide", note: "for the shed" });
+  assert.equal(same.json.note, "for the shed\nread section 3 before Friday", "a note it already has isn't added twice");
+});
