@@ -27,7 +27,7 @@ const scrolls = new Map<string, number>();
 
 /** Topbar + scrolling canvas: what every module Page renders inside the shell's main column. */
 export function PageFrame({ crumbs, actions, canvas, title, subtitle, children }: PageFrameProps) {
-  const { path, search, navigate, canGoBack } = useRouter();
+  const { path, search, navigate, canGoBack, backPath } = useRouter();
   const phone = usePhone();
   const ref = useRef<HTMLDivElement>(null);
   const key = path + search;
@@ -63,6 +63,7 @@ export function PageFrame({ crumbs, actions, canvas, title, subtitle, children }
       : backTarget(
           crumbs.map((c, i) => ({ label: "", to: isLink(c) ? c.to : i === 0 ? root : undefined })),
           canGoBack,
+          backPath,
         );
   const lead =
     phone && back !== null ? (

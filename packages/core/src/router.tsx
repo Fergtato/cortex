@@ -9,7 +9,15 @@ interface RouterApi {
   replaced: boolean;
   /** True when going back stays inside Cortex (an earlier entry this visit pushed). */
   canGoBack: boolean;
+  /** The address going back would show, when this entry was pushed by Cortex. */
+  backPath: string | null;
 }
+
+/** The address this entry was pushed from, kept in `history.state`. */
+const fromOf = (state: unknown): string | null => {
+  const f = (state as { cortexFrom?: unknown } | null)?.cortexFrom;
+  return typeof f === "string" ? f : null;
+};
 
 /** This entry's position in Cortex's own history, kept in `history.state`. */
 const indexOf = (state: unknown): number => {
@@ -25,6 +33,7 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   const [search, setSearch] = useState(() => window.location.search);
   const [replaced, setReplaced] = useState(false);
   const [idx, setIdx] = useState(() => indexOf(window.history.state));
+  const [from, setFrom] = useState(() => fromOf(window.history.state));
 
   useEffect(() => {
     // The first entry of a visit gets an index, so a reload keeps its place.
@@ -36,6 +45,7 @@ export function RouterProvider({ children }: { children: ReactNode }) {
       setSearch(window.location.search);
       setReplaced(false);
       setIdx(indexOf(e.state));
+      setFrom(fromOf(e.state));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -47,14 +57,15 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     const next = opts?.replace ? cur : cur + 1;
     // A replace keeps the entry's other state (Bookmarks marks its detail view).
     if (opts?.replace) window.history.replaceState({ ...(window.history.state ?? {}), cortexIdx: next }, "", to);
-    else window.history.pushState({ cortexIdx: next }, "", to);
+    else window.history.pushState({ cortexIdx: next, cortexFrom: window.location.pathname + window.location.search }, "", to);
     setIdx(next);
+    setFrom(fromOf(window.history.state));
     setPath(window.location.pathname);
     setSearch(window.location.search);
     setReplaced(!!opts?.replace);
   }, []);
 
-  return <RouterContext.Provider value={{ path, search, navigate, replaced, canGoBack: idx > 0 }}>{children}</RouterContext.Provider>;
+  return <RouterContext.Provider value={{ path, search, navigate, replaced, canGoBack: idx > 0, backPath: idx > 0 ? from : null }}>{children}</RouterContext.Provider>;
 }
 
 export function useRouter(): RouterApi {
