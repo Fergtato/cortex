@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { openCapture, setTimeFormat, splitPath, useRouter, useSettings } from "@cortex/core";
 import { AppRail, Button, EmptyState, isLayerOpen, setDateOrder, usePhone, type RailApp } from "@cortex/ui";
 import { AppDrawer } from "./phone/AppDrawer";
-import { barSlots, PHONE_TODAY } from "./phone/apps";
+import { barSlots } from "./phone/apps";
 import { FloatingBar } from "./phone/FloatingBar";
 import { attachSwipeBack } from "./phone/swipeBack";
 import { HOME_ID, orderModules, useBadges } from "./modules";
@@ -240,7 +240,7 @@ export function Shell() {
         <>
           <FloatingBar
             today={slots.today}
-            onToday={path === PHONE_TODAY}
+            onToday={!!slots.today && path === slots.today}
             capture={slots.capture}
             captureCount={badges.capture ?? 0}
             onCapture={openCapture}

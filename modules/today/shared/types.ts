@@ -16,12 +16,12 @@ export const TODAY_SOURCES = [
 export const DEFAULT_HIDDEN: string[] = ["finance", "watchlist"];
 
 /** `UserSettings.modules.today`. */
-export interface TodayPrefs {
+export type TodayPrefs = {
   /** Source ids not shown; undefined means `DEFAULT_HIDDEN`. */
   hidden?: string[];
   /** The list quick add puts to-dos on. */
   listId?: string;
-}
+};
 
 export interface TodayData {
   date: string;
