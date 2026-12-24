@@ -14,6 +14,8 @@ export { DateField, DateInput, type DateInputProps } from "./components/DateInpu
 export * from "./dates";
 export { PHONE_QUERY, usePhone, installPhoneMode } from "./phone";
 export { keyboardInset, installKeyboardInset } from "./keyboard";
+export { OverflowMenu, type OverflowItem } from "./components/OverflowMenu";
+export { backTarget } from "./back";
 export { shouldDismiss, isLayerOpen, pushLayer, revealFocused } from "./components/sheet";
 export {
   Popover,

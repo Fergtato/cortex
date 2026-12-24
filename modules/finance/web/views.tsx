@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { api, PageFrame, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
 import { useQuery } from "@tanstack/react-query";
-import { dateLocale, Badge, Button, Grid, Meter, Panel, Sidebar, Stat, Toggle } from "@cortex/ui";
+import { dateLocale, Badge, Button, Grid, Meter, Panel, Sidebar, Stat, Toggle, usePhone } from "@cortex/ui";
 import "./finance.css";
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType, type FinanceState, type Rates, type Summary } from "../shared/types";
 import { convertMinor, currentMonth, formatMoney, monthLabel, shiftMonth } from "../shared/money";
@@ -287,19 +287,26 @@ function Overview({ state }: { state: FinanceState }) {
   const f = useMonthFigures(state, summary.data, base, month, rates.data);
   const money = (v: number) => formatMoney(v, base);
   const delta = f ? pctDelta(f.spending, f.prevSpending) : undefined;
+  const phone = usePhone();
 
   return (
     <PageFrame
       crumbs={["Finance", "Overview"]}
       actions={
         <>
-          <MonthNav month={month} onChange={setMonth} />
+          {!phone && <MonthNav month={month} onChange={setMonth} />}
           <Button size="sm" variant="primary" icon="plus" onClick={() => setAdding(true)}>
             Add transaction
           </Button>
         </>
       }
     >
+      {/* Phones: the month switch gets its own row so the title fits. */}
+      {phone && (
+        <div className="fin-phone-month">
+          <MonthNav month={month} onChange={setMonth} />
+        </div>
+      )}
       <Grid>
         <Panel span={4} label="Net worth" meta={base}>
           <Stat

@@ -240,3 +240,4 @@
 @media (hover: none) {
   .fin-table tr .fin-row-actions .cx-btn { opacity: 1; }
 }
+.fin-phone-month { display: flex; justify-content: center; margin-bottom: var(--space-4); }

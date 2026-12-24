@@ -266,3 +266,10 @@
 @media (hover: none) {
   .cal-cals__row .cal-cals__menu .cx-btn { opacity: 1; }
 }
+@media (max-width: 639px) {
+  .cal-phone-views { width: 100%; }
+  .cal-phone-views .cx-seg { display: flex; width: 100%; }
+  .cal-phone-views .cx-seg button { flex: 1; }
+  .cal-phone-views .cal-short { display: none; }
+  .cal-phone-views .cal-long { display: inline; }
+}

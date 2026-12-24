@@ -127,6 +127,33 @@ export function Shell() {
 
   // Close the narrow-screen sidebar overlay whenever the route changes.
   useEffect(() => setSidebarOpen(false), [path]);
+  // A leftward swipe of more than 60px on the open drawer (or its scrim) closes it.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    let x = 0;
+    let y = 0;
+    let tracking = false;
+    const start = (e: TouchEvent) => {
+      tracking = e.touches.length === 1 && !!(e.target as Element | null)?.closest?.(".cx-side, .cx-side-scrim");
+      x = e.touches[0]?.clientX ?? 0;
+      y = e.touches[0]?.clientY ?? 0;
+    };
+    const move = (e: TouchEvent) => {
+      if (!tracking) return;
+      const dx = (e.touches[0]?.clientX ?? x) - x;
+      const dy = (e.touches[0]?.clientY ?? y) - y;
+      if (dx < -60 && Math.abs(dy) < Math.abs(dx)) {
+        tracking = false;
+        setSidebarOpen(false);
+      }
+    };
+    document.addEventListener("touchstart", start, { passive: true });
+    document.addEventListener("touchmove", move, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", start);
+      document.removeEventListener("touchmove", move);
+    };
+  }, [sidebarOpen]);
 
   // Each app remembers where you were, so switching apps and back returns there.
   const last = useRef<Record<string, string>>(readLast());
@@ -165,6 +192,7 @@ export function Shell() {
     <div className="cx-shell" data-app={activeId} data-sidebar-open={sidebarOpen} data-sidebar-hidden={sidebarHidden}>
       <AppRail apps={apps} active={activeId} onSelect={openApp} />
       {Sidebar && <Sidebar subpath={subpath} />}
+      {Sidebar && sidebarOpen && <div className="cx-side-scrim" data-layer-open="" aria-hidden="true" onClick={() => setSidebarOpen(false)} />}
       <main className="cx-main">
         {Sidebar && (
           <Button

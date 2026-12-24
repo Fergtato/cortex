@@ -407,3 +407,7 @@
 @media (hover: none) {
   .cv-card .cv-card__actions { opacity: 1; }
 }
+/* Phones: the board stops above the shell's floating bar, so its controls stay reachable. */
+@media (max-width: 639px) {
+  .cx-canvas:has(> .cv-wrap) { padding-bottom: calc(var(--bar-h) + var(--bar-gap) + 8px); }
+}

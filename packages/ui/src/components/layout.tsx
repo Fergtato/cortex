@@ -185,14 +185,17 @@ export function Sidebar({ title, actions, sections = [], active, onSelect, foote
 export interface TopBarProps {
   crumbs: ReactNode[];
   actions?: ReactNode;
+  /** Before the crumbs: the phone's back button. */
+  lead?: ReactNode;
   className?: string;
   children?: ReactNode;
 }
 
 /** The canvas header: breadcrumb on the left, at most one primary action on the right. */
-export function TopBar({ crumbs, actions, className, children }: TopBarProps) {
+export function TopBar({ crumbs, actions, lead, className, children }: TopBarProps) {
   return (
-    <header className={cx("cx-top", className)}>
+    <header className={cx("cx-top", className)} data-back={lead ? "" : undefined}>
+      {lead}
       <nav aria-label="Breadcrumb">
         <ol className="cx-crumbs">
           {crumbs.map((c, i) => (

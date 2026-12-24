@@ -139,3 +139,28 @@
   .cx-sheet__handle::before { content: ""; width: 36px; height: 5px; border-radius: 3px; background: var(--line-300, var(--ink-300)); opacity: .6; }
   .cx-dialog__actions .cx-btn { flex: 1; }
 }
+
+/* ---------- Top bar and sidebar drawer ---------- */
+.cx-side-scrim { display: none; }
+@media (max-width: 639px) {
+  :root:root { --header-h: 44px; }
+  /* Left: the sidebar button on an app's start page, a back chevron below it. */
+  .shell-sidebar-toggle { width: 44px; height: 44px; left: var(--space-2); top: calc(var(--safe-top) + (var(--header-h) - 44px) / 2); }
+  .shell-sidebar-toggle > .cx-icon, .cx-top__back > .cx-icon { width: 22px; height: 22px; }
+  .shell-sidebar-toggle ~ .cx-top { padding-left: calc(var(--space-2) + 44px + var(--space-1)); }
+  .cx-main:has(> .cx-top[data-back]) > .shell-sidebar-toggle { display: none; }
+  .shell-sidebar-toggle ~ .cx-top[data-back], .cx-top[data-back] { padding-left: var(--space-1); }
+  .cx-top__back.cx-btn { width: 44px; height: 44px; flex: none; margin-right: calc(var(--space-2) * -1); color: var(--accent); }
+  .cx-top { padding-right: var(--space-2); }
+  .cx-crumbs li:last-child { font-weight: 600; }
+
+  /* The sidebar is a drawer from the left over a scrim: full height, iOS-sized rows. */
+  .cx-shell[data-sidebar-open="true"] > .cx-side {
+    z-index: 70; top: 0; bottom: 0; left: 0; width: min(86vw, 320px);
+    padding-bottom: var(--safe-bottom); overscroll-behavior: contain;
+  }
+  .cx-side-scrim {
+    display: block; position: fixed; inset: 0; z-index: 65;
+    background: var(--scrim); animation: cx-fade var(--dur-2) var(--ease-out) backwards;
+  }
+}
