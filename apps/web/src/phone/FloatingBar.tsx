@@ -36,7 +36,7 @@ export function FloatingBar({ today, onToday, capture, captureCount, onCapture, 
       <div className="ph-bar cx-floating">
         {today && (
           <button type="button" className="ph-bar__btn" aria-current={onToday ? "page" : undefined} onClick={() => navigate(today)}>
-            <Icon name="checklist" size={22} />
+            <Icon name={today === "/today" ? "sun" : "checklist"} size={22} />
             <span>Today</span>
           </button>
         )}

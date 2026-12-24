@@ -1,7 +1,7 @@
 # cortex — context for AI assistants / new contributors
 
 Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Lists, Calendar, Finance,
-Watchlist, Books, Recipes, Canvas, Health, Bookmarks, Flows, Outfits, Music, Projects, Capture…) built as **one modular monolith**: one
+Watchlist, Books, Recipes, Canvas, Health, Bookmarks, Flows, Outfits, Music, Projects, Capture, Today…) built as **one modular monolith**: one
 repo, one Docker image, one database. Home dashboards pull widgets from every
 module. Full brief: **[docs/v2-architecture.md](docs/v2-architecture.md)**.
 Self-hosting: [docs/self-hosting.md](docs/self-hosting.md).
@@ -92,7 +92,8 @@ its last commit if you need to look something up.
     floating bar hides while a layer or the keyboard is open. Use `100dvh`
     after any `100vh`, and `--safe-top` / `--safe-bottom` near the edges.
   - **Navigation.** The rail is hidden; the shell shows a floating bar
-    (the app's sidebar button on the left, Today, Search, Apps, plus Capture
+    (the app's sidebar button on the left, Today (the Today app at `/today`,
+    else Lists' `/lists/today`), Search, Apps, plus Capture
     on the right when that module exists, which opens the capture box and
     shows the inbox count; `barSlots` in `apps/web/src/phone/apps.ts`) and
     the app drawer. The top bar has no
@@ -387,7 +388,9 @@ its last commit if you need to look something up.
   press, or the top bar's Select button; the bar sends one `POST
   /lists/items/bulk` (`service.bulkItems`, one transaction). Lists offers the
   `lists.addItems` action (`web/actions.ts`): it asks which simple list,
-  makes a new one if wanted, and skips titles already open there.
+  makes a new one if wanted, and skips titles already open there
+  (`dueDefault` dates items whose words name no date; the result names the
+  `listId`). It shares `lists.simple` (id, name, icon of each simple list).
   Floating menus go through `components/Popover.tsx`; inputs that handle
   their own Escape set `data-own-escape`. Table keyboard: Tab/Enter move
   between cells and past the end add a row (an untouched keyboard row is
@@ -607,7 +610,7 @@ its last commit if you need to look something up.
   priorities apply), `notes.appendToPage` (appends and `store.flush()`es;
   the Notes editor takes in content changed outside it while open),
   `bookmarks.save` and `projects.startList`, plus the `notes.pages` and
-  `projects.groups` shares. Filing (`POST /items/:id/filed`, bulk `filed`)
+  `projects.groups` shares. It shares `capture.count` (Today's line). Filing (`POST /items/:id/filed`, bulk `filed`)
   deletes without Trash and without Undo, deliberately: the text now lives
   in the other app. Deleting goes to Trash. `fileCapture` (`web/file.ts`)
   keeps the capture when the destination fails or is cancelled. Counts on
@@ -619,6 +622,26 @@ its last commit if you need to look something up.
   and drops a failing one. Calendar shows them by source (Lists items with
   `complete` / `move` paths, Recipes meals, Watchlist releases cached 6 h
   per person). Keep agendas quick: Calendar asks on every view.
+  `AgendaRange` also takes `tz` (the viewer's zone, for sources with zoned
+  times), `overdue` (Lists adds open items due before `from`, ≤200) and
+  `sources` (`ctx.agenda` asks only those module ids; Calendar's `/range`
+  passes its own list). Calendar's own events are the `calendar` source,
+  asked for only by Today: zoned events in `tz`, a multi-day event on each
+  day with its time on the first.
+- **Today** (`modules/today`, no tables): `GET /today/day?today=&tz=` asks
+  `ctx.agenda` for the shown sources (`shared/types.ts` `TODAY_SOURCES`,
+  minus `UserSettings.modules.today.hidden` (Payments and Releases hidden by
+  default) and turned-off apps, read on the server) and `buildDay` splits
+  and orders it: Lists' overdue first, then timed by time, then by app.
+  The page sends the browser's day and zone and works them out again on
+  focus, so it rolls over at midnight. Ticks are optimistic and kept in
+  page state until the page is left; unticking a repeating to-do (Lists
+  answers `repeated`) moves it back to its old date. Quick add is
+  `lists.addItems` with `dueDefault` and the remembered `listId` (Lists
+  shares `lists.simple`); the Capture line reads `capture.count`. API
+  `today.get` narrows sources to `call.allowedApps`, like search; its
+  `apiNote` says so in Settings → API (`CortexServerModule.apiNote`).
+  Styles `td-*` in `web/today.css`.
 - **Global search** (Ctrl/⌘+K, or the rail's search button):
   `CortexServerModule.search(ctx, userId, q, limit)` returns `SearchHit`s;
   `GET /api/search` asks every module at once (8 each, 2.5 s timeout, a
@@ -887,4 +910,5 @@ docker compose up -d --build   # the one-container image on :8080
 - `modules/music`: `server/` (index.ts routes + migration, deezer.ts, musicbrainz.ts, lidarr.ts, library.ts sync/add/request), `shared/types.ts`, `web/` (`views.tsx` sidebar + router + home/search/genres, `cards.tsx`, `artist.tsx`, `album.tsx`, `add.tsx` add and choose-albums modals, `library.tsx`, `queue.tsx`, `player.tsx`, `connection.tsx`)
 - `modules/projects`: `server/index.ts` (tables, API, agenda, search, backup), `shared/types.ts` (stages, colours, `ProjectData`), `web/` (`views.tsx` sidebar + router, `browse.tsx` the four views and board drag, `project.tsx` project page, `refs.tsx` references and bookmark picker, `parts.tsx` stage track, category and new-project modals, `widgets.tsx`)
 - `modules/capture`: `server/` (service.ts, index.ts routes + migration, api.ts), `shared/` (types, schema), `web/` (`provider.tsx` outbox + shortcut + box, `CaptureBox.tsx`, `destinations.tsx`, `picker.tsx`, `views.tsx` inbox, `outbox.ts`, `file.ts`, `text.ts`)
+- `modules/today`: `shared/` (types, `day.ts` sources and order), `server/` (day.ts `readDay`, index.ts route, api.ts), `web/` (`views.tsx` page, `data.ts`, `rows.ts`, `settings.tsx`)
 - `modules/lists`: `server/` (index.ts routes + migrations, service.ts all logic), `shared/` (types + dates/repeat, schema, quickadd, templates), `web/` (`store.ts` collection, `views.tsx` sidebar + router, `simple/` simple lists, `components/database/` advanced lists, `embed.tsx`, `widgets/`)

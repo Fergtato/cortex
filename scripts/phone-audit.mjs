@@ -50,7 +50,7 @@ const EXEMPT = [
   ["[class*=chips--scroll] *, .cn-cats *", "sideways chip row"],
 ];
 
-const START = ["/", "/notes", "/lists", "/lists/today", "/calendar", "/finance", "/watchlist", "/books", "/recipes", "/canvas", "/health", "/bookmarks", "/flows", "/outfits", "/music", "/projects", "/capture",
+const START = ["/", "/notes", "/lists", "/lists/today", "/calendar", "/finance", "/watchlist", "/books", "/recipes", "/canvas", "/health", "/bookmarks", "/flows", "/outfits", "/music", "/projects", "/capture", "/today",
   "/settings", "/settings/appearance", "/settings/connections", "/settings/api", "/settings/backup", "/settings/trash"];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? "/usr/bin/chromium", headless: true });
