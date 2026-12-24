@@ -203,7 +203,8 @@
 .cal-cals__row { border-radius: var(--radius-sm); transition: background-color 60ms linear; }
 .cal-cals__row:hover { background: var(--fill-hover); }
 .cal-cals__row .cal-cals__menu .cx-btn { opacity: 0; }
-.cal-cals__row:hover .cal-cals__menu .cx-btn, .cal-cals__menu .cx-btn:focus-visible, .cal-cals__menu .cx-btn[aria-expanded="true"] { opacity: 1; }
+.cal-cals__menu .cx-btn:focus-visible, .cal-cals__menu .cx-btn[aria-expanded="true"] { opacity: 1; }
+@media (hover: hover) { .cal-cals__row:hover .cal-cals__menu .cx-btn { opacity: 1; } }
 @media (hover: none) { .cal-cals__row .cal-cals__menu .cx-btn { opacity: 1; } }
 .cal-cals__label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: var(--control-h); padding: 0 var(--space-2); font-size: 13px; color: var(--ink-100); cursor: pointer; }
 .cal-cals__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -259,4 +260,9 @@
 /* Touch: fields at 16px or more, so iOS doesn't zoom in when they are focused. */
 @media (hover: none) {
   .cal-quick__input { font-size: 16px; }
+}
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .cal-cals__row .cal-cals__menu .cx-btn { opacity: 1; }
 }

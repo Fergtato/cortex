@@ -96,8 +96,10 @@
 .mu-track__n { font: var(--text-data); color: var(--ink-300); font-variant-numeric: tabular-nums; }
 .mu-tracks.is-numbered .mu-track__lead { height: 28px; }
 .mu-track__play { position: absolute; inset: 0; margin: auto; opacity: 0; }
-.mu-track:hover .mu-track__play, .mu-track__play:focus-visible, .mu-track__play.is-on, .mu-track__play.is-error { opacity: 1; }
-.mu-tracks.is-numbered .mu-track:hover .mu-track__n, .mu-tracks.is-numbered .mu-track:has(.mu-play.is-on) .mu-track__n { visibility: hidden; }
+.mu-track__play:focus-visible, .mu-track__play.is-on, .mu-track__play.is-error { opacity: 1; }
+@media (hover: hover) { .mu-track:hover .mu-track__play { opacity: 1; } }
+.mu-tracks.is-numbered .mu-track:has(.mu-play.is-on) .mu-track__n { visibility: hidden; }
+@media (hover: hover) { .mu-tracks.is-numbered .mu-track:hover .mu-track__n { visibility: hidden; } }
 .mu-track__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mu-track__title { display: flex; align-items: center; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mu-track__main .mu-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -312,4 +314,10 @@
   .mu-skel { animation: none; }
   .mu-hero__body, .mu-now { animation: none; }
   .mu-card .mu-cover, .mu-genre img { transition: none; }
+}
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .mu-track .mu-track__play { opacity: 1; }
+  .mu-tracks.is-numbered .mu-track .mu-track__n { visibility: hidden; }
 }

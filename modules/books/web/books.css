@@ -26,7 +26,8 @@
 .bk-card__status .cx-badge--accent { color: var(--accent); }
 .bk-card__status .cx-badge--positive { color: var(--positive); }
 .bk-card__actions { position: absolute; right: 6px; top: 6px; display: flex; flex-direction: column; gap: 2px; opacity: 0; transition: opacity .12s ease; }
-.bk-card:hover .bk-card__actions, .bk-card__actions:focus-within { opacity: 1; }
+.bk-card__actions:focus-within { opacity: 1; }
+@media (hover: hover) { .bk-card:hover .bk-card__actions { opacity: 1; } }
 @media (hover: none) { .bk-card__actions { opacity: 1; } }
 .bk-card__btn {
   width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
@@ -169,4 +170,9 @@
 @media (prefers-reduced-motion: reduce) {
   .bk-card__hit .bk-cover, .bk-subject { transition: none; }
   .bk-card__hit:hover .bk-cover { transform: none; }
+}
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .bk-card .bk-card__actions { opacity: 1; }
 }

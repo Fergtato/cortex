@@ -113,8 +113,8 @@
 .wl-card__peek { position: absolute; left: 6px; top: 6px; }
 .wl-card__actions { position: absolute; right: 6px; top: 6px; display: flex; flex-direction: column; gap: 3px; }
 .wl-card__peek, .wl-card__actions { opacity: 0; transform: translateY(-2px); transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
-.wl-card:hover .wl-card__peek, .wl-card__peek:focus-visible,
-.wl-card:hover .wl-card__actions, .wl-card.is-open .wl-card__actions, .wl-card__actions:focus-within { opacity: 1; transform: none; }
+.wl-card__peek:focus-visible, .wl-card.is-open .wl-card__actions, .wl-card__actions:focus-within { opacity: 1; transform: none; }
+@media (hover: hover) { .wl-card:hover .wl-card__peek, .wl-card:hover .wl-card__actions { opacity: 1; transform: none; } }
 @media (hover: none) { .wl-card__peek, .wl-card__actions { opacity: 1; transform: none; } }
 .wl-card__btn {
   width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
@@ -460,7 +460,8 @@ button.wl-tcard__title:hover { text-decoration: underline; text-underline-offset
 .wl-listcard__meta { font: var(--text-data); color: var(--ink-300); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-listcard__desc { font-family: var(--font-sans); }
 .wl-listcard__more { position: absolute; top: 8px; right: 8px; opacity: 0; transition: opacity var(--dur-2) var(--ease-out); }
-.wl-listcard:hover .wl-listcard__more, .wl-listcard.is-open .wl-listcard__more, .wl-listcard__more:focus-visible { opacity: 1; }
+.wl-listcard.is-open .wl-listcard__more, .wl-listcard__more:focus-visible { opacity: 1; }
+@media (hover: hover) { .wl-listcard:hover .wl-listcard__more { opacity: 1; } }
 @media (hover: none) { .wl-listcard__more { opacity: 1; } }
 .wl-listcard--new .wl-listcard__mosaic { border-style: dashed; background: none; }
 .wl-listcard--new .wl-listcard__name { color: var(--ink-300); }
@@ -762,4 +763,10 @@ button.wl-tcard__title:hover { text-decoration: underline; text-underline-offset
   .wl-status.cx-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); flex: 1 1 100%; width: 100%; overflow: visible; }
   .wl-status .cx-seg__thumb { display: none; }
   .wl-status.cx-seg button[aria-pressed="true"] { background: var(--bg-000); border-color: var(--line-300); }
+}
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .wl-card .wl-card__peek, .wl-card .wl-card__actions { opacity: 1; transform: none; }
+  .wl-listcard .wl-listcard__more { opacity: 1; }
 }

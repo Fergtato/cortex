@@ -49,7 +49,7 @@
   position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit;
   color: var(--ink-300); opacity: 0; transition: opacity var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1);
 }
-.dash-cell:hover .dash-cell-add { opacity: 1; background: var(--bg-400); color: var(--ink-100); }
+@media (hover: hover) { .dash-cell:hover .dash-cell-add { opacity: 1; background: var(--bg-400); color: var(--ink-100); } }
 .dash-grid.is-dragging .dash-cell-add { display: none; }
 
 .dash-ghost {
@@ -95,7 +95,8 @@
   transition: opacity var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
   cursor: default;
 }
-.dash-widget.editing:hover .dash-widget-tools, .dash-widget.selected .dash-widget-tools, .dash-widget:focus-within .dash-widget-tools { opacity: 1; transform: none; pointer-events: auto; }
+.dash-widget.selected .dash-widget-tools, .dash-widget:focus-within .dash-widget-tools { opacity: 1; transform: none; pointer-events: auto; }
+@media (hover: hover) { .dash-widget.editing:hover .dash-widget-tools { opacity: 1; transform: none; pointer-events: auto; } }
 .dash-grid.is-dragging .dash-widget-tools { opacity: 0 !important; pointer-events: none; }
 .dash-widget-tools__label { font: var(--text-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-300); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-right: var(--space-1); }
 .dash-tool { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: var(--radius-sm); color: var(--ink-300); transition: background-color var(--dur-1), color var(--dur-1); }
@@ -117,7 +118,8 @@
 .dash-rs-e::after, .dash-rs-s::after { content: ""; position: absolute; background: var(--wg-accent); border-radius: 2px; opacity: 0; transition: opacity var(--dur-1); }
 .dash-rs-e::after { right: 3px; top: 50%; height: 24px; width: 2px; transform: translateY(-50%); }
 .dash-rs-s::after { bottom: 3px; left: 50%; width: 24px; height: 2px; transform: translateX(-50%); }
-.dash-widget.editing:hover .dash-rs-se::after, .dash-widget.selected .dash-rs-se::after { opacity: 1; }
+.dash-widget.selected .dash-rs-se::after { opacity: 1; }
+@media (hover: hover) { .dash-widget.editing:hover .dash-rs-se::after { opacity: 1; } }
 .dash-rs-e:hover::after, .dash-rs-s:hover::after, .dash-widget.resizing .dash-rs::after { opacity: 1; }
 .dash-grid.is-dragging .dash-rs { pointer-events: none; }
 
@@ -173,7 +175,8 @@
 .wg-head__title .cx-icon { flex: none; opacity: 0; transform: translate(-2px, 2px); transition: opacity var(--dur-1), transform var(--dur-1) var(--ease-out); }
 .wg-head__title--link { border-radius: var(--radius-xs); }
 .wg-head__title--link:hover { color: var(--ink-100); }
-.wg-head__title--link:hover .cx-icon, .wg-head__title--link:focus-visible .cx-icon { opacity: 1; transform: none; }
+.wg-head__title--link:focus-visible .cx-icon { opacity: 1; transform: none; }
+@media (hover: hover) { .wg-head__title--link:hover .cx-icon { opacity: 1; transform: none; } }
 .wg-head__title--link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .wg-head__meta { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: auto; font: var(--text-data); color: var(--ink-300); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .wg-head__action { display: inline-flex; gap: 2px; margin-left: auto; }
@@ -389,7 +392,8 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
 .wg-card__add { left: 8px; padding: 0 8px 0 6px; background: var(--ink-100); color: var(--bg-000); pointer-events: none; }
 .wg-card__configure { right: 8px; justify-content: center; width: 26px; background: color-mix(in srgb, var(--bg-300) 90%, transparent) !important; border: 1px solid var(--line-200) !important; color: var(--ink-200); backdrop-filter: var(--blur-pop); }
 .wg-card__configure:hover { color: var(--ink-100); border-color: var(--line-300) !important; }
-.wg-card-wrap:hover .wg-card__add, .wg-card-wrap:hover .wg-card__configure, .wg-card-wrap:focus-within .wg-card__add, .wg-card-wrap:focus-within .wg-card__configure { opacity: 1; transform: none; }
+.wg-card-wrap:focus-within .wg-card__add, .wg-card-wrap:focus-within .wg-card__configure { opacity: 1; transform: none; }
+@media (hover: hover) { .wg-card-wrap:hover .wg-card__add, .wg-card-wrap:hover .wg-card__configure { opacity: 1; transform: none; } }
 
 .wg-preview { position: relative; height: 148px; flex: none; overflow: hidden; background: var(--bg-100); border-bottom: 1px solid var(--line-100);
   background-image: radial-gradient(var(--line-100) 1px, transparent 1.2px); background-size: 12px 12px; }
@@ -509,9 +513,7 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
 .dw-list-del {
   visibility: hidden;
 }
-.dw-list-item:hover .dw-list-del {
-  visibility: visible;
-}
+@media (hover: hover) { .dw-list-item:hover .dw-list-del { visibility: visible; } }
 .dw-list-input {
   flex: none;
   height: 30px;
@@ -958,4 +960,14 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
 /* Touch: fields at 16px or more, so iOS doesn't zoom in when they are focused. */
 @media (hover: none) {
   .dw-form-field .cell-input, .dw-form-default .cell-input { font-size: 16px; }
+}
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .dash-cell .dash-cell-add { opacity: 1; background: var(--bg-400); color: var(--ink-100); }
+  .dash-widget.editing .dash-widget-tools { opacity: 1; transform: none; pointer-events: auto; }
+  .dash-widget.editing .dash-rs-se::after { opacity: 1; }
+  .wg-head__title--link .cx-icon { opacity: 1; transform: none; }
+  .wg-card-wrap .wg-card__add, .wg-card-wrap .wg-card__configure { opacity: 1; transform: none; }
+  .dw-list-item .dw-list-del { visibility: visible; }
 }

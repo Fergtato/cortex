@@ -97,9 +97,7 @@
   display: none;
   gap: 2px;
 }
-.tree-row:hover .tree-actions {
-  display: flex;
-}
+@media (hover: hover) { .tree-row:hover .tree-actions { display: flex; } }
 
 .row-btn {
   display: flex;
@@ -237,9 +235,7 @@
 /* the global `.tree-actions { display: none }` also hides these rows' menus;
    restore them on hover the same way the page tree does (display, not
    visibility — visibility alone can't beat display:none). */
-.db-list-row:hover .tree-actions {
-  display: flex;
-}
+@media (hover: hover) { .db-list-row:hover .tree-actions { display: flex; } }
 /* reuse the page tree's drop indicators for the databases list */
 .db-list-row.drop-inside {
   background: var(--accent-dim);
@@ -273,3 +269,17 @@
 
 .row-btn { border-color: transparent; border-radius: var(--radius-xs); color: var(--ink-300); transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
 .row-btn:hover { border-color: transparent; background: var(--fill-strong); color: var(--ink-100); }
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .tree-row .tree-actions { display: flex; }
+  .db-list-row .tree-actions { display: flex; }
+}
+@media (hover: none) {
+  /* The row's buttons are always there on touch, each with a full-size hit area. */
+  .tree-actions .row-btn { width: 40px; height: 40px; border-color: transparent; }
+}
+@media (max-width: 639px) {
+  .tree-row { font-size: 17px; }
+  .tree-actions .row-btn { width: 44px; height: 44px; }
+}

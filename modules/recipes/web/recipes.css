@@ -64,7 +64,8 @@
 .rc-card__tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .rc-card__more { font: var(--text-data); color: var(--ink-300); align-self: center; }
 .rc-card__fav { position: absolute; top: 8px; right: 8px; opacity: 0; transition: opacity var(--dur-1) var(--ease-out); }
-.rc-card:hover .rc-card__fav, .rc-card__fav:focus-within, .rc-card__fav:has(.is-on) { opacity: 1; }
+.rc-card__fav:focus-within, .rc-card__fav:has(.is-on) { opacity: 1; }
+@media (hover: hover) { .rc-card:hover .rc-card__fav { opacity: 1; } }
 @media (hover: none) { .rc-card__fav { opacity: 1; } }
 
 .rc-fav {
@@ -147,7 +148,8 @@
   position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; display: grid; place-items: center; padding: 0;
   background: none; border: 0; border-radius: var(--radius-xs); color: var(--ink-300); cursor: pointer; opacity: 0;
 }
-.rc-meal:hover .rc-meal__x, .rc-meal__x:focus-visible { opacity: 1; }
+.rc-meal__x:focus-visible { opacity: 1; }
+@media (hover: hover) { .rc-meal:hover .rc-meal__x { opacity: 1; } }
 @media (hover: none) { .rc-meal__x { opacity: 1; } }
 .rc-meal__x:hover { background: var(--fill-active); color: var(--ink-100); }
 .rc-day__add {
@@ -538,3 +540,9 @@
 }
 .rc-ideas { display: flex; flex-wrap: wrap; gap: 6px; }
 .rc-idea { height: auto; min-height: 24px; padding: 4px 8px; text-transform: none; letter-spacing: 0; font-family: var(--font-sans); font-size: 12px; white-space: normal; text-align: left; }
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .rc-card .rc-card__fav { opacity: 1; }
+  .rc-meal .rc-meal__x { opacity: 1; }
+}
