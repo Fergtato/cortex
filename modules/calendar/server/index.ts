@@ -3,7 +3,8 @@ import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { forUser, textMatch, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
-import type { SearchHit } from "@cortex/core/server";
+import type { AgendaItem, AgendaRange, SearchHit } from "@cortex/core/server";
+import { addDaysW, utcToZoned } from "../shared/time";
 import { describeRule } from "../shared/rrule";
 import { calendarCreate, calendarPatch, DAY, eventCreate, eventPatch, ID, scopeSchema } from "../shared/schema";
 import { CALENDAR_SOURCES } from "../shared/types";
@@ -151,7 +152,7 @@ function routes(ctx: ServerContext) {
     const uid = c.get("userId");
     const [occurrences, agenda] = await Promise.all([
       svc(c).occurrences(from, to),
-      sources.length ? ctx.agenda(uid, { from, to, today }) : Promise.resolve([]),
+      sources.length ? ctx.agenda(uid, { from, to, today, sources }) : Promise.resolve([]),
     ]);
     return c.json({ occurrences, agenda: agenda.filter((a) => sources.includes(a.source)) });
   });
@@ -219,12 +220,49 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   });
 }
 
+const SERVER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+/**
+ * Calendar's own events as agenda items (Today asks for them; Calendar's
+ * range view never does). Zoned events move to the viewer's zone; an event
+ * covering several days shows on each, with its time only on the first.
+ */
+async function agenda(ctx: ServerContext, userId: string, range: AgendaRange): Promise<AgendaItem[]> {
+  const svc = calendarService(ctx.db, userId);
+  const [occ, cals] = await Promise.all([svc.occurrences(range.from, range.to), svc.listCalendars()]);
+  const names = new Map(cals.map((c) => [c.id, c.name]));
+  const tz = range.tz || SERVER_ZONE;
+  const local = (s: string) => (s.endsWith("Z") ? utcToZoned(Date.parse(s), tz) : s);
+  const out: AgendaItem[] = [];
+  for (const o of occ) {
+    const start = local(o.start);
+    const end = local(o.end);
+    const first = start.slice(0, 10);
+    // All-day ends are exclusive; a timed event ending at midnight doesn't cover that day.
+    const endDay = o.allDay || end.slice(11, 16) === "00:00" ? addDaysW(end.slice(0, 10), -1) : end.slice(0, 10);
+    const lastIncl = endDay < first ? first : endDay;
+    for (let d = first < range.from ? range.from : first; d <= lastIncl && d <= range.to; d = addDaysW(d, 1)) {
+      out.push({
+        source: "calendar",
+        id: `${o.key}#${d}`,
+        title: o.title || "Untitled event",
+        date: d,
+        time: !o.allDay && d === first ? start.slice(11, 16) : null,
+        meta: o.location || names.get(o.calendarId) || "",
+        href: `/calendar?view=day&date=${d}`,
+      });
+    }
+  }
+  return out;
+}
+
 export const calendarServer: CortexServerModule = {
   id: "calendar",
   api: calendarApi,
   migrations,
   routes,
   search,
+  agenda,
   jobs: [{ id: "refresh", everyMinutes: 15, run: (ctx) => refreshDue(ctx).then(() => undefined) }],
   automationActions: calendarActions,
 };

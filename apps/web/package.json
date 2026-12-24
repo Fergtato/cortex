@@ -24,6 +24,7 @@
     "@cortex/module-outfits": "*",
     "@cortex/module-projects": "*",
     "@cortex/module-capture": "*",
+    "@cortex/module-today": "*",
     "@cortex/module-music": "*",
     "@cortex/module-recipes": "*",
     "@cortex/module-watchlist": "*",

@@ -145,6 +145,12 @@ export interface AgendaRange {
   to: string;
   /** The viewer's local today. */
   today: string;
+  /** The viewer's IANA zone: sources with zoned times give the viewer's local day and HH:MM. */
+  tz?: string;
+  /** Also return open things from before `from` (Lists' overdue items), with their own dates. */
+  overdue?: boolean;
+  /** Only these modules are asked (module ids). */
+  sources?: string[];
 }
 
 /**
