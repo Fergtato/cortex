@@ -321,7 +321,7 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
 
 /* ======================================================= layout popover */
 .dash-pop {
-  position: fixed; z-index: 950; width: 320px; max-height: calc(100vh - 80px); overflow-y: auto; padding: var(--space-2) var(--space-4);
+  position: fixed; z-index: 950; width: 320px; max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); overflow-y: auto; padding: var(--space-2) var(--space-4);
   background: color-mix(in srgb, var(--bg-300) 94%, transparent); backdrop-filter: var(--blur-pop);
   border: 1px solid var(--line-200); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
   font-family: var(--font-sans); color: var(--ink-100); animation: cx-pop var(--dur-2) var(--ease-out) both;

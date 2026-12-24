@@ -206,7 +206,7 @@ button.bm-chip:hover { border-color: var(--line-300); color: var(--ink-100); }
 
 /* ---------- floating layers: popover, menu ---------- */
 .bm-pop {
-  position: fixed; z-index: 1200; max-height: min(420px, calc(100vh - 16px)); overflow: auto;
+  position: fixed; z-index: 1200; max-height: min(420px, calc(100vh - 16px)); max-height: min(420px, calc(100dvh - 16px)); overflow: auto;
   background: color-mix(in srgb, var(--bg-300) 92%, transparent);
   backdrop-filter: var(--blur-pop); -webkit-backdrop-filter: var(--blur-pop);
   border: 1px solid var(--line-200); border-radius: var(--radius-md); box-shadow: var(--shadow-pop);
@@ -258,7 +258,7 @@ button.bm-chip:hover { border-color: var(--line-300); color: var(--ink-100); }
   animation: bm-fade var(--dur-2) var(--ease-out) both;
 }
 .bm-modal {
-  position: relative; display: flex; max-width: 100%; max-height: calc(100vh - 2 * var(--space-5));
+  position: relative; display: flex; max-width: 100%; max-height: calc(100vh - 2 * var(--space-5)); max-height: calc(100dvh - 2 * var(--space-5));
   background: var(--bg-300); border: 1px solid var(--line-200); border-radius: var(--radius-lg); box-shadow: var(--shadow-modal);
   overflow: hidden; animation: bm-modal-in var(--dur-3) var(--ease-out) both;
 }
@@ -312,7 +312,7 @@ button.bm-chip:hover { border-color: var(--line-300); color: var(--ink-100); }
 .bm-iconpick[aria-checked="true"] { background: var(--bg-000); border-color: var(--line-300); color: var(--ink-100); }
 
 /* ---------- detail ---------- */
-.bm-detail { width: min(1180px, 100%); height: min(780px, calc(100vh - 2 * var(--space-5))); }
+.bm-detail { width: min(1180px, 100%); height: min(780px, calc(100vh - 2 * var(--space-5))); height: min(780px, calc(100dvh - 2 * var(--space-5))); }
 .bm-detail--missing { width: 420px; height: auto; justify-content: center; }
 .bm-detail__media { position: relative; flex: 1.5; min-width: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; background: var(--bg-000); }
 .bm-detail__backdrop { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(40px) saturate(1.2); opacity: .35; }

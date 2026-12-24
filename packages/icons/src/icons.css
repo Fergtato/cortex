@@ -18,7 +18,7 @@
 }
 
 /* ---------- Icon picker (a Modal from @cortex/ui) ---------- */
-.ip.cx-modal { height: min(720px, calc(100vh - 48px)); }
+.ip.cx-modal { height: min(720px, calc(100vh - 48px)); height: min(720px, calc(100dvh - 48px)); }
 .ip .ip-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .ip-bar {
   display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap;

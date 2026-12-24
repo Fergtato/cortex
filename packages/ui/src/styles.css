@@ -714,7 +714,7 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
 /* Popover (anchored, portalled to <body>, flips and clamps to the viewport). */
 .cx-pop {
   position: fixed; z-index: 1100; top: 0; left: 0;
-  max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto;
+  max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow: auto;
   border-radius: var(--radius-md);
   transform-origin: var(--pop-origin, top left);
   animation: cx-pop-in var(--dur-2) var(--ease-out) both;
@@ -801,7 +801,7 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
 }
 .cx-dialog {
   position: relative;
-  width: min(420px, 100%); max-height: calc(100vh - 32px);
+  width: min(420px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
   display: flex; flex-direction: column; gap: var(--space-4);
   padding: var(--space-5);
   background: var(--bg-300); border: 1px solid var(--pop-line); border-radius: var(--radius-lg);

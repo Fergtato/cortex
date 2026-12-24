@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DialogProvider, RouterProvider } from "@cortex/core";
-import { installPhoneMode } from "@cortex/ui";
+import { installKeyboardInset, installPhoneMode } from "@cortex/ui";
 import "@cortex/ui/styles.css";
 import "./app.css";
 import "@cortex/ui/phone.css";
@@ -16,6 +16,7 @@ const queryClient = new QueryClient({
 });
 
 installPhoneMode();
+installKeyboardInset();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
