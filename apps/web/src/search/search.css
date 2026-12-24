@@ -40,3 +40,21 @@
   .gs__foot { display: none; }
 }
 .gs__results.is-stale .gs__group:not(:first-child) { opacity: 0.55; transition: opacity var(--dur-2) var(--ease-out); }
+
+/* Phones: search fills the screen, above the keyboard. */
+@media (max-width: 639px) {
+  .gs-scrim { padding: 0; place-items: stretch; }
+  .gs {
+    width: 100%; height: calc(100dvh - var(--kb)); max-height: none;
+    border-radius: 0; border: 0; padding-top: var(--safe-top);
+    animation-name: cx-fade;
+  }
+  .gs__results { overscroll-behavior: contain; }
+  .gs__row { min-height: 50px; font-size: 17px; }
+  .gs__snippet { font-size: 15px; }
+}
+.gs__cancel { display: none; }
+@media (max-width: 639px) {
+  .gs__esc { display: none; }
+  .gs__cancel { display: inline-flex; align-items: center; height: 44px; padding: 0 var(--space-1); border: 0; background: none; color: var(--accent); font: inherit; font-size: 17px; cursor: pointer; }
+}

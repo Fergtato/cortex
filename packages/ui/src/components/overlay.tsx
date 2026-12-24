@@ -1,4 +1,4 @@
-import {
+import React, {
   useCallback,
   useEffect,
   useId,
@@ -15,6 +15,8 @@ import { createPortal } from "react-dom";
 import { cx } from "../cx";
 import { Icon, type IconName } from "./Icon";
 import { Button } from "./controls";
+import { usePhone } from "../phone";
+import { pushLayer, revealFocused, shouldDismiss, topLayer } from "./sheet";
 
 /*
  * Floating layers: Popover (anchored), Menu (a popover of actions), Modal.
@@ -24,21 +26,50 @@ import { Button } from "./controls";
 
 // ---------------------------------------------------------------- layer stack
 
-const layers: symbol[] = [];
-
-/** Registers an open layer; `isTop()` says whether it should react to Escape. */
-function useLayer(open: boolean) {
+/** Registers an open layer (the stack lives in sheet.ts); `isTop()` says whether it should react to Escape. */
+export function useLayer(open: boolean) {
   const id = useRef(Symbol("layer"));
   useEffect(() => {
     if (!open) return;
-    const me = id.current;
-    layers.push(me);
-    return () => {
-      const i = layers.lastIndexOf(me);
-      if (i >= 0) layers.splice(i, 1);
-    };
+    return pushLayer(id.current);
   }, [open]);
-  return useCallback(() => layers[layers.length - 1] === id.current, []);
+  return useCallback(() => topLayer() === id.current, []);
+}
+
+/**
+ * Drag-to-dismiss for a phone sheet: spread the returned handlers on its grab
+ * handle. The sheet follows the finger down and springs back unless
+ * `shouldDismiss` says to close.
+ */
+export function useSheetDrag(sheet: RefObject<HTMLElement | null>, onClose: () => void) {
+  const start = useRef<{ y: number; t: number; id: number } | null>(null);
+  const end = (e: React.PointerEvent, cancelled = false) => {
+    const s = start.current;
+    const el = sheet.current;
+    start.current = null;
+    if (!s || !el || s.id !== e.pointerId) return;
+    const dy = e.clientY - s.y;
+    const v = dy / Math.max(1, e.timeStamp - s.t);
+    el.style.transition = "transform 180ms var(--ease-out)";
+    if (!cancelled && shouldDismiss(dy, v, el.offsetHeight)) {
+      el.style.transform = "translateY(100%)";
+      window.setTimeout(onClose, 160);
+    } else el.style.transform = "";
+  };
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      start.current = { y: e.clientY, t: e.timeStamp, id: e.pointerId };
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+      if (sheet.current) sheet.current.style.transition = "none";
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const s = start.current;
+      if (!s || s.id !== e.pointerId || !sheet.current) return;
+      sheet.current.style.transform = `translateY(${Math.max(0, e.clientY - s.y)}px)`;
+    },
+    onPointerUp: (e: React.PointerEvent) => end(e),
+    onPointerCancel: (e: React.PointerEvent) => end(e, true),
+  };
 }
 
 function useEscape(open: boolean, onClose: () => void) {
@@ -142,6 +173,8 @@ export interface PopoverProps {
   "aria-label"?: string;
   /** Focus the first focusable element inside on open (default true). */
   autoFocus?: boolean;
+  /** On phones, open as a sheet at the bottom instead of next to the anchor (default true). */
+  sheet?: boolean;
   children?: ReactNode;
 }
 
@@ -157,10 +190,12 @@ export function Popover({
   style,
   role = "dialog",
   autoFocus = true,
+  sheet: sheetProp = true,
   children,
   ...aria
 }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const sheet = usePhone() && sheetProp;
   const [pos, setPos] = useState<Position | null>(null);
   const anchorRef = useRef(anchor);
   anchorRef.current = anchor;
@@ -170,13 +205,15 @@ export function Popover({
     const el = ref.current;
     const rect = anchorRect(anchorRef.current);
     if (!el || !rect) return;
+    // A phone sheet sits at the bottom of the screen (CSS); only "placed" matters.
+    if (sheet) return setPos((p) => p ?? { top: 0, left: 0, maxHeight: 0, side: "bottom", origin: "bottom center" });
     if (matchWidth) el.style.minWidth = `${rect.width}px`;
     // Measure at natural size: drop the previous max-height first.
     el.style.maxHeight = "";
     const w = el.offsetWidth;
     const h = el.scrollHeight;
     setPos(placeFloating(rect, w, h, placement, offset));
-  }, [placement, offset, matchWidth]);
+  }, [placement, offset, matchWidth, sheet]);
 
   useLayoutEffect(() => {
     if (!open) return setPos(null);
@@ -218,7 +255,7 @@ export function Popover({
       const t = e.target as Node;
       if (ref.current?.contains(t)) return;
       if (anchorEl(anchorRef.current)?.contains(t)) return;
-      const other = (t as Element).closest?.(".cx-pop, .cx-dialog");
+      const other = (t as Element).closest?.(".cx-pop, .cx-dialog, .cx-sheet-scrim");
       if (other && Number(other.getAttribute("data-depth") ?? -1) > depth.current) return;
       close.current();
     };
@@ -243,24 +280,26 @@ export function Popover({
   }, [open]);
 
   if (!open || typeof document === "undefined") return null;
-  return createPortal(
+  const panel = (
     <div
       ref={ref}
       role={role}
       tabIndex={-1}
       data-side={pos?.side}
       data-depth={depth.current}
-      className={cx("cx-pop cx-floating", !pos && "is-measuring", className)}
+      className={cx("cx-pop cx-floating", sheet && "cx-pop--sheet", !pos && "is-measuring", className)}
       style={{
         ...style,
-        ...(pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight, ["--pop-origin" as string]: pos.origin } : null),
+        ...(pos && !sheet ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight, ["--pop-origin" as string]: pos.origin } : null),
       }}
+      onFocus={sheet ? revealFocused : undefined}
       {...aria}
     >
       {children}
-    </div>,
-    document.body,
+    </div>
   );
+  // On phones the scrim's press is "outside", so the document listener above closes it.
+  return createPortal(sheet ? <div className="cx-sheet-scrim" data-depth={depth.current}>{panel}</div> : panel, document.body);
 }
 
 /** State helper for a button that toggles a popover: `const pop = usePopover(); <button ref={pop.ref} onClick={pop.toggle}>`. */
@@ -294,6 +333,7 @@ function focusItem(menu: HTMLElement, dir: 1 | -1 | "first" | "last") {
 
 /** A popover of actions with arrow-key navigation. Children are MenuItem / MenuSeparator / MenuTitle. */
 export function Menu({ className, children, ...rest }: MenuProps) {
+  const phone = usePhone() && rest.sheet !== false;
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const menu = e.currentTarget;
     if (e.key === "ArrowDown") (e.preventDefault(), focusItem(menu, 1));
@@ -306,6 +346,14 @@ export function Menu({ className, children, ...rest }: MenuProps) {
     <Popover {...rest} role="menu" className={cx("cx-menu-pop", className)}>
       <div className="cx-menu" onKeyDown={onKeyDown}>
         {children}
+        {phone && (
+          <>
+            <MenuSeparator />
+            <MenuItem className="cx-menu__cancel" onClick={rest.onClose}>
+              Cancel
+            </MenuItem>
+          </>
+        )}
       </div>
     </Popover>
   );
@@ -403,6 +451,8 @@ export function Modal({ open, onClose, title, subtitle, size = "md", footer, dis
   }, [open]);
   useEscape(open, onClose);
   useFocusTrap(open, box);
+  const phone = usePhone();
+  const drag = useSheetDrag(box, onClose);
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div
@@ -419,7 +469,9 @@ export function Modal({ open, onClose, title, subtitle, size = "md", footer, dis
         aria-labelledby={title ? titleId : undefined}
         data-depth={depth}
         tabIndex={-1}
+        onFocus={phone ? revealFocused : undefined}
       >
+        {phone && dismissable && <div className="cx-sheet__handle" aria-hidden="true" {...drag} />}
         {(title || !hideClose) && (
           <div className="cx-modal__head">
             <div style={{ flex: 1, minWidth: 0 }}>

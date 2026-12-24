@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { pushLayer, revealFocused, usePhone } from "@cortex/ui";
 import "./pop.css";
 
 /*
@@ -63,12 +64,16 @@ export function Popover({ anchor, onClose, children, className, placement = "bot
   closeRef.current = onClose;
 
   const anchorEl = useCallback(() => (anchor && "current" in anchor ? anchor.current : anchor), [anchor]);
+  // Phones: a sheet at the bottom (pop.css), so there's nothing to place and the anchor may scroll away.
+  const sheet = usePhone();
+  useEffect(() => pushLayer(Symbol("lists-pop")), []);
 
   const place = useCallback(() => {
     const el = ref.current;
     const anchor = anchorEl();
     if (!anchor || !el) return;
     if (!anchor.isConnected) return closeRef.current();
+    if (sheet) return setPos((cur) => cur ?? { left: 0, top: 0, maxHeight: 0, origin: "bottom center" });
     const a = anchor.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -83,7 +88,7 @@ export function Popover({ anchor, onClose, children, className, placement = "bot
     const p = computePosition(a, w, h, placement, gap, vw, vh);
     if (matchWidth) p.minWidth = Math.round(a.width);
     setPos((cur) => (cur && cur.left === p.left && cur.top === p.top && cur.maxHeight === p.maxHeight && cur.minWidth === p.minWidth ? cur : p));
-  }, [anchorEl, placement, gap, matchWidth]);
+  }, [anchorEl, placement, gap, matchWidth, sheet]);
 
   useLayoutEffect(place);
 
@@ -128,7 +133,7 @@ export function Popover({ anchor, onClose, children, className, placement = "bot
       if (ref.current?.contains(t) || anchor?.contains(t)) return;
       // Dialogs and shared popovers opened from inside it (confirm, a date field's calendar)
       // are outside it in the DOM, but not "away" from it.
-      if ((t as Element).closest?.(".cx-dialog, .cx-dialog-scrim, .cx-pop")) return;
+      if ((t as Element).closest?.(".cx-dialog, .cx-dialog-scrim, .cx-pop, .cx-sheet-scrim:not(.ls-pop-scrim)")) return;
       closeRef.current();
     };
     const onKey = (e: KeyboardEvent) => {
@@ -150,15 +155,23 @@ export function Popover({ anchor, onClose, children, className, placement = "bot
     };
   }, [anchorEl, restoreFocus]);
 
-  const style: CSSProperties = pos
+  const style: CSSProperties = sheet
+    ? pos ? {} : { visibility: "hidden" }
+    : pos
     ? { position: "fixed", left: pos.left, top: pos.top, right: "auto", bottom: "auto", ...(pos.minWidth ? { ["--anchor-w" as string]: `${pos.minWidth}px` } : {}), maxHeight: pos.maxHeight, transformOrigin: pos.origin }
     : { position: "fixed", left: -10000, top: 0, pointerEvents: "none" };
 
   return createPortal(
     // React events bubble through portals to the anchor's ancestors (rows, cells, draggable items); keep them here.
     <div className="lists-root ls-pop-layer" onClick={stop} onMouseDown={stop} onPointerDown={stop} onDoubleClick={stop} onKeyDown={stop} onDragStart={stop}>
-      <div ref={ref} className={`ls-pop${className ? ` ${className}` : ""}`} role={role} aria-label={rest["aria-label"]} style={style} onKeyDown={onMenuKey}>
+      {sheet && <div className="cx-sheet-scrim ls-pop-scrim" />}
+      <div ref={ref} className={`ls-pop${sheet ? " ls-pop--sheet" : ""}${className ? ` ${className}` : ""}`} role={role} aria-label={rest["aria-label"]} style={style} onKeyDown={onMenuKey} onFocus={sheet ? revealFocused : undefined}>
         {children}
+        {sheet && role === "menu" && (
+          <button type="button" role="menuitem" className="ls-menu__item ls-pop__cancel" onClick={() => closeRef.current()}>
+            Cancel
+          </button>
+        )}
       </div>
     </div>,
     document.body,

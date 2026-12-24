@@ -92,3 +92,50 @@
   .cx-cal__month, .cx-cal__day { font-size: 16px; }
   .cx-cal__wd { font-size: 12px; }
 }
+
+/* ---------- Sheets ----------
+   On phones, popovers, menus and dialogs rise from the bottom over a scrim and
+   sit above the keyboard (--kb). The page behind never scrolls with them. */
+.cx-sheet-scrim, .cx-sheet__handle { display: none; }
+@media (max-width: 639px) {
+  .cx-sheet-scrim {
+    display: flex; flex-direction: column; justify-content: flex-end;
+    position: fixed; inset: 0 0 var(--kb) 0; z-index: 1100;
+    background: var(--scrim);
+    animation: cx-fade var(--dur-2) var(--ease-out) backwards;
+    overscroll-behavior: contain;
+  }
+  /* Lists' popover sits beside its scrim, not inside it. */
+  .ls-pop-scrim { z-index: 899; }
+  .cx-pop.cx-pop--sheet, .ls-pop.ls-pop--sheet {
+    left: 0; right: 0; top: auto; bottom: var(--kb);
+    width: auto; min-width: 0; max-width: none;
+    max-height: calc(100dvh - var(--kb) - var(--safe-top) - 24px);
+    padding: var(--space-2) var(--space-2) calc(var(--space-2) + var(--safe-bottom));
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0; border-bottom: 0;
+    overflow-y: auto; overscroll-behavior: contain;
+    animation: cx-sheet-in var(--dur-3) var(--ease-out) backwards;
+  }
+  .cx-pop.cx-pop--sheet { position: relative; }
+  .ls-pop.ls-pop--sheet { position: fixed; }
+  [data-kb] .cx-pop--sheet, [data-kb] .ls-pop--sheet { padding-bottom: var(--space-2); }
+  .cx-pop--sheet .cx-menu, .ls-pop--sheet { font-size: 17px; }
+  .ls-pop.ls-pop--sheet .ls-menu__item { min-height: 50px; font-size: 17px; }
+  .cx-menu__cancel, .ls-pop.ls-pop--sheet .ls-pop__cancel { justify-content: center; font-weight: 600; }
+  .cx-menu__cancel .cx-menu__label { flex: none; }
+  .ls-pop.ls-pop--sheet .ls-pop__cancel { width: 100%; margin-top: var(--space-1); border-top: 1px solid var(--line-100); border-radius: 0; }
+
+  /* Dialogs and modals: above the keyboard, a grab handle to drag them away. */
+  .cx-dialog-scrim { padding-bottom: var(--kb); overscroll-behavior: contain; }
+  .cx-dialog { max-height: calc(100dvh - var(--kb) - var(--safe-top) - 24px); padding-bottom: calc(var(--space-5) + var(--safe-bottom)); }
+  .cx-modal { padding-bottom: var(--safe-bottom); }
+  [data-kb] .cx-dialog { padding-bottom: var(--space-5); }
+  [data-kb] .cx-modal { padding-bottom: 0; }
+  .cx-modal__body, .cx-dialog__choices { overscroll-behavior: contain; }
+  .cx-sheet__handle {
+    display: grid; place-items: center; flex: none; height: 24px; margin-bottom: -8px;
+    touch-action: none; cursor: grab;
+  }
+  .cx-sheet__handle::before { content: ""; width: 36px; height: 5px; border-radius: 3px; background: var(--line-300, var(--ink-300)); opacity: .6; }
+  .cx-dialog__actions .cx-btn { flex: 1; }
+}

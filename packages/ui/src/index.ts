@@ -14,6 +14,7 @@ export { DateField, DateInput, type DateInputProps } from "./components/DateInpu
 export * from "./dates";
 export { PHONE_QUERY, usePhone, installPhoneMode } from "./phone";
 export { keyboardInset, installKeyboardInset } from "./keyboard";
+export { shouldDismiss, isLayerOpen, pushLayer, revealFocused } from "./components/sheet";
 export {
   Popover,
   usePopover,
@@ -24,6 +25,8 @@ export {
   MenuTitle,
   Modal,
   useFocusTrap,
+  useLayer,
+  useSheetDrag,
   Skeleton,
   Spinner,
   EmptyState,
