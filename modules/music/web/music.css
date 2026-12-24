@@ -321,3 +321,11 @@
   .mu-track .mu-track__play { opacity: 1; }
   .mu-tracks.is-numbered .mu-track .mu-track__n { visibility: hidden; }
 }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  .mu-chip, .mu-link, .mu-track__play { position: relative; }
+  .mu-chip::before, .mu-link::before, .mu-track__play::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+  .mu-e { font-size: 12px; }
+  .mu-card__title, .mu-link { font-size: 15px; }
+}

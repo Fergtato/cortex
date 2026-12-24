@@ -267,3 +267,9 @@
   .ls-item .ls-item__open { opacity: 1; }
   .ls-section__head .cx-btn { opacity: 1; }
 }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  .ls-check, .ls-item__open { position: relative; }
+  .ls-check::before, .ls-item__open::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+}

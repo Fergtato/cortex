@@ -971,3 +971,9 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   .wg-card-wrap .wg-card__add, .wg-card-wrap .wg-card__configure { opacity: 1; transform: none; }
   .dw-list-item .dw-list-del { visibility: visible; }
 }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  .wg-head__title--link { position: relative; }
+  .wg-head__title--link::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+}

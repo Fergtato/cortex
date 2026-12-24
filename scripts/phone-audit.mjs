@@ -9,7 +9,7 @@
 // Run scripts/phone-seed.mjs first: empty apps hide most problems.
 // Exits 1 when a non-exempt finding exists.
 import { createRequire } from "node:module";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright-core");
 
@@ -19,6 +19,21 @@ const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] :
 const B = opt("--base", "http://localhost:8120").replace(/\/$/, "");
 const DESKTOP = flag("--desktop");
 const LARGE = flag("--large-text");
+/**
+ * iPhone's largest standard text size: Safari sets -apple-system-body to 23px,
+ * and phone.css's @supports block switches the tokens to rem. Chromium has
+ * neither, so apply that block's rules directly with a 23px root.
+ */
+const LARGE_CSS = (() => {
+  const css = readFileSync(new URL("../packages/ui/src/phone.css", import.meta.url), "utf8");
+  const at = css.indexOf("@supports (font: -apple-system-body)");
+  if (at < 0) return "html{font-size:23px !important}";
+  let i = css.indexOf("{", at) + 1, depth = 1;
+  const from = i;
+  for (; i < css.length && depth; i++) depth += css[i] === "{" ? 1 : css[i] === "}" ? -1 : 0;
+  const inner = css.slice(from, i - 1).replace(/html\s*\{[^}]*\}/, "");
+  return `@media (max-width: 639px) { html { font-size: 23px !important; } ${inner} }`;
+})();
 const OUT = opt("--out", `phone-audit/${DESKTOP ? "desktop" : LARGE ? "large" : "phone"}`);
 const given = argv.filter((a, i) => !a.startsWith("--") && !["--base", "--out"].includes(argv[i - 1]));
 if (/:(8080|8090)$/.test(new URL(B).host)) throw new Error("Refusing to audit port 8080 or 8090: those hold real data.");
@@ -67,7 +82,7 @@ const routes = given.length ? given : [...START, ...(await deepRoutes().catch(()
 const pages = [];
 for (const route of routes) {
   await page.goto(B + route, { waitUntil: "networkidle" }).catch(() => {});
-  if (LARGE) await page.addStyleTag({ content: "html{font-size:23px !important}" });
+  if (LARGE) await page.addStyleTag({ content: LARGE_CSS });
   await page.waitForTimeout(1200);
   const name = route.replace(/\//g, "_").replace(/^_/, "") || "home";
   if (DESKTOP) { await page.screenshot({ path: `${OUT}/${name}.png` }); pages.push({ route }); continue; }
@@ -89,7 +104,18 @@ for (const route of routes) {
     }
     const smallTargets = [];
     for (const e of all.filter((e) => e.matches("button, a[href], [role=button], [role=tab], [role=menuitem], [role=switch], input[type=checkbox], select, summary"))) {
-      const r = e.getBoundingClientRect(); if (r.width < 44 || r.height < 44) keep(e, smallTargets, { el: sel(e), w: Math.round(r.width), h: Math.round(r.height) });
+      const r = e.getBoundingClientRect();
+      // A hit area may be an absolutely placed ::before/::after with px insets (negative = larger than the box).
+      let w = r.width, h = r.height;
+      for (const pseudo of ["::before", "::after"]) {
+        const ps = getComputedStyle(e, pseudo);
+        if (ps.content === "none" || ps.position !== "absolute" || getComputedStyle(e).position === "static") continue;
+        const px = (v) => (v.endsWith("px") ? parseFloat(v) : NaN);
+        const [t, rt, b, l] = [ps.top, ps.right, ps.bottom, ps.left].map(px);
+        if ([t, rt, b, l].some(Number.isNaN)) continue;
+        w = Math.max(w, r.width - l - rt); h = Math.max(h, r.height - t - b);
+      }
+      if (w < 43.5 || h < 43.5) keep(e, smallTargets, { el: sel(e), w: Math.round(w), h: Math.round(h) });
     }
     const smallText = [];
     for (const e of all) {

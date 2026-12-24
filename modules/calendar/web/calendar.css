@@ -273,3 +273,14 @@
   .cal-phone-views .cal-short { display: none; }
   .cal-phone-views .cal-long { display: inline; }
 }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  .cal-agenda__row { min-height: 44px; }
+  /* Line height, not flex, so long titles still end in an ellipsis. */
+  .cal-chip__label, .cal-chip--agenda .cal-chip__label { min-height: 44px; line-height: 44px; font-size: 15px; }
+  .cal-tick { position: relative; }
+  .cal-tick::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+  .cal-agenda__time, .cal-agenda__wd { font-size: 12px; }
+  .cal-agenda__title { font-size: 15px; }
+}

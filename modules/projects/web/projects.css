@@ -330,3 +330,12 @@
   .pj-banner .pj-banner__tools { opacity: 1; }
   .pj-ref .pj-ref__remove { opacity: 1; }
 }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  .pj-select, .pj-tab { min-height: 44px; }
+  .pj-track__step, .pj-tag button { position: relative; }
+  .pj-track__step::before, .pj-tag button::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+  .pj-section__head, .pj-due, .pj-tag, .pj-track__label, .pj-track--compact .pj-track__label, .pj-track__name { font-size: 12px; }
+  .pj-card__name { font-size: 15px; }
+}
