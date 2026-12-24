@@ -255,3 +255,8 @@
 .cal-block.is-short { flex-direction: row; align-items: center; gap: 6px; padding-top: 0; padding-bottom: 0; }
 .cal-block.is-short .cal-block__title { flex: 0 1 auto; min-width: 2em; }
 .cal-block.is-short .cal-block__time { flex: 1 1 0; min-width: 0; }
+
+/* Touch: fields at 16px or more, so iOS doesn't zoom in when they are focused. */
+@media (hover: none) {
+  .cal-quick__input { font-size: 16px; }
+}

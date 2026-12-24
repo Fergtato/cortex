@@ -12,6 +12,7 @@ export { CountUp, TypeText } from "./components/motion";
 export { InlineRename } from "./components/InlineRename";
 export { DateField, DateInput, type DateInputProps } from "./components/DateInput";
 export * from "./dates";
+export { PHONE_QUERY, usePhone, installPhoneMode } from "./phone";
 export {
   Popover,
   usePopover,

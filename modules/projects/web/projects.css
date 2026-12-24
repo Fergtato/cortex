@@ -315,3 +315,8 @@
   .pj-card, .pj-card:hover { transition: none; transform: none; }
   .pj-ghost .pj-bcard { rotate: none; }
 }
+
+/* Touch: fields at 16px or more, so iOS doesn't zoom in when they are focused. */
+@media (hover: none) {
+  .pj-tags__box input { font-size: 16px; }
+}

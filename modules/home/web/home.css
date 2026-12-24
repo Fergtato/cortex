@@ -954,3 +954,8 @@ button.wg-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   .dash-widget-tools { opacity: 1; transform: none; pointer-events: auto; }
   .dash-history { display: none; }
 }
+
+/* Touch: fields at 16px or more, so iOS doesn't zoom in when they are focused. */
+@media (hover: none) {
+  .dw-form-field .cell-input, .dw-form-default .cell-input { font-size: 16px; }
+}

@@ -1690,3 +1690,8 @@
 /* No browser spinners in number cells; arrow keys move between rows. */
 .lists-root .db-table input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .lists-root .db-table input[type="number"]::-webkit-inner-spin-button, .lists-root .db-table input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Touch: fields at 16px or more, so iOS doesn't zoom in when they are focused. */
+@media (hover: none) {
+  .lists-root .cell-input, .lists-root .cell-input input, .lists-root .db-control-select, .lists-root .db-control-input, .lists-root .filter-pop-select, .lists-root .filter-pop-input, .lists-root .agg-select { font-size: 16px; }
+}

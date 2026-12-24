@@ -1,0 +1,77 @@
+/*
+ * Phone mode and touch rules. Imported by the app entry after styles.css and
+ * app.css so equal-specificity rules here win. Desktop (a mouse, a window wider
+ * than 639px) is untouched: every rule is inside a phone or touch query.
+ *
+ * Floors in phone mode: running text 15px, labels 12px, fields 16px (smaller
+ * fields make iOS zoom in on focus), tap targets 44pt. Module stylesheets keep
+ * their own phone overrides next to their rules.
+ */
+
+/* Touch everywhere (phones, tablets, touch laptops): no double-tap zoom or tap
+   delay, no grey flash, pressed states instead of hover. */
+@media (hover: none) {
+  html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  * { -webkit-tap-highlight-color: transparent; }
+  /* Fields that set no size of their own; the audit catches the rest. */
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), textarea, select) {
+    font-size: max(16px, 1em);
+  }
+  .cx-input input, input.cx-input, select.cx-input, textarea.cx-input, .cx-textarea, .cx-select, .cx-input select, .cx-date input { font-size: 16px; }
+  /* Chrome isn't text to select or long-press. */
+  button, .cx-btn, .cx-rail, .cx-top, .cx-nav, .cx-seg, .cx-menu__item, .cx-badge { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .cx-btn:active, .cx-nav:active, .cx-menu__item:active, .tree-row:active, .cx-seg button:active { background: var(--fill-active); }
+}
+
+@media (max-width: 639px) {
+  /* The iOS scale. :root:root outranks [data-density] on <html>. */
+  :root:root {
+    --text-body: 400 17px/22px var(--font-sans);
+    --text-body-sm: 400 15px/20px var(--font-sans);
+    --text-heading: 500 19px/24px var(--font-sans);
+    --text-page-title: 600 34px/40px var(--font-sans);
+    --text-label: 500 12px/16px var(--font-mono);
+    --text-data: 400 14px/18px var(--font-mono);
+    --control-h: 44px;
+    --control-h-sm: 36px;
+  }
+  /* Follow the iPhone's text size (Settings → Display → Text Size): Safari
+     sets this font to the reader's chosen body size, 17px by default. */
+  @supports (font: -apple-system-body) {
+    html { font: -apple-system-body; font-family: var(--font-sans); }
+    :root:root {
+      --text-body: 400 1rem/1.3rem var(--font-sans);
+      --text-body-sm: 400 0.882rem/1.18rem var(--font-sans);
+      --text-heading: 500 1.118rem/1.41rem var(--font-sans);
+      --text-page-title: 600 2rem/2.35rem var(--font-sans);
+    }
+  }
+
+  html, body { overflow-x: clip; overscroll-behavior-x: none; }
+
+  /* Type helpers and body. */
+  body { font-size: 17px; }
+  .body { font-size: 17px; line-height: 22px; }
+  .body-sm { font-size: 15px; line-height: 20px; }
+  .label, .cx-label, .cx-kbd, .cx-badge, .cx-btn--outline, .cx-panel__meta, .cx-stat__foot, .cx-meter__head, .cx-side__group, .cx-nav__count, .cx-menu__hint { font-size: 12px; }
+  .data, .cx-delta, .cx-stat__unit { font-size: 14px; }
+
+  /* Controls. */
+  .cx-btn { font-size: 16px; }
+  .cx-btn--sm { font-size: 15px; }
+  .cx-btn--icon { min-width: 44px; }
+  .cx-seg button { font-size: 12px; min-height: 36px; }
+  .cx-seg--sm button { font-size: 12px; height: 32px; }
+  .cx-toggle, .cx-check { font-size: 16px; min-height: 44px; }
+  .cx-field__hint { font-size: 13px; line-height: 18px; }
+
+  /* Navigation and lists. */
+  .cx-side__title { font-size: 17px; }
+  .cx-nav { font-size: 17px; min-height: 44px; }
+  .cx-side-project__name { font-size: 15px; }
+  .cx-crumbs { font-size: 17px; }
+  .cx-menu__item { font-size: 17px; min-height: 50px; }
+  .cx-toast__text { font-size: 15px; }
+  .cx-cal__month, .cx-cal__day { font-size: 16px; }
+  .cx-cal__wd { font-size: 12px; }
+}

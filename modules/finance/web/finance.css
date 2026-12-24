@@ -229,3 +229,8 @@
 .fin-rec__actions { display: flex; gap: 2px; flex: none; }
 .fin-upcoming { display: flex; flex-direction: column; gap: var(--space-2); height: 100%; overflow: auto; }
 .fin-upcoming__head { display: flex; justify-content: space-between; align-items: baseline; }
+
+/* Touch: fields at 16px or more, so iOS doesn't zoom in when they are focused. */
+@media (hover: none) {
+  .fin-select { font-size: 16px; }
+}
