@@ -27,6 +27,8 @@
 .api-scopes__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .api-scopes__rows { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line-200); border-radius: var(--radius-sm); }
 .api-scopes__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 6px var(--space-3); font: var(--text-body-sm); color: var(--ink-100); }
+.api-scopes__name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.api-scopes__note { font: var(--text-body-sm); color: var(--ink-300); }
 .api-scopes__row + .api-scopes__row { border-top: 1px solid var(--line-100); }
 
 .api-connect { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-5); }

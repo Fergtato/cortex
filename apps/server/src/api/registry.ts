@@ -18,6 +18,8 @@ export interface Registry {
   byTool(name: string): ApiOperation | undefined;
   /** App ids that have operations (the permission grid's rows). */
   apps: string[];
+  /** Modules' `apiNote`s by app id. */
+  notes: Record<string, string>;
 }
 
 export function buildRegistry(modules: CortexServerModule[], core: ApiOperation[]): Registry {
@@ -40,6 +42,7 @@ export function buildRegistry(modules: CortexServerModule[], core: ApiOperation[
     byId: (id) => ids.get(id),
     byTool: (name) => tools.get(name),
     apps: [...new Set(all.map((o) => o.app))].filter((a) => !META_APPS.has(a)),
+    notes: Object.fromEntries(modules.filter((m) => m.apiNote).map((m) => [m.id, m.apiNote!])),
   };
 }
 

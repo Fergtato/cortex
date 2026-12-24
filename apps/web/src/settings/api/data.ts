@@ -26,7 +26,7 @@ export interface TokenInfo {
 
 export interface TokensState {
   tokens: TokenInfo[];
-  apps: { id: string; name: string }[];
+  apps: { id: string; name: string; note?: string }[];
   zone: string;
   zoneSet: boolean;
   publicUrl: string | null;
