@@ -770,3 +770,13 @@ button.wl-tcard__title:hover { text-decoration: underline; text-underline-offset
   .wl-card .wl-card__peek, .wl-card .wl-card__actions { opacity: 1; transform: none; }
   .wl-listcard .wl-listcard__more { opacity: 1; }
 }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  :where(.wl-card__btn), :where(.wl-hero__dot), :where(.wl-tcard__title) { position: relative; }
+  .wl-card__btn::before, .wl-hero__dot::before, .wl-tcard__title::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+  /* The dots clip their progress fill; on phones let the hit area reach past the 3px bar. */
+  .wl-hero__dot { overflow: visible; }
+  .wl-rating { font-size: 12px; }
+  .wl-card__title, .wl-hero__facts { font-size: 15px; }
+}
