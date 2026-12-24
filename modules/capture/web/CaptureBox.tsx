@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Icon, Input, Kbd, Modal, usePhone } from "@cortex/ui";
+import { useEffect, useRef, useState } from "react";
+import { Button, Kbd, Modal, usePhone } from "@cortex/ui";
 import { MAX_TEXT } from "../shared/types";
-import { useDestinations, type Destination, type PickOption } from "./destinations";
+import { useDestinations, type Destination } from "./destinations";
+import { Picker, usePickState } from "./picker";
 import { fileCapture } from "./file";
 import { useCapture } from "./provider";
 import { isApple, shortcutLabel } from "./shortcut";
@@ -12,19 +13,13 @@ import { isApple, shortcutLabel } from "./shortcut";
  * the box saves it to the inbox, so nothing typed is ever lost.
  */
 
-interface PickState {
-  title: string;
-  options: PickOption[];
-  resolve: (v: string | null) => void;
-}
-
 export function CaptureBox({ open, onClose }: { open: boolean; onClose: () => void }) {
   const cap = useCapture();
   const phone = usePhone();
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<Destination["id"] | null>(null);
-  const [picking, setPicking] = useState<PickState | null>(null);
+  const { picking, pick, answer } = usePickState();
   const textRef = useRef(text);
   textRef.current = text;
 
@@ -33,10 +28,9 @@ export function CaptureBox({ open, onClose }: { open: boolean; onClose: () => vo
     setText("");
     setError("");
     setBusy(null);
-    setPicking(null);
-  }, [open]);
+    answer(null);
+  }, [open, answer]);
 
-  const pick = useCallback((title: string, options: PickOption[]) => new Promise<string | null>((resolve) => setPicking({ title, options, resolve })), []);
   const dests = useDestinations(text, pick);
 
   const trimmed = text.trim();
@@ -51,10 +45,7 @@ export function CaptureBox({ open, onClose }: { open: boolean; onClose: () => vo
   };
   // Closing (scrim, Escape, drag, the close button) keeps what was typed.
   const close = () => {
-    if (picking) {
-      picking.resolve(null);
-      setPicking(null);
-    }
+    answer(null);
     if (textRef.current.trim() && !tooLong && cap) cap.save(textRef.current);
     setText("");
     onClose();
@@ -67,7 +58,6 @@ export function CaptureBox({ open, onClose }: { open: boolean; onClose: () => vo
     // Sent straight from the box: it never reached the inbox, so nothing to mark.
     const r = await fileCapture(() => d.run(text), async () => undefined);
     setBusy(null);
-    setPicking(null);
     if (r.ok) {
       setText("");
       onClose();
@@ -89,10 +79,7 @@ export function CaptureBox({ open, onClose }: { open: boolean; onClose: () => vo
           <Button
             variant="secondary"
             icon="chevron-left"
-            onClick={() => {
-              picking.resolve(null);
-              setPicking(null);
-            }}
+            onClick={() => answer(null)}
           >
             Back
           </Button>
@@ -111,13 +98,7 @@ export function CaptureBox({ open, onClose }: { open: boolean; onClose: () => vo
       }
     >
       {picking ? (
-        <Picker
-          state={picking}
-          onPick={(v) => {
-            setPicking(null);
-            picking.resolve(v);
-          }}
-        />
+        <Picker state={picking} onPick={answer} />
       ) : (
         <div className="cp-box__body">
           <textarea
@@ -155,29 +136,5 @@ export function CaptureBox({ open, onClose }: { open: boolean; onClose: () => vo
         </div>
       )}
     </Modal>
-  );
-}
-
-function Picker({ state, onPick }: { state: PickState; onPick: (v: string) => void }) {
-  const [q, setQ] = useState("");
-  // On phones the keyboard would cover the list: only desktop focuses Find.
-  const phone = usePhone();
-  const shown = q.trim() ? state.options.filter((o) => o.label.toLowerCase().includes(q.trim().toLowerCase())) : state.options;
-  return (
-    <div className="cp-pick">
-      {state.options.length > 7 && <Input icon="search" placeholder="Find" value={q} autoFocus={!phone} onChange={(e) => setQ(e.target.value)} aria-label="Find" />}
-      <ul className="cp-pick__list">
-        {shown.map((o) => (
-          <li key={o.value}>
-            <button type="button" className="cp-pick__item" onClick={() => onPick(o.value)}>
-              {o.icon && <Icon name={o.icon} size={16} />}
-              <span className="cp-pick__label">{o.label}</span>
-              {o.hint && <span className="cp-pick__hint">{o.hint}</span>}
-            </button>
-          </li>
-        ))}
-        {!shown.length && <li className="cp-pick__none">{state.options.length ? "Nothing matches" : "Nothing here yet"}</li>}
-      </ul>
-    </div>
   );
 }

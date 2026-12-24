@@ -12,7 +12,6 @@ export function useCaptures(enabled = true) {
     enabled,
     // Captures arrive from the iPhone Shortcut too: look again on focus.
     refetchOnWindowFocus: true,
-    staleTime: 15_000,
   });
 }
 

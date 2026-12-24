@@ -1,5 +1,7 @@
 import { lazy, Suspense } from "react";
-import { PageFrame, type CortexModule, type ModuleViewProps } from "@cortex/core";
+import { useQueryClient } from "@tanstack/react-query";
+import { api, PageFrame, type CortexModule, type ModuleBackup, type ModuleViewProps } from "@cortex/core";
+import { KEY, useCaptures } from "./data";
 import { CaptureProvider, useCapture } from "./provider";
 import "./capture.css";
 
@@ -19,6 +21,25 @@ function Page(props: ModuleViewProps) {
   );
 }
 
+const plural = (n: number) => `${n} capture${n === 1 ? "" : "s"}`;
+
+const backup: ModuleBackup = {
+  useBackup: () => {
+    const q = useCaptures();
+    const qc = useQueryClient();
+    return {
+      ready: q.isSuccess,
+      summary: q.data ? plural(q.data.length) : "",
+      exportData: () => api<{ items: unknown[] }>("/capture/backup"),
+      importData: async (data, mode) => {
+        await api("/capture/backup", { method: "POST", json: { mode, data } });
+        await qc.invalidateQueries({ queryKey: KEY });
+      },
+    };
+  },
+  describe: (data) => plural((data as { items?: unknown[] })?.items?.length ?? 0),
+};
+
 export const captureModule: CortexModule = {
   id: "capture",
   name: "Capture",
@@ -26,4 +47,5 @@ export const captureModule: CortexModule = {
   Page,
   Provider: CaptureProvider,
   useBadge: () => useCapture()?.count ?? 0,
+  backup,
 };
