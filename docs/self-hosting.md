@@ -190,6 +190,16 @@ Snapshot the dataset on a schedule (**Data Protection → Periodic Snapshot
 Tasks**). It holds the database, uploads and `secret`, everything needed to
 restore.
 
+## On an iPhone
+
+Cortex installs as a web app. Open your https address in Safari, tap
+Share, then **Add to Home Screen**. It opens full screen with its own icon
+and keeps you signed in. Add it from the https address, not a LAN one: the
+installed app keeps the address it was added from.
+
+Updates arrive on their own the next time it opens. If an update changes
+the icon or the app's name, remove the Home Screen icon and add it again.
+
 ## Demo account
 
 To let visitors try Cortex, create an ordinary account for them (**Settings →

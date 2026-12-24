@@ -72,9 +72,38 @@ its last commit if you need to look something up.
   renders the same way. Never put a `position: fixed` menu inside page content
   without portalling it. Lists (`components/Popover.tsx`) and Notes
   (`editor/Popover.tsx`) have module-specific versions built the same way.
-- **Phones** (≤639px): a bottom tab bar (the first four apps plus the current
-  one) and a More sheet. Settings pages sit in a centred column via the shell's
-  `data-app` attribute.
+- **Phones** (≤639px, `PHONE_QUERY`): `installPhoneMode()` sets
+  `data-phone` on `<html>`; components read `usePhone()` (`@cortex/ui`).
+  `phone.css` holds the phone tokens (body 17px, page title 34px, controls
+  44px; Dynamic Type through `-apple-system-body`) and the floors: running
+  text 15px, labels 12px, fields 16px (iOS zooms below that), tap targets
+  44pt. A control drawn smaller gets an invisible `::before` hit area that
+  reaches 44pt. Exempt: Calendar week/day grids, advanced-list cells, the
+  Canvas editor, Notes editor internals, the advanced Flows editor, links in
+  running text, sideways chip rows. Phone rules go in each module's own
+  stylesheet inside `@media (max-width: 639px)`.
+  - **Touch has no hover.** A control revealed by `:hover` sits inside
+    `@media (hover: hover)`, with a `(hover: none)` block showing it at rest;
+    `test/hover.test.ts` fails otherwise.
+  - **Layers are sheets.** Popovers, menus and modals open as bottom sheets
+    on phones (`Popover sheet={false}` opts out), above the keyboard:
+    `installKeyboardInset()` sets `--kb` and `data-kb`. Every layer joins the
+    stack (`useLayer` / `pushLayer`), which sets `data-sheet-open`; the
+    floating bar hides while a layer or the keyboard is open. Use `100dvh`
+    after any `100vh`, and `--safe-top` / `--safe-bottom` near the edges.
+  - **Navigation.** The rail is hidden; the shell shows a floating bar
+    (Today, Search, Apps, plus Capture when that module exists; `barSlots`
+    in `apps/web/src/phone/apps.ts`) and the app drawer. Page content clears
+    it with `--page-bottom`. The top bar shows a back button
+    (`backTarget`: history when `canGoBack`, else the parent crumb) and
+    page actions fold into `OverflowMenu`. Swiping from the left edge goes
+    back (`phone/swipeBack.ts`); anything that uses horizontal swipes or
+    pinches itself sets `data-own-swipe` / `data-own-pinch` (the Canvas
+    stage does). The router keeps a history index for `canGoBack`.
+  - **Checking.** `npm run phone:seed` fills a test account, `npm run
+    phone:audit` (`--large-text`, `--desktop`) screenshots every app at
+    393×852 and lists overflow, small text, fields and targets, and
+    hover-only controls. Never point either at real data.
 - **Settings save guard.** `useSettings().update` is a no-op until the
   settings query has loaded. Keep that guard on any new persisted state: saving
   defaults over unloaded data destroys it.
