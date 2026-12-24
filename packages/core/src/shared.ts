@@ -177,6 +177,10 @@ export interface AddItemsInput {
   suggestedName: string;
   /** Icon for a new list, from the shared catalogue. */
   icon?: string;
+  /** Add straight to this simple list instead of asking which. */
+  listId?: string;
+  /** Apply Lists' quick-add words per item (dates, times, repeats, priority, existing #labels). */
+  quickAdd?: boolean;
 }
 export interface AddItemsResult {
   listName: string;
@@ -184,6 +188,36 @@ export interface AddItemsResult {
   /** Already on the list and not done, so not added again. */
   skipped: number;
   open: () => void;
+}
+
+/** `notes.appendToPage`: lines of text added to the bottom of a page, or a new top-level page (`pageId` null: first line the title). */
+export interface AppendToPageInput {
+  pageId: string | null;
+  text: string;
+}
+export interface AppendToPageResult {
+  pageId: string;
+  title: string;
+  open: () => void;
+}
+
+/** `bookmarks.save`: save a link to Bookmarks (unfurled as any saved link); `note` becomes its note. */
+export interface SaveLinkInput {
+  url: string;
+  note: string;
+}
+export interface SaveLinkResult {
+  id: string;
+  title: string;
+  /** It was already saved. */
+  existing: boolean;
+  open: () => void;
+}
+
+/** `projects.startList`: make a project's to-do or shopping list (a Lists simple list) and link it. */
+export interface StartListInput {
+  projectId: string;
+  kind: "todo" | "shopping";
 }
 
 /** One result from global search (Ctrl+K), from a module's `search` hook. */

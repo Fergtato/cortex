@@ -1,7 +1,8 @@
 import { useCallback, useContext } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, useDialog, type ActionDef, type AddItemsInput, type AddItemsResult } from "@cortex/core";
-import type { ListItem } from "../shared/types";
+import { isoDay, type Label, type ListItem } from "../shared/types";
+import { quickItem } from "./quickItem";
 import { NavContext, StoreContext } from "./context";
 import { isSimple } from "./types";
 
@@ -22,10 +23,12 @@ function useAddItems() {
       if (!items.length) return null;
       const simple = store.lists.filter(isSimple);
       const NEW = "__new__";
+      const target = input.listId ? simple.find((l) => l.id === input.listId) : undefined;
+      if (input.listId && !target) throw new Error("That list isn't there any more.");
       const want = input.suggestedName.toLowerCase();
       // A list already named like the suggestion goes first.
       const ordered = [...simple].sort((a, b) => Number(b.name.toLowerCase() === want) - Number(a.name.toLowerCase() === want));
-      const pick = await dialog.choose(`Add ${items.length} item${items.length === 1 ? "" : "s"} to`, [
+      const pick = target ? target.id : await dialog.choose(`Add ${items.length} item${items.length === 1 ? "" : "s"} to`, [
         ...ordered.map((l) => ({ label: l.name || "Untitled list", value: l.id })),
         { label: `New list: ${input.suggestedName}`, value: NEW },
       ]);
@@ -40,11 +43,15 @@ function useAddItems() {
       }
       const existing = pick === NEW ? [] : (await api<{ items: ListItem[] }>(`/lists/items?list=${listId}`)).items;
       const open = new Set(existing.filter((i) => !i.done).map((i) => i.title.trim().toLowerCase()));
+      const today = isoDay(new Date());
+      const labels = input.quickAdd ? (await api<{ labels: Label[] }>("/lists/labels")).labels : [];
       let added = 0;
-      for (const title of items) {
-        if (open.has(title.toLowerCase())) continue;
-        await api("/lists/items", { method: "POST", json: { listId, title } });
-        open.add(title.toLowerCase());
+      for (const line of items) {
+        const fields = input.quickAdd ? quickItem(line, today, labels) : { title: line };
+        const key = fields.title.toLowerCase();
+        if (open.has(key)) continue;
+        await api("/lists/items", { method: "POST", json: { listId, ...fields } });
+        open.add(key);
         added++;
       }
       void qc.invalidateQueries({ queryKey: ["lists"] });

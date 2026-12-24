@@ -130,6 +130,9 @@ export function Editor({
   // its content (below) rather than tearing down and rebuilding the instance —
   // rebuilding per navigation is racy under StrictMode and can leave the editor
   // in a non-editable state.
+  // The last HTML this editor reported, and the page it shows (see below).
+  const lastEmitted = useRef<string | null>(null);
+  const shownPage = useRef(page.id);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ codeBlock: false, dropcursor: { color: "var(--focus)", width: 2, class: "nx-dropcursor" } }),
@@ -183,8 +186,34 @@ export function Editor({
       }),
     ],
     content: page.content,
-    onUpdate: ({ editor }) => onChangeRef.current(editor.getHTML()),
+    onUpdate: ({ editor }) => {
+      const html = editor.getHTML();
+      lastEmitted.current = html;
+      onChangeRef.current(html);
+    },
   });
+
+  // Content changed from outside the editor (Capture appending to this page)
+  // while it's open: take it in, so the next keystroke doesn't save over it.
+  // Page switches are handled by the effect below.
+  useEffect(() => {
+    if (shownPage.current !== page.id) {
+      shownPage.current = page.id;
+      lastEmitted.current = null;
+      return;
+    }
+    if (!editor || editor.isDestroyed || page.content === lastEmitted.current) return;
+    let incoming = createDocument(page.content || "", editor.schema);
+    if (incoming.lastChild?.type.name !== "paragraph") incoming = incoming.copy(incoming.content.append(Fragment.from(editor.schema.nodes.paragraph.create())));
+    if (editor.state.doc.eq(incoming)) {
+      lastEmitted.current = page.content;
+      return;
+    }
+    const at = editor.state.selection.from;
+    editor.commands.setContent(page.content || "", false);
+    lastEmitted.current = editor.getHTML();
+    editor.commands.setTextSelection(Math.min(at, editor.state.doc.content.size - 1));
+  }, [editor, page.id, page.content]);
 
   // Load the page's content when navigating to a different page. `false` keeps
   // this out of the undo history and prevents it from firing a spurious save.

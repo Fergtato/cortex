@@ -1,7 +1,8 @@
 import { lazy, Suspense, useMemo, type ComponentType, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, PageFrame, type CortexModule, type ModuleBackup, type ModuleViewProps, type ProjectGroup, type ShareDef, type WidgetDef, type WidgetProps } from "@cortex/core";
+import { api, PageFrame, type CortexModule, type ModuleBackup, type ModuleViewProps, type ProjectGroup, type ActionDef, type ShareDef, type WidgetDef, type WidgetProps } from "@cortex/core";
 import { KEY, useProjectsQuery } from "./data";
+import { useStartListAction } from "./startList";
 
 /*
  * Projects: things you're making, each with a stage, a deadline, references,
@@ -53,11 +54,14 @@ function useGroups(): ProjectGroup[] | undefined {
         listIds: [p.todoListId, p.shoppingListId].filter(Boolean),
         pageIds: p.pageIds,
         boardIds: p.boardId ? [p.boardId] : [],
+        todoListId: p.todoListId,
+        shoppingListId: p.shoppingListId,
       }));
   }, [data]);
 }
 
 const shares: ShareDef[] = [{ id: "projects.groups", useValue: useGroups }];
+const actions: ActionDef[] = [{ id: "projects.startList", useRun: useStartListAction }];
 
 interface ProjectsBackup {
   projects?: unknown[];
@@ -93,4 +97,5 @@ export const projectsModule: CortexModule = {
   widgets,
   backup,
   shares,
+  actions,
 };

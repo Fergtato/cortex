@@ -56,3 +56,23 @@ test("file reports a failure to mark it filed", async () => {
   });
   assert.deepEqual(r, { ok: false, error: "Added to Ideas, but it's still in your inbox." });
 });
+
+import { quickItem } from "../../../modules/lists/web/quickItem";
+
+test("quickItem: Lists' quick-add words for a line from another app", () => {
+  const today = "2026-12-24"; // a Thursday
+  const friday = quickItem("Call mum friday", today, []);
+  assert.equal(friday.title, "Call mum");
+  assert.equal(friday.dueDate, "2026-12-25");
+  assert.equal(quickItem("Call mum fri", today, []).dueDate, null, "short day names need 'on', as in Lists");
+  const lab = quickItem("Pay rent #home", today, [{ id: "l1", name: "Home" }]);
+  assert.deepEqual(lab.labels, ["l1"]);
+  assert.equal(lab.title, "Pay rent");
+  const unknown = quickItem("Ask #nobody", today, []);
+  assert.equal(unknown.title, "Ask #nobody");
+  assert.deepEqual(unknown.labels, []);
+  const cream = quickItem("sun cream", today, []);
+  assert.equal(cream.title, "sun cream");
+  assert.equal(cream.dueDate, null);
+  assert.equal(quickItem("Ring the bank p1", today, []).priority, 3);
+});

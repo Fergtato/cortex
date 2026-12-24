@@ -1,5 +1,5 @@
 import { useCallback, useContext, useMemo } from "react";
-import type { ActionDef, ShareDef } from "@cortex/core";
+import { useRouter, type ActionDef, type AppendToPageInput, type AppendToPageResult, type ShareDef } from "@cortex/core";
 import { StoreContext } from "./context";
 
 /*
@@ -16,6 +16,43 @@ function useCreatePage() {
       return { id: store.createPage(null, input.title.trim().slice(0, 200) || "Untitled") };
     },
     [store],
+  );
+}
+
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const paragraphs = (lines: string[]) => lines.map((l) => `<p>${esc(l)}</p>`).join("");
+
+/**
+ * `notes.appendToPage` (Capture): adds lines as paragraphs at the bottom of
+ * a page, or makes a new top-level page (first line the title). Resolves
+ * once the server has it, not just the store.
+ */
+function useAppendToPage() {
+  const store = useContext(StoreContext);
+  const { navigate } = useRouter();
+  return useCallback(
+    async (input: AppendToPageInput): Promise<AppendToPageResult> => {
+      if (!store?.loaded) throw new Error("Notes hasn't loaded yet. Try again in a moment.");
+      const lines = input.text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (!lines.length) throw new Error("Write something first");
+      let id: string;
+      let title: string;
+      if (input.pageId === null) {
+        title = lines[0].slice(0, 200);
+        id = store.createPage(null, title, { content: paragraphs(lines.slice(1)) });
+      } else {
+        const page = store.pages[input.pageId];
+        if (!page) throw new Error("That page isn't there any more.");
+        id = page.id;
+        title = page.title || "Untitled";
+        // Drop the editor's trailing empty paragraphs so the text follows the last line.
+        const body = (page.content || "").replace(/(<p>(<br>)?<\/p>\s*)+$/, "");
+        store.updatePage(id, { content: body + paragraphs(lines) });
+      }
+      await store.flush();
+      return { pageId: id, title, open: () => navigate(`/notes/id/${id}`) };
+    },
+    [store, navigate],
   );
 }
 
@@ -46,6 +83,7 @@ function usePages(): PageSummary[] | undefined {
 export const NOTES_ACTIONS: ActionDef[] = [
   { id: "notes.createPage", useRun: useCreatePage },
   { id: "notes.removePage", useRun: useRemovePage },
+  { id: "notes.appendToPage", useRun: useAppendToPage },
 ];
 
 export const NOTES_SHARES: ShareDef[] = [{ id: "notes.pages", useValue: usePages }];
