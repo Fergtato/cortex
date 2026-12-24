@@ -578,6 +578,8 @@ export function Stage(p: StageProps) {
   return (
     <div
       ref={stage}
+      data-own-swipe=""
+      data-own-pinch=""
       className={`cv-stage cv-tool-${tool}${spaceDown ? " is-panning" : ""}${dragPan ? " is-dragpan" : ""} cv-bg-${p.background}`}
       style={{ backgroundSize: `${step}px ${step}px`, backgroundPosition: `${vp.x}px ${vp.y}px` }}
       onPointerDown={onPointerDown}

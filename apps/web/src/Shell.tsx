@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { setTimeFormat, splitPath, useRouter, useSettings } from "@cortex/core";
-import { AppRail, Button, EmptyState, setDateOrder, usePhone, type RailApp } from "@cortex/ui";
+import { AppRail, Button, EmptyState, isLayerOpen, setDateOrder, usePhone, type RailApp } from "@cortex/ui";
 import { AppDrawer } from "./phone/AppDrawer";
 import { barSlots, PHONE_TODAY } from "./phone/apps";
 import { FloatingBar } from "./phone/FloatingBar";
+import { attachSwipeBack } from "./phone/swipeBack";
 import { HOME_ID, orderModules } from "./modules";
 import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
 import { UndoToast } from "./UndoToast";
@@ -42,7 +43,10 @@ function readLast(): Record<string, string> {
  * `/settings/…` is the built-in settings app.
  */
 export function Shell() {
-  const { path, search, navigate, replaced } = useRouter();
+  const { path, search, navigate, replaced, canGoBack } = useRouter();
+  const canGoBackRef = useRef(canGoBack);
+  canGoBackRef.current = canGoBack;
+  const mainRef = useRef<HTMLElement>(null);
   const { settings } = useSettings();
   setTimeFormat(settings.timeFormat);
   setDateOrder(settings.dateOrder);
@@ -127,6 +131,12 @@ export function Shell() {
 
   // Close the narrow-screen sidebar overlay whenever the route changes.
   useEffect(() => setSidebarOpen(false), [path]);
+  // Phones: swipe from the left edge to go back (not while a sheet, menu or the drawer is open).
+  useEffect(() => {
+    const page = mainRef.current;
+    if (!phone || !page) return;
+    return attachSwipeBack(page, () => canGoBackRef.current, isLayerOpen);
+  }, [phone]);
   // A leftward swipe of more than 60px on the open drawer (or its scrim) closes it.
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -193,7 +203,7 @@ export function Shell() {
       <AppRail apps={apps} active={activeId} onSelect={openApp} />
       {Sidebar && <Sidebar subpath={subpath} />}
       {Sidebar && sidebarOpen && <div className="cx-side-scrim" data-layer-open="" aria-hidden="true" onClick={() => setSidebarOpen(false)} />}
-      <main className="cx-main">
+      <main ref={mainRef} className="cx-main">
         {Sidebar && (
           <Button
             className="shell-sidebar-toggle"

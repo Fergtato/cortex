@@ -62,3 +62,7 @@ html[data-kb] .ph-bar-wrap > *, html[data-sheet-open] .ph-bar-wrap > * { pointer
   color: var(--ink-200); font: var(--text-body); cursor: pointer;
 }
 .ph-drawer__settings[aria-current="page"] { color: var(--accent); }
+
+/* Swipe back: the page slides over a plain backdrop. */
+html[data-swiping] .cx-shell { background: var(--bg-000); }
+html[data-swiping] .cx-main { box-shadow: var(--shadow-modal); will-change: transform; }

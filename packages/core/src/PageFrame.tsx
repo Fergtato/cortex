@@ -27,7 +27,7 @@ const scrolls = new Map<string, number>();
 
 /** Topbar + scrolling canvas: what every module Page renders inside the shell's main column. */
 export function PageFrame({ crumbs, actions, canvas, title, subtitle, children }: PageFrameProps) {
-  const { path, search, navigate } = useRouter();
+  const { path, search, navigate, canGoBack } = useRouter();
   const phone = usePhone();
   const ref = useRef<HTMLDivElement>(null);
   const key = path + search;
@@ -57,7 +57,6 @@ export function PageFrame({ crumbs, actions, canvas, title, subtitle, children }
   });
 
   // Phones: a back chevron in place of the sidebar button on every page below an app's start.
-  const canGoBack = false; // the router's history index arrives with swipe back
   const back =
     path === root
       ? null
