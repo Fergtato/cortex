@@ -46,7 +46,9 @@ export function CaptureBox({ open, onClose }: { open: boolean; onClose: () => vo
   // Closing (scrim, Escape, drag, the close button) keeps what was typed.
   const close = () => {
     answer(null);
-    if (textRef.current.trim() && !tooLong && cap) cap.save(textRef.current);
+    // Too long to keep: stay open rather than lose it.
+    if (textRef.current.length > MAX_TEXT) return;
+    if (textRef.current.trim() && cap) cap.save(textRef.current);
     setText("");
     onClose();
   };
@@ -117,7 +119,7 @@ export function CaptureBox({ open, onClose }: { open: boolean; onClose: () => vo
               }
             }}
           />
-          {tooLong && <p className="cp-box__error">Captures hold up to 20,000 characters.</p>}
+          {tooLong && <p className="cp-box__error">Captures hold up to 20,000 characters. Shorten it to save or close.</p>}
           {error && <p className="cp-box__error" role="alert">{error}</p>}
           {dests.length > 0 && (
             <div className="cp-send" role="group" aria-label="Send to">

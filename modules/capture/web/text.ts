@@ -31,3 +31,13 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 /** Each line as a paragraph, escaped. */
 export const paragraphsHtml = (ls: string[]): string => ls.map((l) => `<p>${esc(l)}</p>`).join("");
+
+/** Lists takes at most 300 items of up to 500 characters in one go; check before sending so nothing is cut off. */
+export const LIST_MAX_ITEMS = 300;
+export const LIST_MAX_TITLE = 500;
+export function listLines(text: string): { ok: true; items: string[] } | { ok: false; error: string } {
+  const items = lines(text);
+  if (items.length > LIST_MAX_ITEMS) return { ok: false, error: `A list takes up to ${LIST_MAX_ITEMS} items at once, and this has ${items.length}. Send it to a page instead.` };
+  if (items.some((l) => l.length > LIST_MAX_TITLE)) return { ok: false, error: `A list item can be up to ${LIST_MAX_TITLE} characters. Send it to a page instead.` };
+  return { ok: true, items };
+}

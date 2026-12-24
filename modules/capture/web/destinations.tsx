@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useAction, useShared, type AddItemsInput, type AddItemsResult, type AppendToPageInput, type AppendToPageResult, type ProjectGroup, type SaveLinkInput, type SaveLinkResult, type StartListInput } from "@cortex/core";
 import type { IconName } from "@cortex/ui";
 import type { Sent } from "./file";
-import { firstLink, lines } from "./text";
+import { firstLink, listLines } from "./text";
 
 /*
  * Where a capture can go: Lists, Notes, a project's list or page, and
@@ -66,7 +66,9 @@ export function useDestinations(text: string, pick: Pick): Destination[] {
   return useMemo(() => {
     const out: Destination[] = [];
     const toList = async (t: string, listId?: string): Promise<Sent | null> => {
-      const r = await addItems!({ items: lines(t), suggestedName: SUGGESTED_LIST, icon: "list-todo", quickAdd: true, ...(listId ? { listId } : {}) });
+      const ok = listLines(t);
+      if (!ok.ok) throw new Error(ok.error);
+      const r = await addItems!({ items: ok.items, suggestedName: SUGGESTED_LIST, icon: "list-todo", quickAdd: true, ...(listId ? { listId } : {}) });
       return r ? { label: r.listName || "your list", open: r.open } : null;
     };
     const toPage = async (t: string, pageId: string | null): Promise<Sent> => {

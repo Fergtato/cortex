@@ -9,7 +9,7 @@ import { useDestinations, type Destination } from "./destinations";
 import { fileCapture } from "./file";
 import { Picker, usePickState } from "./picker";
 import { useCapture } from "./provider";
-import { lines } from "./text";
+import { listLines } from "./text";
 
 /*
  * The inbox: captures newest first, to send on to another app, edit or
@@ -195,6 +195,8 @@ function Row({ item, selecting, picked, onPick, onLongPress, onChanged, phone }:
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const press = useRef<number | undefined>(undefined);
+  // A long press picks; the click the browser sends after it mustn't undo that.
+  const pressed = useRef(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
 
   const saveEdit = async () => {
@@ -227,13 +229,23 @@ function Row({ item, selecting, picked, onPick, onLongPress, onChanged, phone }:
       className="cp-row"
       data-picked={picked || undefined}
       onPointerDown={(e) => {
+        pressed.current = false;
         if (!phone || selecting || editing || e.pointerType !== "touch") return;
-        press.current = window.setTimeout(onLongPress, 500);
+        press.current = window.setTimeout(() => {
+          pressed.current = true;
+          onLongPress();
+        }, 500);
       }}
       onPointerUp={() => window.clearTimeout(press.current)}
       onPointerCancel={() => window.clearTimeout(press.current)}
       onPointerMove={() => window.clearTimeout(press.current)}
       onClickCapture={(e) => {
+        if (pressed.current) {
+          pressed.current = false;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         if (selecting || e.ctrlKey || e.metaKey || e.shiftKey) {
           if ((e.target as HTMLElement).closest(".cp-row__edit")) return;
           e.preventDefault();
@@ -394,7 +406,9 @@ function SelectBar({ items, onDone }: { items: Capture[]; onDone: () => void }) 
     setError("");
     const r = await fileCapture(
       async () => {
-        const res = await addItems({ items: items.flatMap((i) => lines(i.text)), suggestedName: "Captured", icon: "list-todo", quickAdd: true });
+        const ok = listLines(items.map((i) => i.text).join("\n"));
+        if (!ok.ok) throw new Error(ok.error);
+        const res = await addItems({ items: ok.items, suggestedName: "Captured", icon: "list-todo", quickAdd: true });
         return res ? { label: res.listName || "your list", open: res.open } : null;
       },
       () => captureApi.bulk(ids, "filed").then(() => undefined),

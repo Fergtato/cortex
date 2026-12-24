@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { firstLine, firstLink, lines, newPageFrom, paragraphsHtml } from "../../../modules/capture/web/text";
+import { firstLine, firstLink, lines, listLines, newPageFrom, paragraphsHtml } from "../../../modules/capture/web/text";
 import { fileCapture } from "../../../modules/capture/web/file";
 
 test("lines: trimmed, no blanks", () => {
@@ -75,4 +75,11 @@ test("quickItem: Lists' quick-add words for a line from another app", () => {
   assert.equal(cream.title, "sun cream");
   assert.equal(cream.dueDate, null);
   assert.equal(quickItem("Ring the bank p1", today, []).priority, 3);
+});
+
+test("listLines refuses what a list can't take whole", () => {
+  assert.deepEqual(listLines("milk\n\neggs"), { ok: true, items: ["milk", "eggs"] });
+  const many = Array.from({ length: 301 }, (_, i) => `item ${i}`).join("\n");
+  assert.deepEqual(listLines(many), { ok: false, error: "A list takes up to 300 items at once, and this has 301. Send it to a page instead." });
+  assert.deepEqual(listLines("short\n" + "x".repeat(501)), { ok: false, error: "A list item can be up to 500 characters. Send it to a page instead." });
 });
