@@ -6,7 +6,7 @@ import { BASE, buildRouteTable } from "./routes";
 import { LISTS_WIDGETS } from "./widgets";
 import { SIMPLE_WIDGETS } from "./simple/widgets";
 import { listsBackup } from "./backup";
-import { LISTS_ACTIONS } from "./actions";
+import { LISTS_ACTIONS, LISTS_SHARES } from "./actions";
 
 /*
  * Lists: simple to-do style lists (sections, dates, labels, repeats; rows on
@@ -58,6 +58,7 @@ export const listsModule: CortexModule = {
   widgets: [...SIMPLE_WIDGETS, ...LISTS_WIDGETS],
   embeds: [{ type: "lists.list", label: "List", Component: ListEmbed }],
   actions: LISTS_ACTIONS,
+  shares: LISTS_SHARES,
   backup: listsBackup,
 };
 

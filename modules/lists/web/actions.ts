@@ -1,6 +1,6 @@
-import { useCallback, useContext, useRef } from "react";
+import { useCallback, useContext, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, useDialog, type ActionDef, type AddItemsInput, type AddItemsResult } from "@cortex/core";
+import { api, useDialog, type ActionDef, type AddItemsInput, type AddItemsResult, type ShareDef, type SimpleListSummary } from "@cortex/core";
 import { isoDay, type Label, type ListItem } from "../shared/types";
 import { quickItem } from "./quickItem";
 import { NavContext, StoreContext } from "./context";
@@ -52,7 +52,7 @@ function useAddItems() {
       const labels = input.quickAdd ? (await api<{ labels: Label[] }>("/lists/labels")).labels : [];
       let added = 0;
       for (const line of items) {
-        const fields = input.quickAdd ? quickItem(line, today, labels) : { title: line };
+        const fields = input.quickAdd ? quickItem(line, today, labels, input.dueDefault) : { title: line, ...(input.dueDefault ? { dueDate: input.dueDefault } : {}) };
         const key = fields.title.toLowerCase();
         if (open.has(key)) continue;
         await api("/lists/items", { method: "POST", json: { listId, ...fields } });
@@ -60,7 +60,7 @@ function useAddItems() {
         added++;
       }
       void qc.invalidateQueries({ queryKey: ["lists"] });
-      return { listName, added, skipped: items.length - added, open: () => nav?.openDatabase(listId) };
+      return { listId, listName, added, skipped: items.length - added, open: () => nav?.openDatabase(listId) };
     },
     [nav, dialog, qc],
   );
@@ -98,3 +98,12 @@ export const LISTS_ACTIONS: ActionDef[] = [
   { id: "lists.create", useRun: useCreate },
   { id: "lists.remove", useRun: useRemove },
 ];
+
+/** `lists.simple`: simple lists for other apps' pickers (Today's quick add). */
+function useSimpleLists(): SimpleListSummary[] | undefined {
+  const store = useContext(StoreContext);
+  const lists = store?.loaded ? store.lists : null;
+  return useMemo(() => (lists ? lists.filter(isSimple).map((l) => ({ id: l.id, name: l.name || "Untitled list", icon: l.icon ?? "list-todo" })) : undefined), [lists]);
+}
+
+export const LISTS_SHARES: ShareDef[] = [{ id: "lists.simple", useValue: useSimpleLists }];

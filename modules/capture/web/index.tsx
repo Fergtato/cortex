@@ -47,5 +47,7 @@ export const captureModule: CortexModule = {
   Page,
   Provider: CaptureProvider,
   useBadge: () => useCapture()?.count ?? 0,
+  // What's waiting to be sorted (inbox plus unsent), for Today's line.
+  shares: [{ id: "capture.count", useValue: () => useCapture()?.count }],
   backup,
 };

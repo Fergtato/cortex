@@ -187,8 +187,17 @@ export interface AddItemsInput {
   listId?: string;
   /** Apply Lists' quick-add words per item (dates, times, repeats, priority, existing #labels). */
   quickAdd?: boolean;
+  /** Due date (YYYY-MM-DD) for items whose words name none. */
+  dueDefault?: string;
+}
+/** `lists.simple` share: the person's simple lists, in Lists' order. */
+export interface SimpleListSummary {
+  id: string;
+  name: string;
+  icon: string;
 }
 export interface AddItemsResult {
+  listId: string;
   listName: string;
   added: number;
   /** Already on the list and not done, so not added again. */

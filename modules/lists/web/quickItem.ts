@@ -15,15 +15,16 @@ export interface QuickItem {
  * with `quickAdd`): dates, times, repeats, priority and #labels, the same
  * rules as typing into a list. A #word that isn't one of the person's
  * labels stays in the title as typed (another app shouldn't make labels).
+ * `dueDefault` is the due date when the words name none (Today's quick add).
  */
-export function quickItem(line: string, today: string, labels: { id: string; name: string }[]): QuickItem {
+export function quickItem(line: string, today: string, labels: { id: string; name: string }[], dueDefault?: string): QuickItem {
   const byName = new Map(labels.map((l) => [l.name.toLowerCase(), l.id]));
   let p = quickAdd(line, today);
   const unknown = p.tokens.filter((t) => t.kind === "label" && !byName.has(t.text.replace(/^#/, "").toLowerCase()));
   if (unknown.length) p = quickAdd(line, today, new Set(unknown.map((t) => t.key)));
   return {
     title: p.title || line.trim(),
-    dueDate: p.dueDate,
+    dueDate: p.dueDate ?? dueDefault ?? null,
     dueTime: p.dueTime,
     repeat: p.repeat,
     priority: p.priority,
