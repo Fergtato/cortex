@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { firstLine, firstLink, lines, newPageFrom, paragraphsHtml } from "../../../modules/capture/web/text";
+import { fileCapture } from "../../../modules/capture/web/file";
+
+test("lines: trimmed, no blanks", () => {
+  assert.deepEqual(lines("  a\n\n b \n"), ["a", "b"]);
+  assert.deepEqual(lines("one\r\ntwo"), ["one", "two"]);
+});
+
+test("firstLink", () => {
+  assert.deepEqual(firstLink("look https://x.test/p?q=1 later"), { url: "https://x.test/p?q=1", rest: "look later" });
+  assert.equal(firstLink("no link"), null);
+  assert.equal(firstLink("ftp://x"), null);
+  assert.deepEqual(firstLink("http://a.test/b."), { url: "http://a.test/b", rest: "." });
+  assert.deepEqual(firstLink("https://only.test"), { url: "https://only.test", rest: "" });
+});
+
+test("firstLine", () => {
+  assert.equal(firstLine("Hello\nworld"), "Hello");
+  assert.equal(firstLine("x".repeat(70)).length, 60);
+});
+
+test("newPageFrom", () => {
+  assert.deepEqual(newPageFrom("Title\nline 1\nline 2"), { title: "Title", body: ["line 1", "line 2"] });
+  assert.equal(newPageFrom("y".repeat(300)).title.length, 200);
+});
+
+test("paragraphsHtml escapes", () => {
+  assert.equal(paragraphsHtml(["a < b & c"]), "<p>a &lt; b &amp; c</p>");
+  assert.equal(paragraphsHtml(['"x"', "y"]), "<p>&quot;x&quot;</p><p>y</p>");
+});
+
+test("file keeps the capture when sending fails or is cancelled", async () => {
+  let marked = 0;
+  const mark = async () => void marked++;
+  const failed = await fileCapture(async () => {
+    throw new Error("Lists hasn't loaded yet.");
+  }, mark);
+  assert.deepEqual(failed, { ok: false, error: "Lists hasn't loaded yet." });
+  const blank = await fileCapture(async () => {
+    throw new Error("");
+  }, mark);
+  assert.deepEqual(blank, { ok: false, error: "That didn't go through. It's still in your inbox." });
+  assert.deepEqual(await fileCapture(async () => null, mark), { ok: false, cancelled: true });
+  assert.equal(marked, 0);
+  const ok = await fileCapture(async () => ({ label: "Groceries" }), mark);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.ok && ok.label, "Groceries");
+  assert.equal(marked, 1);
+});
+
+test("file reports a failure to mark it filed", async () => {
+  const r = await fileCapture(async () => ({ label: "Ideas" }), async () => {
+    throw new Error("offline");
+  });
+  assert.deepEqual(r, { ok: false, error: "Added to Ideas, but it's still in your inbox." });
+});
