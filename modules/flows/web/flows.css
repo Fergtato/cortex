@@ -422,3 +422,9 @@
 .fl-w .fl-run:hover { background: none; }
 .fl-w .fl-run:hover strong { text-decoration: underline; text-underline-offset: 2px; }
 .fl-w .fl-empty { padding: var(--space-2) 0; }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  .fl-flow__sentence, .fl-tpl > span:not(.fl-chain):not(.cx-badge) { font-size: 15px; }
+  .fl-flow__meta span { font-size: 12px; }
+}

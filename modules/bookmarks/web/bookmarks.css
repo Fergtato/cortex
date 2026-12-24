@@ -632,3 +632,13 @@ a.cx-btn { text-decoration: none; }
   .bm-card--overlay .bm-card__body { opacity: 1; transform: none; }
   .bm-card--overlay .bm-card__kind { opacity: 0; }
 }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  .bm-card__tool, .bm-card__check, .bm-kindchip { position: relative; }
+  .bm-card__tool::before, .bm-card__check::before, .bm-kindchip::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+  .bm-card__desc { font-size: 15px; line-height: 20px; }
+  .bm-card__date, .bm-card__site, .bm-card__textkind { font-size: 12px; }
+  /* The letter badge sizes itself inline from the favicon size. */
+  .bm-favicon--blank { font-size: 12px !important; }
+}

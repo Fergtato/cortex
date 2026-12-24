@@ -411,3 +411,10 @@
 @media (max-width: 639px) {
   .cx-canvas:has(> .cv-wrap) { padding-bottom: calc(var(--bar-h) + var(--bar-gap) + 8px); }
 }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  .cv-iconbtn, .cv-title, .cv-zoombar__pct { position: relative; }
+  .cv-iconbtn::before, .cv-title::before, .cv-zoombar__pct::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+  .cv-status { font-size: 12px; }
+}

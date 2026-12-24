@@ -241,3 +241,9 @@
   .fin-table tr .fin-row-actions .cx-btn { opacity: 1; }
 }
 .fin-phone-month { display: flex; justify-content: center; margin-bottom: var(--space-4); }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  .fin-select--inline { min-height: 44px; }
+  .fin-empty, .fin-table td, .fin-table td span { font-size: 15px; }
+}

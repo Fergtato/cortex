@@ -276,3 +276,9 @@ button.cn-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   .cn-cats::-webkit-scrollbar { display: none; }
   .cn-cat { flex: none; }
 }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  .theme-card__btns .cx-btn, .accent-swatch--theme span { font-size: 12px; }
+  .settings-errors code, .settings-muted code { font-size: 15px; }
+}

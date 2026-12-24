@@ -169,8 +169,8 @@
    Controls drawn smaller than 44pt get an invisible ::before that reaches 44pt
    (centred on the control). Modules list their own small controls the same way. */
 @media (max-width: 639px) {
-  .cx-btn--sm:not(.cx-bracket), .cx-date__btn { position: relative; }
-  .cx-btn--sm:not(.cx-bracket)::before, .cx-seg button::before, .cx-date__btn::before {
+  .cx-btn--sm:not(.cx-bracket), .cx-date__btn, .cx-toggle { position: relative; }
+  .cx-btn--sm:not(.cx-bracket)::before, .cx-seg button::before, .cx-date__btn::before, .cx-toggle::before {
     content: ""; position: absolute;
     top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2));
     left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2));
