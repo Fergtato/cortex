@@ -14,3 +14,4 @@ export * from "./clock";
 export * from "./recent";
 export * from "./trash";
 export * from "./linked";
+export * from "./user";

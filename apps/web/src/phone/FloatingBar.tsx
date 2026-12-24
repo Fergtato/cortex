@@ -6,6 +6,9 @@ interface Props {
   today: string | null;
   onToday: boolean;
   capture: boolean;
+  /** Captures waiting in the inbox. */
+  captureCount: number;
+  onCapture: () => void;
   /** The current app has a sidebar: show its button on the left. */
   sidebar: boolean;
   sidebarOpen: boolean;
@@ -22,7 +25,7 @@ interface Props {
  * on the right. It steps aside while the
  * keyboard or a sheet is open (phone.css).
  */
-export function FloatingBar({ today, onToday, capture, sidebar, sidebarOpen, onSidebar, drawerOpen, navigate, onSearch, onApps }: Props) {
+export function FloatingBar({ today, onToday, capture, captureCount, onCapture, sidebar, sidebarOpen, onSidebar, drawerOpen, navigate, onSearch, onApps }: Props) {
   return (
     <nav className="ph-bar-wrap" aria-label="Quick access">
       {sidebar && (
@@ -47,8 +50,13 @@ export function FloatingBar({ today, onToday, capture, sidebar, sidebarOpen, onS
         </button>
       </div>
       {capture && (
-        <button type="button" className="ph-cap" aria-label="Capture" onClick={() => navigate("/capture")}>
+        <button type="button" className="ph-cap" aria-label={captureCount ? `Capture (${captureCount} waiting)` : "Capture"} onClick={onCapture}>
           <Icon name="plus" size={26} />
+          {captureCount > 0 && (
+            <span className="ph-cap__count" aria-hidden="true">
+              {captureCount > 99 ? "99+" : captureCount}
+            </span>
+          )}
         </button>
       )}
     </nav>

@@ -29,6 +29,12 @@ html[data-kb] .ph-bar-wrap > *, html[data-sheet-open] .ph-bar-wrap > * { pointer
   box-shadow: var(--shadow-pop); cursor: pointer;
 }
 .ph-cap:active { transform: scale(.96); }
+.ph-cap { position: relative; }
+.ph-cap__count {
+  position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center;
+  border-radius: 10px; background: var(--bg-000); color: var(--ink-100); border: 1px solid var(--line-200);
+  font-family: var(--font-mono); font-size: 12px; font-weight: 600; line-height: 1;
+}
 
 /* The current app's sidebar, opposite Capture. */
 .ph-side {
@@ -58,6 +64,12 @@ html[data-kb] .ph-bar-wrap > *, html[data-sheet-open] .ph-bar-wrap > * { pointer
 .ph-tile__icon {
   display: grid; place-items: center; width: 60px; height: 60px;
   border: 1px solid var(--line-200); border-radius: 14px; background: var(--fill-hover); color: var(--ink-100);
+}
+.ph-tile__icon { position: relative; }
+.ph-tile__badge {
+  position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center;
+  border-radius: 10px; background: var(--accent); color: var(--on-accent, var(--bg-000));
+  font-family: var(--font-mono); font-size: 12px; font-weight: 600; line-height: 1;
 }
 .ph-tile:active .ph-tile__icon { transform: scale(.95); background: var(--fill-active); }
 .ph-tile[aria-current="page"] .ph-tile__icon { border-color: var(--accent); color: var(--accent); }

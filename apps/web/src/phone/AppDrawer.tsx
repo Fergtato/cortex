@@ -6,6 +6,8 @@ export interface DrawerApp {
   id: string;
   label: string;
   icon: IconName;
+  /** A count, shown on the tile (Capture: items waiting). */
+  badge?: number;
 }
 
 interface Props {
@@ -43,6 +45,7 @@ export function AppDrawer({ open, onClose, apps, active, onOpen, onSettings }: P
             <button key={a.id} type="button" className="ph-tile" aria-current={a.id === active ? "page" : undefined} onClick={go(() => onOpen(a.id))}>
               <span className="ph-tile__icon">
                 <Icon name={a.icon} size={26} />
+                {a.badge ? <span className="ph-tile__badge">{a.badge > 99 ? "99+" : a.badge}</span> : null}
               </span>
               <span className="ph-tile__label">{a.label}</span>
             </button>

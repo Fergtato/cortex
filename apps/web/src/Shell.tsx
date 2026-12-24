@@ -1,17 +1,18 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { setTimeFormat, splitPath, useRouter, useSettings } from "@cortex/core";
+import { openCapture, setTimeFormat, splitPath, useRouter, useSettings } from "@cortex/core";
 import { AppRail, Button, EmptyState, isLayerOpen, setDateOrder, usePhone, type RailApp } from "@cortex/ui";
 import { AppDrawer } from "./phone/AppDrawer";
 import { barSlots, PHONE_TODAY } from "./phone/apps";
 import { FloatingBar } from "./phone/FloatingBar";
 import { attachSwipeBack } from "./phone/swipeBack";
-import { HOME_ID, orderModules } from "./modules";
+import { HOME_ID, orderModules, useBadges } from "./modules";
 import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
 import { UndoToast } from "./UndoToast";
 import { useIsDemo } from "./AuthGate";
 
 const SETTINGS_ID = "settings";
 const SEARCH_ID = "search";
+const NEW_CAPTURE_ID = "new-capture";
 const loadSearch = () => import("./search/SearchPalette");
 const SearchPalette = lazy(loadSearch);
 const LAST_KEY = "cortex.lastPaths";
@@ -182,14 +183,19 @@ export function Shell() {
   }, [activeId, path, search, replaced]);
   const openApp = (id: string) => {
     if (id === SEARCH_ID) return openSearch();
+    if (id === NEW_CAPTURE_ID) return openCapture();
     const root = id === HOME_ID ? "/" : `/${id}`;
     // Clicking the app you're in goes to its start; another app resumes where you left it.
     navigate(id === activeId ? root : (last.current[id] ?? root));
   };
 
+  const badges = useBadges();
+  const badge = (id: string) => (badges[id] ? badges[id] : undefined);
+  const capturing = enabled.some((m) => m.id === "capture");
   const apps: RailApp[] = [
-    ...enabled.map((m) => ({ id: m.id, label: m.name, icon: m.icon })),
+    ...enabled.map((m) => ({ id: m.id, label: m.name, icon: m.icon, badge: badge(m.id) })),
     { id: SEARCH_ID, label: "Search (Ctrl+K)", icon: "search", bottom: true },
+    ...(capturing ? [{ id: NEW_CAPTURE_ID, label: "New capture (Ctrl+Shift+Space)", icon: "plus" as const, bottom: true }] : []),
     { id: SETTINGS_ID, label: "Settings", icon: "sliders", bottom: true },
   ];
 
@@ -236,6 +242,8 @@ export function Shell() {
             today={slots.today}
             onToday={path === PHONE_TODAY}
             capture={slots.capture}
+            captureCount={badges.capture ?? 0}
+            onCapture={openCapture}
             sidebar={slots.sidebar}
             sidebarOpen={sidebarOpen}
             onSidebar={() => setSidebarOpen((o) => !o)}
@@ -247,7 +255,7 @@ export function Shell() {
           <AppDrawer
             open={drawerOpen}
             onClose={() => setDrawerOpen(false)}
-            apps={enabled.map((m) => ({ id: m.id, label: m.name, icon: m.icon }))}
+            apps={enabled.map((m) => ({ id: m.id, label: m.name, icon: m.icon, badge: badge(m.id) }))}
             active={activeId}
             onOpen={openApp}
             onSettings={() => openApp(SETTINGS_ID)}

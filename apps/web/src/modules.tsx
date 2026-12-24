@@ -9,6 +9,7 @@ import { flowsModule } from "@cortex/module-flows/web";
 import { outfitsModule } from "@cortex/module-outfits/web";
 import { musicModule } from "@cortex/module-music/web";
 import { projectsModule } from "@cortex/module-projects/web";
+import { captureModule } from "@cortex/module-capture/web";
 import { healthModule } from "@cortex/module-health/web";
 import { homeModule } from "@cortex/module-home/web";
 import { listsModule } from "@cortex/module-lists/web";
@@ -23,7 +24,7 @@ import { PLACEHOLDER_MODULES } from "./placeholders";
  * entry here (its server half goes in apps/server/src/modules.ts).
  * Apps not built yet are placeholders (`placeholders.tsx`) at the end.
  */
-export const MODULES: CortexModule[] = [homeModule, notesModule, listsModule, calendarModule, financeModule, watchlistModule, booksModule, recipesModule, canvasModule, healthModule, bookmarksModule, flowsModule, outfitsModule, musicModule, projectsModule, ...PLACEHOLDER_MODULES];
+export const MODULES: CortexModule[] = [homeModule, notesModule, listsModule, calendarModule, financeModule, watchlistModule, booksModule, recipesModule, canvasModule, healthModule, bookmarksModule, flowsModule, outfitsModule, musicModule, projectsModule, captureModule, ...PLACEHOLDER_MODULES];
 
 export const HOME_ID = homeModule.id;
 
@@ -38,6 +39,13 @@ const WIDGETS = MODULES.flatMap((m) => (m.widgets ?? []).map((w) => ({ ...w, app
 const EMBEDS = MODULES.flatMap((m) => m.embeds ?? []);
 const ACTIONS = MODULES.flatMap((m) => m.actions ?? []);
 const SHARES = MODULES.flatMap((m) => m.shares ?? []);
+
+/** Every module's count (`useBadge`), by id. Hooks run over the fixed registry, in order, on every render. */
+export function useBadges(): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const m of MODULES) if (m.useBadge) out[m.id] = m.useBadge();
+  return out;
+}
 
 /** Nests every module's Provider around the app (registry order) inside the widget and embed registries. */
 export function ModuleProviders({ children }: { children: ReactNode }) {
