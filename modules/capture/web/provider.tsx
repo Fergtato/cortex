@@ -135,7 +135,8 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       if (!outbox || !text.trim()) return;
       outbox.add(text);
       reread();
-      setToast({ text: "Saved to inbox" });
+      // Offline it waits on the device; say so rather than claim the inbox has it.
+      setToast({ text: navigator.onLine === false ? "Saved on this device" : "Saved to inbox" });
       void flush();
     },
     [outbox, reread, flush],
