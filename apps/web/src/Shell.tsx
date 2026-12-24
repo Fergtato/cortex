@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { setTimeFormat, splitPath, useRouter, useSettings } from "@cortex/core";
-import { AppRail, Button, EmptyState, setDateOrder, type RailApp } from "@cortex/ui";
+import { AppRail, Button, EmptyState, setDateOrder, usePhone, type RailApp } from "@cortex/ui";
+import { AppDrawer } from "./phone/AppDrawer";
+import { barSlots, PHONE_TODAY } from "./phone/apps";
+import { FloatingBar } from "./phone/FloatingBar";
 import { HOME_ID, orderModules } from "./modules";
 import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
 import { UndoToast } from "./UndoToast";
@@ -44,6 +47,8 @@ export function Shell() {
   setTimeFormat(settings.timeFormat);
   setDateOrder(settings.dateOrder);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const phone = usePhone();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   // Wide screens can hide the sidebar for good (remembered per device); narrow
   // screens always start hidden and open it as an overlay.
   const [sidebarHidden, setSidebarHidden] = useState(readHidden);
@@ -151,6 +156,7 @@ export function Shell() {
     { id: SETTINGS_ID, label: "Settings", icon: "sliders", bottom: true },
   ];
 
+  const slots = barSlots(enabled.map((m) => m.id));
   const isSettings = activeId === SETTINGS_ID;
   const demo = useIsDemo();
   const Sidebar = isSettings ? SettingsSidebar : mod?.Sidebar;
@@ -184,6 +190,27 @@ export function Shell() {
         <div className="shell-demo" role="note">
           Demo account · resets every night
         </div>
+      )}
+      {phone && (
+        <>
+          <FloatingBar
+            today={slots.today}
+            onToday={path === PHONE_TODAY}
+            capture={slots.capture}
+            drawerOpen={drawerOpen}
+            navigate={navigate}
+            onSearch={openSearch}
+            onApps={() => setDrawerOpen(true)}
+          />
+          <AppDrawer
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            apps={enabled.map((m) => ({ id: m.id, label: m.name, icon: m.icon }))}
+            active={activeId}
+            onOpen={openApp}
+            onSettings={() => openApp(SETTINGS_ID)}
+          />
+        </>
       )}
       {searching && (
         <Suspense fallback={null}>

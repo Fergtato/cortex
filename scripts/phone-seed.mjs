@@ -42,9 +42,8 @@ try {
   for (const t of ["Oat milk", "Sourdough loaf from the bakery on the corner", "Eggs (free range, the large ones)", "Spinach", "Lemons", "Greek yoghurt", "Coffee beans, medium roast", "Tinned tomatoes ×4", "Basil", "Parmesan", "Rice", "Chickpeas", "Olive oil", "Bin bags", "Washing-up liquid", "Toothpaste", "Batteries AA", "Light bulbs E27 warm white", "Garlic", "Onions", "Ginger", "Soy sauce", "Frozen peas", "Bananas", "Apples", "Dark chocolate 85%", "Sparkling water", "Kitchen roll", "Foil", "Baking paper"])
     await api("POST", `/lists/${groceries}/items`, { title: t });
   const todo = idOf(await api("POST", "/lists", { name: "Home and admin" }));
-  const label = idOf(await api("POST", "/lists/labels", { name: "Errands", color: "amber" }));
   const todos = [["Renew bike insurance before the policy lapses at the end of the month", -1], ["Take the bins out", 0], ["Wrap presents", 0], ["Pick up the cake", 0], ["Reply to Sam about the shed plans and the planning permission question", 0], ["Book the dentist", 2], ["Call the landlord about the boiler service", 3], ["Return the drill to Alex", 5], ["Sort out the photo backup", 9], ["Cancel the trial streaming subscription", 12]];
-  for (const [t, d] of todos) await api("POST", `/lists/${todo}/items`, { title: t, due: day(d), labels: label ? [label] : undefined });
+  for (const [t, d] of todos) await api("POST", `/lists/${todo}/items`, { title: t, due: day(d), labels: ["Errands"] });
   const adv = idOf(await api("POST", "/lists", { name: "Reading tracker", type: "advanced" }));
   if (adv) for (const t of ["The Dispossessed", "A Psalm for the Wild-Built", "Piranesi", "The Left Hand of Darkness", "Klara and the Sun", "Project Hail Mary"]) await api("POST", `/lists/${adv}/rows`, { cells: { Name: t } });
 
