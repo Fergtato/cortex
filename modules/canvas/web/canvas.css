@@ -38,7 +38,8 @@
 .cv-card__meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 96px; }
 .cv-card__title { font-weight: 500; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-card__actions { position: absolute; right: 0; bottom: 0; display: flex; gap: 2px; opacity: 0; transition: opacity .12s linear; }
-.cv-card:hover .cv-card__actions, .cv-card__actions:focus-within { opacity: 1; }
+.cv-card__actions:focus-within { opacity: 1; }
+@media (hover: hover) { .cv-card:hover .cv-card__actions { opacity: 1; } }
 @media (hover: none) { .cv-card__actions { opacity: 1; } }
 .cv-card--skeleton { aspect-ratio: 16 / 10; background: var(--bg-300); border-radius: var(--radius-sm); }
 
@@ -401,3 +402,19 @@
 .cv-embed__meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cv-embed__title { font-weight: 500; color: var(--ink-100); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-embed--gone { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border: 1px dashed var(--line-200); border-radius: var(--radius-sm); color: var(--ink-300); font-size: 13px; }
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .cv-card .cv-card__actions { opacity: 1; }
+}
+/* Phones: the board stops above the shell's floating bar, so its controls stay reachable. */
+@media (max-width: 639px) {
+  .cx-canvas:has(> .cv-wrap) { padding-bottom: calc(var(--bar-h) + var(--bar-gap) + 8px); }
+}
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  :where(.cv-iconbtn), :where(.cv-title), :where(.cv-zoombar__pct) { position: relative; }
+  .cv-iconbtn::before, .cv-title::before, .cv-zoombar__pct::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+  .cv-status { font-size: 12px; }
+}

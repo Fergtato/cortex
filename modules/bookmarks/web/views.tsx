@@ -11,6 +11,7 @@ import { DetailModal } from "./detail";
 import { Card, DRAG_TYPE, Masonry, Row, useProgressive } from "./grid";
 import { BASE, useActions, useIndex, usePrefs, useStorage } from "./data";
 import { ReaderPage } from "./reader";
+import { closeGoesBack, markDetail } from "./detailHistory";
 
 /* Bookmarks: sidebar (library, collections, tags) and the pages under /bookmarks. */
 
@@ -387,11 +388,17 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
     },
     [order],
   );
-  const openItem = useCallback((item: Bookmark) => setParam({ open: item.id }, true), [setParam]);
+  const openItem = useCallback(
+    (item: Bookmark) => {
+      setParam({ open: item.id }, true);
+      window.history.replaceState(markDetail(window.history.state), "");
+    },
+    [setParam],
+  );
   const fav = useCallback((item: Bookmark) => void act.patch(item.id, { favourite: !item.favourite }), [act]);
   const dragIds = useCallback((item: Bookmark) => (selected.has(item.id) ? [...selected] : [item.id]), [selected]);
   const closeDetail = useCallback(() => {
-    if (window.history.length > 1 && window.history.state !== null) window.history.back();
+    if (closeGoesBack(window.history.state)) window.history.back();
     else setParam({ open: null });
   }, [setParam]);
 

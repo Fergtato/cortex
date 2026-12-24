@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PageFrame } from "@cortex/core";
+import { PageFrame, signOutChecks, useDialog } from "@cortex/core";
 import { Button, Grid, Input, Panel } from "@cortex/ui";
 import { authClient } from "../auth";
 import { useIsDemo } from "../AuthGate";
@@ -9,6 +9,7 @@ export function AccountSettings() {
   const session = authClient.useSession();
   const user = session.data?.user;
   const demo = useIsDemo();
+  const dialog = useDialog();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -34,12 +35,23 @@ export function AccountSettings() {
     }
   };
 
+  // Things kept only on this device (unsent captures) are lost on sign out: ask first.
+  const signOut = async () => {
+    const warnings = signOutChecks();
+    for (const w of warnings) {
+      if (!(await dialog.confirm(w.message, { confirmLabel: "Sign out", danger: true }))) return;
+    }
+    warnings.forEach((w) => w.clear());
+    await authClient.signOut();
+    window.location.assign("/");
+  };
+
   return (
     <PageFrame
       crumbs={["Settings", "Account"]}
       title="Account"
       actions={
-        <Button variant="secondary" onClick={() => authClient.signOut().then(() => window.location.assign("/"))}>
+        <Button variant="secondary" onClick={() => void signOut()}>
           Sign out
         </Button>
       }

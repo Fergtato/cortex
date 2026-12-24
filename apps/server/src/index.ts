@@ -65,7 +65,7 @@ const ctx: ServerContext = {
   agenda: async (uid, range) =>
     (
       await Promise.all(
-        SERVER_MODULES.filter((m) => m.agenda).map((m) =>
+        SERVER_MODULES.filter((m) => m.agenda && (!range.sources || range.sources.includes(m.id))).map((m) =>
           m.agenda!(ctx, uid, range).catch((err) => {
             console.error(`[agenda] ${m.id}:`, err);
             return [];

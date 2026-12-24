@@ -714,7 +714,7 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
 /* Popover (anchored, portalled to <body>, flips and clamps to the viewport). */
 .cx-pop {
   position: fixed; z-index: 1100; top: 0; left: 0;
-  max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto;
+  max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow: auto;
   border-radius: var(--radius-md);
   transform-origin: var(--pop-origin, top left);
   animation: cx-pop-in var(--dur-2) var(--ease-out) both;
@@ -801,7 +801,7 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
 }
 .cx-dialog {
   position: relative;
-  width: min(420px, 100%); max-height: calc(100vh - 32px);
+  width: min(420px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
   display: flex; flex-direction: column; gap: var(--space-4);
   padding: var(--space-5);
   background: var(--bg-300); border: 1px solid var(--pop-line); border-radius: var(--radius-lg);
@@ -887,7 +887,6 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
 .cx-page-head p { margin: 0; color: var(--ink-300); font: var(--text-body); max-width: 72ch; }
 
 /* ---------- Responsive shell ---------- */
-.cx-rail__more { display: none; }
 @media (min-width: 1024px) {
   /* Hiding the sidebar slides it away under the rail instead of snapping. */
   .cx-shell > .cx-side {
@@ -908,24 +907,9 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
 }
 @keyframes cx-side-in { from { transform: translateX(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-width: 639px) {
-  .cx-shell { flex-direction: column-reverse; }
-  /* the canvas scrolls, not the page, so the topbar stays put */
-  .cx-shell > .cx-main { min-height: 0; }
-  /* Phones: a tab bar with the first apps and More, which opens every app in a sheet. */
-  .cx-shell > .cx-rail {
-    width: 100%; flex-direction: row; justify-content: space-around; align-items: center; gap: 2px;
-    padding: 6px var(--space-2) calc(6px + env(safe-area-inset-bottom));
-    border-right: 0; border-top: 1px solid var(--line-100);
-    background: color-mix(in srgb, var(--bg-000) 92%, transparent);
-    -webkit-backdrop-filter: var(--blur-pop); backdrop-filter: var(--blur-pop);
-  }
-  .cx-shell > .cx-rail .cx-rail__mark, .cx-shell > .cx-rail .cx-rail__spacer, .cx-shell > .cx-rail [data-overflow] { display: none; }
-  .cx-shell > .cx-rail .cx-rail__more { display: grid; }
-  .cx-shell > .cx-rail .cx-rail__btn { flex: 1 1 0; width: auto; max-width: 64px; height: 44px; border-color: transparent; }
-  .cx-shell > .cx-rail .cx-rail__btn[aria-current="page"] { background: var(--fill-active); }
-  .cx-rail__ind { display: none; }
-  .cx-shell > .cx-rail:not(.has-ind) .cx-rail__btn[aria-current="page"]::before { content: none; }
-  .cx-shell[data-sidebar-open="true"] > .cx-side { left: 0; bottom: calc(57px + env(safe-area-inset-bottom)); width: min(var(--sidebar-w), 86vw); }
+  /* Phones: no rail; the shell's floating bar and app drawer replace it (apps/web/src/phone). */
+  .cx-shell > .cx-rail { display: none; }
+  .cx-shell[data-sidebar-open="true"] > .cx-side { left: 0; width: min(var(--sidebar-w), 86vw); }
   .cx-canvas { padding: var(--space-4); }
   /* topbar: icon-only actions and the last crumb only, so nothing overflows */
   .cx-top { gap: var(--space-2); padding: 0 var(--space-4); }
@@ -941,22 +925,6 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
   .cx-grid { grid-template-columns: minmax(0, 1fr) !important; }
   .cx-grid > * { grid-column: auto !important; }
 }
-
-/* The phone "More" sheet: every app as a tile. */
-.cx-apps-sheet { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
-.cx-apps-sheet__app {
-  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: var(--space-3) var(--space-1);
-  background: none; border: 1px solid transparent; border-radius: var(--radius-md);
-  color: var(--ink-200); font-size: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent;
-}
-.cx-apps-sheet__app > span:first-child {
-  display: grid; place-items: center; width: 48px; height: 48px;
-  border-radius: var(--radius-md); background: var(--fill-hover); border: 1px solid var(--line-100); color: var(--ink-100);
-}
-.cx-apps-sheet__app[aria-current="page"] { color: var(--ink-100); }
-.cx-apps-sheet__app[aria-current="page"] > span:first-child { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.cx-apps-sheet__app:active > span:first-child { transform: scale(.95); }
-.cx-apps-sheet__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Charts (BarChart, RankedBars) ---------- */
 .cx-chart { position: relative; width: 100%; }

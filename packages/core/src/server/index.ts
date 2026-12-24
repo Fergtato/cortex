@@ -164,6 +164,8 @@ export interface CortexServerModule {
   hooks?: (ctx: ServerContext) => Hono;
   /** Operations published to API tokens (REST, MCP, OpenAPI). */
   api?: ApiOperation[];
+  /** One line under the app's name in Settings → API, when its permission needs explaining. */
+  apiNote?: string;
   /** Called once at boot after migrations (subscriptions to `ctx.events`). Returns an optional stop function. */
   start?: (ctx: ServerContext) => void | (() => void);
 }

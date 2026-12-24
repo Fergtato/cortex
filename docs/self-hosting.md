@@ -190,6 +190,53 @@ Snapshot the dataset on a schedule (**Data Protection → Periodic Snapshot
 Tasks**). It holds the database, uploads and `secret`, everything needed to
 restore.
 
+## On an iPhone
+
+Cortex installs as a web app. Open your https address in Safari, tap
+Share, then **Add to Home Screen**. It opens full screen with its own icon
+and keeps you signed in. Add it from the https address, not a LAN one: the
+installed app keeps the address it was added from.
+
+Updates arrive on their own the next time it opens. If an update changes
+the icon or the app's name, remove the Home Screen icon and add it again.
+
+## Capture from any app
+
+Capture keeps quick thoughts in an inbox to sort later. On a phone, tap
+the Capture button on the bar; on a computer, press Ctrl+Shift+Space
+(⌘+Shift+Space on a Mac) or use New capture at the bottom of the rail.
+Captures saved without a connection stay on the device and are sent when
+it's back.
+
+To capture from other apps on an iPhone, make a Shortcut that sends text
+to the API:
+
+1. In Cortex, Settings → API → New token. Name it "iPhone Shortcut",
+   set Capture to Read and write and leave the other apps at None. Copy
+   the token.
+2. In the Shortcuts app, make a new shortcut named "Capture". In its
+   settings, turn on **Show in Share Sheet** and let it receive **URLs**
+   and **Text**.
+3. Add **Get Contents of URL**:
+   - URL: `https://<your Cortex>/api/v1/capture`
+   - Method: POST
+   - Headers: `Authorization` = `Bearer <token>`
+   - Request Body: JSON, with one Text field `text` = Shortcut Input
+4. Optionally add **Show Notification** ("Saved to Cortex").
+
+Share a page or some selected text to "Capture" and it lands in the
+inbox. Run the shortcut from the Home Screen or Back Tap and it asks for
+text first if you add **Ask for Input** before step 3 and use that
+instead of Shortcut Input.
+
+The same request works from anywhere:
+
+```sh
+curl -X POST https://<your Cortex>/api/v1/capture \
+  -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"text":"Call the plumber"}'
+```
+
 ## Demo account
 
 To let visitors try Cortex, create an ordinary account for them (**Settings →

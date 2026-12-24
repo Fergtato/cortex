@@ -1,7 +1,7 @@
 # cortex — context for AI assistants / new contributors
 
 Cortex v2 is a suite of self-hostable personal apps (modules: Notes, Lists, Calendar, Finance,
-Watchlist, Books, Recipes, Canvas, Health, Bookmarks, Flows, Outfits, Music, Projects…) built as **one modular monolith**: one
+Watchlist, Books, Recipes, Canvas, Health, Bookmarks, Flows, Outfits, Music, Projects, Capture, Today…) built as **one modular monolith**: one
 repo, one Docker image, one database. Home dashboards pull widgets from every
 module. Full brief: **[docs/v2-architecture.md](docs/v2-architecture.md)**.
 Self-hosting: [docs/self-hosting.md](docs/self-hosting.md).
@@ -72,9 +72,42 @@ its last commit if you need to look something up.
   renders the same way. Never put a `position: fixed` menu inside page content
   without portalling it. Lists (`components/Popover.tsx`) and Notes
   (`editor/Popover.tsx`) have module-specific versions built the same way.
-- **Phones** (≤639px): a bottom tab bar (the first four apps plus the current
-  one) and a More sheet. Settings pages sit in a centred column via the shell's
-  `data-app` attribute.
+- **Phones** (≤639px, `PHONE_QUERY`): `installPhoneMode()` sets
+  `data-phone` on `<html>`; components read `usePhone()` (`@cortex/ui`).
+  `phone.css` holds the phone tokens (body 17px, page title 34px, controls
+  44px; Dynamic Type through `-apple-system-body`) and the floors: running
+  text 15px, labels 12px, fields 16px (iOS zooms below that), tap targets
+  44pt. A control drawn smaller gets an invisible `::before` hit area that
+  reaches 44pt. Exempt: Calendar week/day grids, advanced-list cells, the
+  Canvas editor, Notes editor internals, the advanced Flows editor, links in
+  running text, sideways chip rows. Phone rules go in each module's own
+  stylesheet inside `@media (max-width: 639px)`.
+  - **Touch has no hover.** A control revealed by `:hover` sits inside
+    `@media (hover: hover)`, with a `(hover: none)` block showing it at rest;
+    `test/hover.test.ts` fails otherwise.
+  - **Layers are sheets.** Popovers, menus and modals open as bottom sheets
+    on phones (`Popover sheet={false}` opts out), above the keyboard:
+    `installKeyboardInset()` sets `--kb` and `data-kb`. Every layer joins the
+    stack (`useLayer` / `pushLayer`), which sets `data-sheet-open`; the
+    floating bar hides while a layer or the keyboard is open. Use `100dvh`
+    after any `100vh`, and `--safe-top` / `--safe-bottom` near the edges.
+  - **Navigation.** The rail is hidden; the shell shows a floating bar
+    (the app's sidebar button on the left, Today (the Today app at `/today`,
+    else Lists' `/lists/today`), Search, Apps, plus Capture
+    on the right when that module exists, which opens the capture box and
+    shows the inbox count; `barSlots` in `apps/web/src/phone/apps.ts`) and
+    the app drawer. The top bar has no
+    sidebar button on phones. Page content clears the bar with
+    `--page-bottom`. Pages below an app's start show a back button top left
+    (`backTarget`: history when the previous page was in the same app,
+    else the parent crumb) and page actions fold into `OverflowMenu`. Swiping from the left edge goes
+    back (`phone/swipeBack.ts`); anything that uses horizontal swipes or
+    pinches itself sets `data-own-swipe` / `data-own-pinch` (the Canvas
+    stage does). The router keeps a history index for `canGoBack`.
+  - **Checking.** `npm run phone:seed` fills a test account, `npm run
+    phone:audit` (`--large-text`, `--desktop`) screenshots every app at
+    393×852 and lists overflow, small text, fields and targets, and
+    hover-only controls. Never point either at real data.
 - **Settings save guard.** `useSettings().update` is a no-op until the
   settings query has loaded. Keep that guard on any new persisted state: saving
   defaults over unloaded data destroys it.
@@ -355,7 +388,9 @@ its last commit if you need to look something up.
   press, or the top bar's Select button; the bar sends one `POST
   /lists/items/bulk` (`service.bulkItems`, one transaction). Lists offers the
   `lists.addItems` action (`web/actions.ts`): it asks which simple list,
-  makes a new one if wanted, and skips titles already open there.
+  makes a new one if wanted, and skips titles already open there
+  (`dueDefault` dates items whose words name no date; the result names the
+  `listId`). It shares `lists.simple` (id, name, icon of each simple list).
   Floating menus go through `components/Popover.tsx`; inputs that handle
   their own Escape set `data-own-escape`. Table keyboard: Tab/Enter move
   between cells and past the end add a row (an untouched keyboard row is
@@ -562,11 +597,51 @@ its last commit if you need to look something up.
   would be lost); each card's menu moves it without dragging. Deadlines are a
   movable Calendar source (`projects`, "Deadlines"). Widget `projects.active`.
   Styles `pj-*` in `web/projects.css`; the stage track is the app's one mark.
+- **Capture** (`modules/capture`): one table, `capture_items` (text,
+  source app/api), through `server/service.ts`. Saves go through the device
+  outbox (`web/outbox.ts`, localStorage `cortex.capture.outbox.<userId>`):
+  the client picks the id, so a retry after a lost response finds the
+  existing row instead of making a second one. Drafts send on mount, focus,
+  `online` and every 30 s while any wait; signing out asks first
+  (`registerSignOutCheck`, core `user.tsx`). The box opens from anywhere
+  through core's `openCapture()` (a window event) and Ctrl/⌘+Shift+Space,
+  both handled in Capture's Provider. Send to reaches other apps only
+  through actions: `lists.addItems` (with `quickAdd`, so dates and
+  priorities apply), `notes.appendToPage` (appends and `store.flush()`es;
+  the Notes editor takes in content changed outside it while open),
+  `bookmarks.save` and `projects.startList`, plus the `notes.pages` and
+  `projects.groups` shares. It shares `capture.count` (Today's line). Filing (`POST /items/:id/filed`, bulk `filed`)
+  deletes without Trash and without Undo, deliberately: the text now lives
+  in the other app. Deleting goes to Trash. `fileCapture` (`web/file.ts`)
+  keeps the capture when the destination fails or is cancelled. Counts on
+  the rail, drawer and bar come from `CortexModule.useBadge`. API:
+  `capture.list` / `add` / `delete` (the iPhone Shortcut uses `POST
+  /api/v1/capture`).
 - **Agenda hook**: `CortexServerModule.agenda(ctx, userId, range)` returns
   `AgendaItem`s (core `shared.ts`); `ctx.agenda` gathers every module's
   and drops a failing one. Calendar shows them by source (Lists items with
   `complete` / `move` paths, Recipes meals, Watchlist releases cached 6 h
   per person). Keep agendas quick: Calendar asks on every view.
+  `AgendaRange` also takes `tz` (the viewer's zone, for sources with zoned
+  times), `overdue` (Lists adds open items due before `from`, ≤200) and
+  `sources` (`ctx.agenda` asks only those module ids; Calendar's `/range`
+  passes its own list). Calendar's own events are the `calendar` source,
+  asked for only by Today: zoned events in `tz`, a multi-day event on each
+  day with its time on the first (a timed one's later days say "Continues").
+- **Today** (`modules/today`, no tables): `GET /today/day?today=&tz=` asks
+  `ctx.agenda` for the shown sources (`shared/types.ts` `TODAY_SOURCES`,
+  minus `UserSettings.modules.today.hidden` (Payments and Releases hidden by
+  default) and turned-off apps, read on the server) and `buildDay` splits
+  and orders it: Lists' overdue first, then timed by time, then by app.
+  The page sends the browser's day and zone and works them out again on
+  focus, so it rolls over at midnight. Ticks are optimistic and kept in
+  page state until the page is left; unticking a repeating to-do (Lists
+  answers `repeated`) moves it back to its old date. Quick add is
+  `lists.addItems` with `dueDefault` and the remembered `listId` (Lists
+  shares `lists.simple`); the Capture line reads `capture.count`. API
+  `today.get` narrows sources to `call.allowedApps`, like search; its
+  `apiNote` says so in Settings → API (`CortexServerModule.apiNote`).
+  Styles `td-*` in `web/today.css`.
 - **Global search** (Ctrl/⌘+K, or the rail's search button):
   `CortexServerModule.search(ctx, userId, q, limit)` returns `SearchHit`s;
   `GET /api/search` asks every module at once (8 each, 2.5 s timeout, a
@@ -834,4 +909,6 @@ docker compose up -d --build   # the one-container image on :8080
 - `modules/outfits`: `server/index.ts` (tables, API, agenda, search, backup), `shared/types.ts` (catalogues, `wearStats`, `packingList`), `web/` (`views.tsx` sidebar + router + wardrobe, `item.tsx`, `outfit.tsx` builder + page, `plan.tsx` plan + trips, `admin.tsx` care pages + stats + settings, `widgets.tsx`)
 - `modules/music`: `server/` (index.ts routes + migration, deezer.ts, musicbrainz.ts, lidarr.ts, library.ts sync/add/request), `shared/types.ts`, `web/` (`views.tsx` sidebar + router + home/search/genres, `cards.tsx`, `artist.tsx`, `album.tsx`, `add.tsx` add and choose-albums modals, `library.tsx`, `queue.tsx`, `player.tsx`, `connection.tsx`)
 - `modules/projects`: `server/index.ts` (tables, API, agenda, search, backup), `shared/types.ts` (stages, colours, `ProjectData`), `web/` (`views.tsx` sidebar + router, `browse.tsx` the four views and board drag, `project.tsx` project page, `refs.tsx` references and bookmark picker, `parts.tsx` stage track, category and new-project modals, `widgets.tsx`)
+- `modules/capture`: `server/` (service.ts, index.ts routes + migration, api.ts), `shared/` (types, schema), `web/` (`provider.tsx` outbox + shortcut + box, `CaptureBox.tsx`, `destinations.tsx`, `picker.tsx`, `views.tsx` inbox, `outbox.ts`, `file.ts`, `text.ts`)
+- `modules/today`: `shared/` (types, `day.ts` sources and order), `server/` (day.ts `readDay`, index.ts route, api.ts), `web/` (`views.tsx` page, `data.ts`, `rows.ts`, `settings.tsx`)
 - `modules/lists`: `server/` (index.ts routes + migrations, service.ts all logic), `shared/` (types + dates/repeat, schema, quickadd, templates), `web/` (`store.ts` collection, `views.tsx` sidebar + router, `simple/` simple lists, `components/database/` advanced lists, `embed.tsx`, `widgets/`)

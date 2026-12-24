@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageFrame, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, Icon, Menu, MenuItem, MenuSeparator, Segmented, Sidebar, Toggle } from "@cortex/ui";
+import { Button, Icon, Menu, MenuItem, MenuSeparator, Segmented, Sidebar, Toggle, usePhone } from "@cortex/ui";
 import { SELECT_COLORS } from "@cortex/icons/colors";
 import "@cortex/ui/compat.css";
 import "./calendar.css";
@@ -109,6 +109,23 @@ export function CalendarPage(_props: ModuleViewProps) {
           ? `${longDate(date)} ${date.slice(0, 4)}`
           : `From ${longDate(date)}`;
 
+  const phone = usePhone();
+  // Phones: the view switch sits in its own row under the title, so the top bar keeps its title.
+  const viewSwitch = (
+    <Segmented size={phone ? undefined : "sm"} aria-label="View" value={view} onChange={(v) => go({ view: v as View })} options={VIEWS.map((v) => ({
+              value: v,
+              label: (
+                <>
+                  <span className="cal-long">{v[0].toUpperCase() + v.slice(1)}</span>
+                  <span className="cal-short" aria-hidden>
+                    {v[0].toUpperCase()}
+                  </span>
+                </>
+              ),
+            }))}
+          />
+  );
+
   const props = { date, occs, agenda: range.data?.agenda ?? [], calendars, onOpen: setDraft, onDay: (d: string) => go({ view: "day", date: d }) };
 
   return (
@@ -121,18 +138,7 @@ export function CalendarPage(_props: ModuleViewProps) {
           </Button>
           <Button size="sm" variant="ghost" icon="chevron-left" aria-label="Previous" title="Previous (K)" onClick={() => step(-1)} />
           <Button size="sm" variant="ghost" icon="chevron-right" aria-label="Next" title="Next (J)" onClick={() => step(1)} />
-          <Segmented size="sm" aria-label="View" value={view} onChange={(v) => go({ view: v as View })} options={VIEWS.map((v) => ({
-              value: v,
-              label: (
-                <>
-                  <span className="cal-long">{v[0].toUpperCase() + v.slice(1)}</span>
-                  <span className="cal-short" aria-hidden>
-                    {v[0].toUpperCase()}
-                  </span>
-                </>
-              ),
-            }))}
-          />
+          {!phone && viewSwitch}
           <Button size="sm" variant="primary" icon="plus" onClick={newEvent} title="New event (N)" aria-label="New event">
             <span className="cal-long">Event</span>
           </Button>
@@ -144,6 +150,7 @@ export function CalendarPage(_props: ModuleViewProps) {
           <h1 className="cal-title" aria-live="polite">
             {title}
           </h1>
+          {phone && <div className="cal-phone-views">{viewSwitch}</div>}
           <QuickAddEvent calendars={calendars} date={date} onCreated={(start) => (start.slice(0, 10) < from || start.slice(0, 10) > to) && go({ date: start.slice(0, 10) })} />
         </div>
         {view === "month" && <MonthView {...props} />}

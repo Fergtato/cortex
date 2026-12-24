@@ -908,9 +908,7 @@
   line-height: 1;
   visibility: hidden;
 }
-.select-pop-row:hover .select-pop-edit {
-  visibility: visible;
-}
+@media (hover: hover) { .select-pop-row:hover .select-pop-edit { visibility: visible; } }
 .select-pop-edit:hover {
   color: var(--fg);
   border-color: var(--line);
@@ -1026,9 +1024,7 @@
   line-height: 1;
   visibility: hidden;
 }
-.calendar-day:hover .calendar-add {
-  visibility: visible;
-}
+@media (hover: hover) { .calendar-day:hover .calendar-add { visibility: visible; } }
 .calendar-add:hover {
   color: var(--accent);
 }
@@ -1496,7 +1492,8 @@
   border: 1px solid transparent; border-radius: var(--radius-xs);
   color: var(--ink-300); opacity: 0;
 }
-.db-table tr:hover .row-del, .kanban-card:hover .row-del, .gallery-card:hover .row-del, .row-del:focus-visible { opacity: 1; }
+.row-del:focus-visible { opacity: 1; }
+@media (hover: hover) { .db-table tr:hover .row-del, .kanban-card:hover .row-del, .gallery-card:hover .row-del { opacity: 1; } }
 .row-del:hover { color: var(--negative); border-color: var(--line-200); background: var(--bg-300); }
 @media (hover: none) { .row-del { opacity: 1; } }
 
@@ -1641,7 +1638,8 @@
   border: 1px dashed var(--line-300); border-radius: var(--radius-xs); color: var(--ink-300); font-size: 12px;
   opacity: 0; transition: opacity var(--dur-1) var(--ease-out), color var(--dur-1), border-color var(--dur-1);
 }
-.lists-root tr:hover .cell-image-add, .lists-root .cell-image-add:focus-visible, .lists-root .cell-image-add[aria-expanded="true"], .lists-root .card-field .cell-image-add { opacity: 1; }
+.lists-root .cell-image-add:focus-visible, .lists-root .cell-image-add[aria-expanded="true"], .lists-root .card-field .cell-image-add { opacity: 1; }
+@media (hover: hover) { .lists-root tr:hover .cell-image-add { opacity: 1; } }
 .lists-root .cell-image-add:hover { color: var(--ink-100); border-color: var(--ink-300); background: none; }
 @media (hover: none) { .lists-root .cell-image-add { opacity: 1; } }
 .lists-root .gallery-cover { border-bottom: 1px solid var(--line-100); background: var(--bg-300); }
@@ -1660,7 +1658,8 @@
   border: 0; border-radius: var(--radius-xs); background: none; color: var(--ink-300); cursor: pointer;
   opacity: 0; transition: opacity var(--dur-1) var(--ease-out);
 }
-.lists-root .view-tab:hover .view-del, .lists-root .view-tab:focus-within .view-del, .lists-root .view-del:focus-visible { opacity: 1; }
+.lists-root .view-tab:focus-within .view-del, .lists-root .view-del:focus-visible { opacity: 1; }
+@media (hover: hover) { .lists-root .view-tab:hover .view-del { opacity: 1; } }
 .lists-root .view-del:hover { color: var(--negative); background: color-mix(in srgb, var(--ink-100) 8%, transparent); }
 @media (hover: none) { .lists-root .view-tab.active .view-del { opacity: 1; } }
 
@@ -1678,7 +1677,8 @@
 @media (prefers-reduced-motion: reduce) { .lists-root .view-tab, .lists-root .view-del { transition: none; } }
 /* The calculation row stays quiet until it's used or pointed at. */
 .lists-root .agg-pick.is-empty { opacity: 0; transition: opacity var(--dur-1) var(--ease-out); }
-.lists-root .db-table:hover .agg-pick.is-empty, .lists-root .agg-pick.is-empty:focus-within { opacity: 1; }
+.lists-root .agg-pick.is-empty:focus-within { opacity: 1; }
+@media (hover: hover) { .lists-root .db-table:hover .agg-pick.is-empty { opacity: 1; } }
 @media (hover: none) { .lists-root .agg-pick.is-empty { opacity: 1; } }
 .lists-root .kanban-add, .lists-root .gallery-add { display: inline-flex; align-items: center; gap: 6px; }
 .lists-root .tgroup-toggle { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: var(--ink-300); cursor: pointer; vertical-align: middle; }
@@ -1690,3 +1690,25 @@
 /* No browser spinners in number cells; arrow keys move between rows. */
 .lists-root .db-table input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .lists-root .db-table input[type="number"]::-webkit-inner-spin-button, .lists-root .db-table input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Touch: fields at 16px or more, so iOS doesn't zoom in when they are focused. */
+@media (hover: none) {
+  .lists-root .cell-input, .lists-root .cell-input input, .lists-root .db-control-select, .lists-root .db-control-input, .lists-root .filter-pop-select, .lists-root .filter-pop-input, .lists-root .agg-select { font-size: 16px; }
+}
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .select-pop-row .select-pop-edit { visibility: visible; }
+  .calendar-day .calendar-add { visibility: visible; }
+  .db-table tr .row-del, .kanban-card .row-del, .gallery-card .row-del { opacity: 1; }
+  .lists-root tr .cell-image-add { opacity: 1; }
+  .lists-root .view-tab .view-del { opacity: 1; }
+  .lists-root .db-table .agg-pick.is-empty { opacity: 1; }
+}
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  :where(.lists-root .add-row-btn), :where(.lists-root .filter-add), :where(.lists-root .view-add), :where(.lists-root .view-tab) { position: relative; }
+  .lists-root .add-row-btn::before, .lists-root .filter-add::before, .lists-root .view-add::before, .lists-root .view-tab::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+  .lists-root .db-control-select { min-height: 44px; }
+}

@@ -244,6 +244,12 @@ export interface CortexModule {
   connections?: ConnectionDef[];
   /** Sections this module adds to Settings, at `/settings/<module id>/<section id>`. */
   settings?: ModuleSettingsSection[];
+  /**
+   * A count shown on the app's rail entry and drawer tile (Capture: items
+   * waiting). The shell calls every module's hook in registry order on each
+   * render, so it must be cheap (read state the Provider already has).
+   */
+  useBadge?: () => number;
   /** Hidden modules are registered but not on the rail (e.g. still being built). */
   hidden?: boolean;
   /** A placeholder for an app that isn't built yet: on the rail with a "Coming soon" page, marked in Settings → Apps. */

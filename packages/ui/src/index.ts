@@ -12,6 +12,11 @@ export { CountUp, TypeText } from "./components/motion";
 export { InlineRename } from "./components/InlineRename";
 export { DateField, DateInput, type DateInputProps } from "./components/DateInput";
 export * from "./dates";
+export { PHONE_QUERY, usePhone, installPhoneMode } from "./phone";
+export { keyboardInset, installKeyboardInset } from "./keyboard";
+export { OverflowMenu, type OverflowItem } from "./components/OverflowMenu";
+export { backTarget } from "./back";
+export { shouldDismiss, isLayerOpen, pushLayer, revealFocused } from "./components/sheet";
 export {
   Popover,
   usePopover,
@@ -22,6 +27,8 @@ export {
   MenuTitle,
   Modal,
   useFocusTrap,
+  useLayer,
+  useSheetDrag,
   Skeleton,
   Spinner,
   EmptyState,

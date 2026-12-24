@@ -762,3 +762,11 @@ button.hl-tag:hover { color: var(--ink-100); border-color: var(--ink-300); }
   .hl-play, .hl-play__main, .hl-play__check { animation: none; }
   .hl-fade img + img, .hl-ring__bar, .hl-play__progress span, .hl-chip, .hl-wcard, .hl-excard { transition: none; }
 }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  :where(.hl-card__more), :where(.hl-dose__btn) { position: relative; }
+  .hl-card__more::before, .hl-dose__btn::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
+  .hl-calcard__macros, .hl-calcard__sub, .hl-weekdot__l, .hl-heat__days span { font-size: 12px; }
+  .hl-small { font-size: 15px; }
+}

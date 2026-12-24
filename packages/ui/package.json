@@ -9,7 +9,8 @@
     "./themes/*": "./themes/*",
     "./compat.css": "./src/compat.css",
     "./tree.css": "./src/tree.css",
-    "./dates": "./src/dates.ts"
+    "./dates": "./src/dates.ts",
+    "./phone.css": "./src/phone.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."

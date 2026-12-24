@@ -32,3 +32,4 @@ session-ses_*.md
 cortex.code-workspace
 opencode.json
 .playwright-mcp/
+phone-audit/

@@ -101,6 +101,10 @@ export interface Store {
   /** Deletes a folder; its pages move out to the top level. */
   deleteFolder: (id: string) => void;
   deletePage: (id: string) => void;
+  /** Saves pending page changes now (after React applies them); rejects if the save fails. */
+  flush: () => Promise<void>;
+  /** Puts `before` back as a page's content, only if it still holds `changed` (nothing typed since). */
+  restoreContent: (id: string, changed: string, before: string) => void;
 }
 
 export function useStore(): Store {
@@ -178,6 +182,31 @@ export function useStore(): Store {
     }, 250);
     return () => window.clearTimeout(pagesTimer.current);
   }, [pages, loaded, adapter]);
+
+  // flush(): wait for the next commit (so changes made just before are in
+  // `pages`), then save what's pending without waiting for the debounce.
+  const latestPages = useRef(pages);
+  latestPages.current = pages;
+  const [flushTick, setFlushTick] = useState(0);
+  const flushWaiters = useRef<(() => void)[]>([]);
+  useEffect(() => {
+    const w = flushWaiters.current;
+    flushWaiters.current = [];
+    w.forEach((f) => f());
+  }, [pages, flushTick]);
+  const flush = useCallback(async () => {
+    if (!loaded) throw new Error("Notes hasn't loaded yet. Try again in a moment.");
+    await new Promise<void>((r) => {
+      flushWaiters.current.push(r);
+      setFlushTick((t) => t + 1);
+    });
+    const now = latestPages.current;
+    const delta = diffMap(savedPages.current, now);
+    if (!delta) return;
+    window.clearTimeout(pagesTimer.current);
+    await adapter.savePages(delta);
+    savedPages.current = now;
+  }, [loaded, adapter]);
 
   const foldersTimer = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -279,6 +308,10 @@ export function useStore(): Store {
       const flagsOnly = Object.keys(patch).every((k) => k === "favourite" || k === "template" || k === "fullWidth");
       return { ...prev, [id]: { ...existing, ...patch, updatedAt: flagsOnly ? existing.updatedAt : Date.now() } };
     });
+  }, []);
+
+  const restoreContent = useCallback((id: string, changed: string, before: string) => {
+    setPages((prev) => (prev[id] && prev[id].content === changed ? { ...prev, [id]: { ...prev[id], content: before } } : prev));
   }, []);
 
   const rootsIn = useCallback(
@@ -384,6 +417,8 @@ export function useStore(): Store {
     movePage,
     updatePage,
     deletePage,
+    flush,
+    restoreContent,
     folders: folderList,
     createFolder,
     renameFolder,

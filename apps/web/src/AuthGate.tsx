@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type InstanceInfo } from "@cortex/core";
+import { api, UserIdContext, type InstanceInfo } from "@cortex/core";
 import { Button, Checkbox, Input, LogoMark, Panel } from "@cortex/ui";
 import { authClient } from "./auth";
 
@@ -35,7 +35,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </AuthFrame>
     );
   }
-  if (session.data) return <>{children}</>;
+  if (session.data) return <UserIdContext.Provider value={session.data.user.id}>{children}</UserIdContext.Provider>;
   return <SignedOut info={instance.data} onTwoFactor={() => setTwoFactor(true)} />;
 }
 

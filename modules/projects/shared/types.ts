@@ -85,6 +85,8 @@ export interface ProjectGroup {
   listIds: string[];
   pageIds: string[];
   boardIds: string[];
+  todoListId: string;
+  shoppingListId: string;
 }
 
 /** A YouTube watch/short/embed link's video id, for a thumbnail. */

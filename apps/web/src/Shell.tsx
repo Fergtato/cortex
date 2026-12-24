@@ -1,13 +1,18 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { setTimeFormat, splitPath, useRouter, useSettings } from "@cortex/core";
-import { AppRail, Button, EmptyState, setDateOrder, type RailApp } from "@cortex/ui";
-import { HOME_ID, orderModules } from "./modules";
+import { openCapture, setTimeFormat, splitPath, useRouter, useSettings } from "@cortex/core";
+import { AppRail, Button, EmptyState, isLayerOpen, setDateOrder, usePhone, type RailApp } from "@cortex/ui";
+import { AppDrawer } from "./phone/AppDrawer";
+import { barSlots } from "./phone/apps";
+import { FloatingBar } from "./phone/FloatingBar";
+import { attachSwipeBack } from "./phone/swipeBack";
+import { HOME_ID, orderModules, useBadges } from "./modules";
 import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
 import { UndoToast } from "./UndoToast";
 import { useIsDemo } from "./AuthGate";
 
 const SETTINGS_ID = "settings";
 const SEARCH_ID = "search";
+const NEW_CAPTURE_ID = "new-capture";
 const loadSearch = () => import("./search/SearchPalette");
 const SearchPalette = lazy(loadSearch);
 const LAST_KEY = "cortex.lastPaths";
@@ -39,11 +44,16 @@ function readLast(): Record<string, string> {
  * `/settings/…` is the built-in settings app.
  */
 export function Shell() {
-  const { path, search, navigate, replaced } = useRouter();
+  const { path, search, navigate, replaced, canGoBack } = useRouter();
+  const canGoBackRef = useRef(canGoBack);
+  canGoBackRef.current = canGoBack;
+  const mainRef = useRef<HTMLElement>(null);
   const { settings } = useSettings();
   setTimeFormat(settings.timeFormat);
   setDateOrder(settings.dateOrder);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const phone = usePhone();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   // Wide screens can hide the sidebar for good (remembered per device); narrow
   // screens always start hidden and open it as an overlay.
   const [sidebarHidden, setSidebarHidden] = useState(readHidden);
@@ -122,6 +132,39 @@ export function Shell() {
 
   // Close the narrow-screen sidebar overlay whenever the route changes.
   useEffect(() => setSidebarOpen(false), [path]);
+  // Phones: swipe from the left edge to go back (not while a sheet, menu or the drawer is open).
+  useEffect(() => {
+    const page = mainRef.current;
+    if (!phone || !page) return;
+    return attachSwipeBack(page, () => canGoBackRef.current, isLayerOpen);
+  }, [phone]);
+  // A leftward swipe of more than 60px on the open drawer (or its scrim) closes it.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    let x = 0;
+    let y = 0;
+    let tracking = false;
+    const start = (e: TouchEvent) => {
+      tracking = e.touches.length === 1 && !!(e.target as Element | null)?.closest?.(".cx-side, .cx-side-scrim");
+      x = e.touches[0]?.clientX ?? 0;
+      y = e.touches[0]?.clientY ?? 0;
+    };
+    const move = (e: TouchEvent) => {
+      if (!tracking) return;
+      const dx = (e.touches[0]?.clientX ?? x) - x;
+      const dy = (e.touches[0]?.clientY ?? y) - y;
+      if (dx < -60 && Math.abs(dy) < Math.abs(dx)) {
+        tracking = false;
+        setSidebarOpen(false);
+      }
+    };
+    document.addEventListener("touchstart", start, { passive: true });
+    document.addEventListener("touchmove", move, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", start);
+      document.removeEventListener("touchmove", move);
+    };
+  }, [sidebarOpen]);
 
   // Each app remembers where you were, so switching apps and back returns there.
   const last = useRef<Record<string, string>>(readLast());
@@ -140,27 +183,35 @@ export function Shell() {
   }, [activeId, path, search, replaced]);
   const openApp = (id: string) => {
     if (id === SEARCH_ID) return openSearch();
+    if (id === NEW_CAPTURE_ID) return openCapture();
     const root = id === HOME_ID ? "/" : `/${id}`;
     // Clicking the app you're in goes to its start; another app resumes where you left it.
     navigate(id === activeId ? root : (last.current[id] ?? root));
   };
 
+  const badges = useBadges();
+  const badge = (id: string) => (badges[id] ? badges[id] : undefined);
+  const capturing = enabled.some((m) => m.id === "capture");
   const apps: RailApp[] = [
-    ...enabled.map((m) => ({ id: m.id, label: m.name, icon: m.icon })),
+    ...enabled.map((m) => ({ id: m.id, label: m.name, icon: m.icon, badge: badge(m.id) })),
     { id: SEARCH_ID, label: "Search (Ctrl+K)", icon: "search", bottom: true },
+    ...(capturing ? [{ id: NEW_CAPTURE_ID, label: "New capture (Ctrl+Shift+Space)", icon: "plus" as const, bottom: true }] : []),
     { id: SETTINGS_ID, label: "Settings", icon: "sliders", bottom: true },
   ];
 
   const isSettings = activeId === SETTINGS_ID;
   const demo = useIsDemo();
   const Sidebar = isSettings ? SettingsSidebar : mod?.Sidebar;
+  const slots = barSlots(enabled.map((m) => m.id), !!Sidebar);
 
   return (
     <div className="cx-shell" data-app={activeId} data-sidebar-open={sidebarOpen} data-sidebar-hidden={sidebarHidden}>
       <AppRail apps={apps} active={activeId} onSelect={openApp} />
       {Sidebar && <Sidebar subpath={subpath} />}
-      <main className="cx-main">
-        {Sidebar && (
+      {Sidebar && sidebarOpen && <div className="cx-side-scrim" data-layer-open="" aria-hidden="true" onClick={() => setSidebarOpen(false)} />}
+      <main ref={mainRef} className="cx-main">
+        {/* Phones open the sidebar from the floating bar instead. */}
+        {Sidebar && !phone && (
           <Button
             className="shell-sidebar-toggle"
             variant="ghost"
@@ -184,6 +235,32 @@ export function Shell() {
         <div className="shell-demo" role="note">
           Demo account · resets every night
         </div>
+      )}
+      {phone && (
+        <>
+          <FloatingBar
+            today={slots.today}
+            onToday={!!slots.today && path === slots.today}
+            capture={slots.capture}
+            captureCount={badges.capture ?? 0}
+            onCapture={openCapture}
+            sidebar={slots.sidebar}
+            sidebarOpen={sidebarOpen}
+            onSidebar={() => setSidebarOpen((o) => !o)}
+            drawerOpen={drawerOpen}
+            navigate={navigate}
+            onSearch={openSearch}
+            onApps={() => setDrawerOpen(true)}
+          />
+          <AppDrawer
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            apps={enabled.map((m) => ({ id: m.id, label: m.name, icon: m.icon, badge: badge(m.id) }))}
+            active={activeId}
+            onOpen={openApp}
+            onSettings={() => openApp(SETTINGS_ID)}
+          />
+        </>
       )}
       {searching && (
         <Suspense fallback={null}>

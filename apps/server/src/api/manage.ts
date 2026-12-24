@@ -84,7 +84,7 @@ export function manageRouter(ctx: ServerContext, registry: Registry, publicUrl: 
     try {
       zoneSet = !!(set && JSON.parse(set.data)?.timeZone);
     } catch {}
-    return c.json({ tokens: rows.map((t) => info(t, counts.get(t.id) ?? 0)), apps: apps.map((id) => ({ id, name: appLabel(id) })), zone, zoneSet, publicUrl: publicUrl() });
+    return c.json({ tokens: rows.map((t) => info(t, counts.get(t.id) ?? 0)), apps: apps.map((id) => ({ id, name: appLabel(id), ...(registry.notes[id] ? { note: registry.notes[id] } : {}) })), zone, zoneSet, publicUrl: publicUrl() });
   });
 
   app.post("/", async (c) => {

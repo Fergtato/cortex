@@ -262,9 +262,7 @@
   cursor: pointer;
   line-height: 1;
 }
-.subpage-link-inline:hover .sp-menu-btn {
-  display: inline-block;
-}
+@media (hover: hover) { .subpage-link-inline:hover .sp-menu-btn { display: inline-block; } }
 .sp-menu-btn:hover {
   color: var(--accent);
 }
@@ -497,9 +495,7 @@
   opacity: 0;
   transition: opacity 0.1s;
 }
-.pt-columns:hover .pt-columns-controls {
-  opacity: 1;
-}
+@media (hover: hover) { .pt-columns:hover .pt-columns-controls { opacity: 1; } }
 .pt-col-btn {
   border: 1px solid var(--line);
   color: var(--dim);
@@ -640,9 +636,7 @@
   border: 1px solid var(--line-bright);
   z-index: 2;
 }
-.rimg-wrap:hover .rimg-toolbar {
-  display: flex;
-}
+@media (hover: hover) { .rimg-wrap:hover .rimg-toolbar { display: flex; } }
 .rimg-aspect-btn {
   padding: 3px 7px;
   font-size: 11px;
@@ -677,9 +671,7 @@
   display: none;
   z-index: 2;
 }
-.rimg-wrap:hover .rimg-handle {
-  display: block;
-}
+@media (hover: hover) { .rimg-wrap:hover .rimg-handle { display: block; } }
 
 .editor-content p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
@@ -739,9 +731,7 @@
   gap: 4px;
   visibility: hidden;
 }
-.page-cover:hover .page-cover-actions {
-  visibility: visible;
-}
+@media (hover: hover) { .page-cover:hover .page-cover-actions { visibility: visible; } }
 .page-cover-actions .meta-btn {
   background: var(--panel);
 }
@@ -985,3 +975,12 @@
 .linked-from__title .cx-icon { color: var(--ink-300); }
 .linked-from__snippet { color: var(--ink-300); font-size: 13px; line-height: 1.4; }
 .notes-folder .db-folder-empty { margin: 0; padding: 3px 8px 3px 26px; font-size: 10px; line-height: 1.4; }
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .subpage-link-inline .sp-menu-btn { display: inline-block; }
+  .pt-columns .pt-columns-controls { opacity: 1; }
+  .rimg-wrap .rimg-toolbar { display: flex; }
+  .rimg-wrap .rimg-handle { display: block; }
+  .page-cover .page-cover-actions { visibility: visible; }
+}

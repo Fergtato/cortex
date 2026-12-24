@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button, Icon, useFocusTrap } from "@cortex/ui";
+import { Button, Icon, revealFocused, useFocusTrap, useLayer } from "@cortex/ui";
 
 /*
  * In-app replacement for window.confirm / prompt. Native dialogs are
@@ -95,6 +95,7 @@ function DialogModal({ request, onClose }: { request: DialogRequest; onClose: (r
   }, [request]);
 
   useFocusTrap(true, boxRef);
+  useLayer(true);
   const accept = () => onClose(request.kind === "prompt" ? value : true);
   const cancel = () => onClose(request.kind === "confirm" ? false : null);
   const danger = request.kind === "confirm" && request.danger;
@@ -108,6 +109,7 @@ function DialogModal({ request, onClose }: { request: DialogRequest; onClose: (r
         aria-modal="true"
         aria-labelledby="cx-dialog-message"
         data-depth={99}
+        onFocus={revealFocused}
         onKeyDown={(e) => {
           if (e.key === "Escape") (e.stopPropagation(), cancel());
           if (e.key === "Enter" && request.kind === "confirm") accept();

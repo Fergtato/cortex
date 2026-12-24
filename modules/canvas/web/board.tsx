@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, newId, PageFrame, storedSrc, storeImageFile, uploadFile, useDialog, useModulePrefs, useRouter } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon, OverflowMenu, usePhone } from "@cortex/ui";
 import "./canvas.css";
 import { isAttached, type Board, type BoardData, type Edge, type Item, type ShapeKind } from "../shared/types";
 import { BASE, canvasApi, KEY, useBoard, useBoardsMutation } from "./data";
@@ -203,6 +203,7 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
   const qc = useQueryClient();
   const dialog = useDialog();
   const { navigate } = useRouter();
+  const phone = usePhone();
   const { state, api } = useEditor(board.data);
   const [title, setTitle] = useState(board.title);
   const [vp, setVpState] = useState<Viewport>(() => loadVp(board.id) ?? board.data.viewport);
@@ -751,9 +752,11 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
       actions={
         <div className="cv-head">
           <span className={`cv-status cv-status--${save}`} role="status">{status}</span>
-          <button type="button" className={`cv-iconbtn${favourite ? " is-on" : ""}`} aria-pressed={favourite} title={favourite ? "Remove from favourites" : "Add to favourites"} aria-label="Favourite" onClick={() => { setFavourite(!favourite); fav.mutate(!favourite); }}>
-            <Icon name="heart" size={14} />
-          </button>
+          {!phone && (
+            <button type="button" className={`cv-iconbtn${favourite ? " is-on" : ""}`} aria-pressed={favourite} title={favourite ? "Remove from favourites" : "Add to favourites"} aria-label="Favourite" onClick={() => { setFavourite(!favourite); fav.mutate(!favourite); }}>
+              <Icon name="heart" size={14} />
+            </button>
+          )}
           <ViewMenu
             background={state.data.background}
             setBackground={(b) => api.change((d) => ({ ...d, background: b }))}
@@ -778,20 +781,43 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
             hasSelection={state.sel.some((id) => state.data.items.some((i) => i.id === id))}
             disabled={!state.data.items.length}
           />
-          <Button size="sm" variant="ghost" icon="copy" title="Duplicate board" aria-label="Duplicate board" onClick={() => dup.mutate(undefined, { onSuccess: (r) => navigate(`${BASE}/b/${(r as { id: string }).id}`) })} />
-          <Button
-            size="sm"
-            variant="ghost"
-            icon="trash"
-            title="Delete board"
-            aria-label="Delete board"
-            onClick={async () => {
-              if (await dialog.confirm(`Delete "${title}"? This can't be undone.`, { confirmLabel: "Delete", danger: true })) {
-                saved.current.data = live.current.state.data; // nothing left to flush
-                del.mutate(undefined, { onSuccess: () => navigate(BASE) });
-              }
-            }}
-          />
+          {phone ? (
+            <OverflowMenu
+              label="Board actions"
+              items={[
+                { label: favourite ? "Remove from favourites" : "Add to favourites", icon: "heart", onSelect: () => { setFavourite(!favourite); fav.mutate(!favourite); } },
+                { label: "Duplicate board", icon: "copy", onSelect: () => dup.mutate(undefined, { onSuccess: (r) => navigate(`${BASE}/b/${(r as { id: string }).id}`) }) },
+                {
+                  label: "Delete board",
+                  icon: "trash",
+                  danger: true,
+                  onSelect: async () => {
+                    if (await dialog.confirm(`Delete "${title}"? This can't be undone.`, { confirmLabel: "Delete", danger: true })) {
+                      saved.current.data = live.current.state.data; // nothing left to flush
+                      del.mutate(undefined, { onSuccess: () => navigate(BASE) });
+                    }
+                  },
+                },
+              ]}
+            />
+          ) : (
+            <>
+            <Button size="sm" variant="ghost" icon="copy" title="Duplicate board" aria-label="Duplicate board" onClick={() => dup.mutate(undefined, { onSuccess: (r) => navigate(`${BASE}/b/${(r as { id: string }).id}`) })} />
+            <Button
+              size="sm"
+              variant="ghost"
+              icon="trash"
+              title="Delete board"
+              aria-label="Delete board"
+              onClick={async () => {
+                if (await dialog.confirm(`Delete "${title}"? This can't be undone.`, { confirmLabel: "Delete", danger: true })) {
+                  saved.current.data = live.current.state.data; // nothing left to flush
+                  del.mutate(undefined, { onSuccess: () => navigate(BASE) });
+                }
+              }}
+            />
+            </>
+          )}
         </div>
       }
     >

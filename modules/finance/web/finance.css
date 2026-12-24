@@ -71,7 +71,8 @@
 .fin-transfer { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; font-size: 12px; color: var(--info); }
 .fin-row-actions { width: 1%; white-space: nowrap; text-align: right; }
 .fin-row-actions .cx-btn { opacity: 0; transition: opacity var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out); }
-.fin-table tr:hover .fin-row-actions .cx-btn, .fin-row-actions .cx-btn:focus-visible { opacity: 1; }
+.fin-row-actions .cx-btn:focus-visible { opacity: 1; }
+@media (hover: hover) { .fin-table tr:hover .fin-row-actions .cx-btn { opacity: 1; } }
 @media (hover: none) { .fin-row-actions .cx-btn { opacity: 1; } }
 
 .fin-banner {
@@ -229,3 +230,20 @@
 .fin-rec__actions { display: flex; gap: 2px; flex: none; }
 .fin-upcoming { display: flex; flex-direction: column; gap: var(--space-2); height: 100%; overflow: auto; }
 .fin-upcoming__head { display: flex; justify-content: space-between; align-items: baseline; }
+
+/* Touch: fields at 16px or more, so iOS doesn't zoom in when they are focused. */
+@media (hover: none) {
+  .fin-select { font-size: 16px; }
+}
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .fin-table tr .fin-row-actions .cx-btn { opacity: 1; }
+}
+.fin-phone-month { display: flex; justify-content: center; margin-bottom: var(--space-4); }
+
+/* Phones: iOS-sized text and 44pt hit areas. */
+@media (max-width: 639px) {
+  .fin-select--inline { min-height: 44px; }
+  .fin-empty, .fin-table td, .fin-table td span { font-size: 15px; }
+}

@@ -12,10 +12,13 @@
     "dev": "concurrently -n server,web -c cyan,magenta \"npm run dev -w @cortex/server\" \"npm run dev -w @cortex/web\"",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run typecheck && npm run build -w @cortex/web && npm run build -w @cortex/server",
-    "start": "npm run start -w @cortex/server"
+    "start": "npm run start -w @cortex/server",
+    "phone:seed": "node scripts/phone-seed.mjs",
+    "phone:audit": "node scripts/phone-audit.mjs"
   },
   "devDependencies": {
     "concurrently": "10.0.6",
+    "playwright-core": "1.66.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "typescript": "5.9.3"

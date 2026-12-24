@@ -1,7 +1,8 @@
-import { useCallback, useContext } from "react";
+import { useCallback, useContext, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, useDialog, type ActionDef, type AddItemsInput, type AddItemsResult } from "@cortex/core";
-import type { ListItem } from "../shared/types";
+import { api, useDialog, type ActionDef, type AddItemsInput, type AddItemsResult, type ShareDef, type SimpleListSummary } from "@cortex/core";
+import { isoDay, type Label, type ListItem } from "../shared/types";
+import { quickItem } from "./quickItem";
 import { NavContext, StoreContext } from "./context";
 import { isSimple } from "./types";
 
@@ -11,21 +12,28 @@ import { isSimple } from "./types";
  * skipped, so adding the same week twice doesn't double up.
  */
 function useAddItems() {
-  const store = useContext(StoreContext);
+  // Callers may hold this function from an earlier render (Capture makes a
+  // project's list, then adds to it): read the store as it is now.
+  const current = useContext(StoreContext);
+  const latest = useRef(current);
+  latest.current = current;
   const nav = useContext(NavContext);
   const dialog = useDialog();
   const qc = useQueryClient();
   return useCallback(
     async (input: AddItemsInput): Promise<AddItemsResult | null> => {
+      const store = latest.current;
       if (!store?.loaded) throw new Error("Lists hasn't loaded yet. Try again in a moment.");
       const items = [...new Set(input.items.map((t) => t.trim()).filter(Boolean))].slice(0, 300);
       if (!items.length) return null;
       const simple = store.lists.filter(isSimple);
       const NEW = "__new__";
+      const target = input.listId ? simple.find((l) => l.id === input.listId) : undefined;
+      if (input.listId && !target) throw new Error("That list isn't there any more.");
       const want = input.suggestedName.toLowerCase();
       // A list already named like the suggestion goes first.
       const ordered = [...simple].sort((a, b) => Number(b.name.toLowerCase() === want) - Number(a.name.toLowerCase() === want));
-      const pick = await dialog.choose(`Add ${items.length} item${items.length === 1 ? "" : "s"} to`, [
+      const pick = target ? target.id : await dialog.choose(`Add ${items.length} item${items.length === 1 ? "" : "s"} to`, [
         ...ordered.map((l) => ({ label: l.name || "Untitled list", value: l.id })),
         { label: `New list: ${input.suggestedName}`, value: NEW },
       ]);
@@ -40,17 +48,21 @@ function useAddItems() {
       }
       const existing = pick === NEW ? [] : (await api<{ items: ListItem[] }>(`/lists/items?list=${listId}`)).items;
       const open = new Set(existing.filter((i) => !i.done).map((i) => i.title.trim().toLowerCase()));
+      const today = isoDay(new Date());
+      const labels = input.quickAdd ? (await api<{ labels: Label[] }>("/lists/labels")).labels : [];
       let added = 0;
-      for (const title of items) {
-        if (open.has(title.toLowerCase())) continue;
-        await api("/lists/items", { method: "POST", json: { listId, title } });
-        open.add(title.toLowerCase());
+      for (const line of items) {
+        const fields = input.quickAdd ? quickItem(line, today, labels, input.dueDefault) : { title: line, ...(input.dueDefault ? { dueDate: input.dueDefault } : {}) };
+        const key = fields.title.toLowerCase();
+        if (open.has(key)) continue;
+        await api("/lists/items", { method: "POST", json: { listId, ...fields } });
+        open.add(key);
         added++;
       }
       void qc.invalidateQueries({ queryKey: ["lists"] });
-      return { listName, added, skipped: items.length - added, open: () => nav?.openDatabase(listId) };
+      return { listId, listName, added, skipped: items.length - added, open: () => nav?.openDatabase(listId) };
     },
-    [store, nav, dialog, qc],
+    [nav, dialog, qc],
   );
 }
 
@@ -86,3 +98,12 @@ export const LISTS_ACTIONS: ActionDef[] = [
   { id: "lists.create", useRun: useCreate },
   { id: "lists.remove", useRun: useRemove },
 ];
+
+/** `lists.simple`: simple lists for other apps' pickers (Today's quick add). */
+function useSimpleLists(): SimpleListSummary[] | undefined {
+  const store = useContext(StoreContext);
+  const lists = store?.loaded ? store.lists : null;
+  return useMemo(() => (lists ? lists.filter(isSimple).map((l) => ({ id: l.id, name: l.name || "Untitled list", icon: l.icon ?? "list-todo" })) : undefined), [lists]);
+}
+
+export const LISTS_SHARES: ShareDef[] = [{ id: "lists.simple", useValue: useSimpleLists }];

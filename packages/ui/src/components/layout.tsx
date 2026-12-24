@@ -3,7 +3,6 @@ import { cx, useControlled } from "../cx";
 import { LogoMark } from "./Logo";
 import { Icon, type IconName } from "./Icon";
 import { Kbd } from "./controls";
-import { Modal } from "./overlay";
 
 export interface RailApp {
   id: string;
@@ -23,26 +22,18 @@ export interface AppRailProps {
   className?: string;
 }
 
-/** Apps shown in the phone tab bar before "More". */
-const PHONE_TABS = 4;
-
 /**
  * The narrow app switcher on the far left of every screen. One accent
- * indicator slides to the current app. On phones it becomes a tab bar with
- * the first apps and More, which opens every app in a sheet.
+ * indicator slides to the current app. Phones hide it: the shell's floating
+ * bar and app drawer take its place.
  */
 export function AppRail({ apps, active, onSelect, logo, footer, className }: AppRailProps) {
   const [cur, setCur] = useControlled(active, apps[0]?.id ?? "", onSelect);
-  const [more, setMore] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const ind = useRef<HTMLSpanElement>(null);
   const placed = useRef(false);
   const main = apps.filter((a) => !a.bottom);
   const bottom = apps.filter((a) => a.bottom);
-  // Phone tabs: the first apps, with the current app taking the last tab when it isn't among them.
-  const firstIds = main.slice(0, PHONE_TABS).map((a) => a.id);
-  const tabIds = new Set(firstIds.includes(cur) || !apps.some((a) => a.id === cur) ? firstIds : [...firstIds.slice(0, PHONE_TABS - 1), cur]);
-  const overflowIds = new Set(apps.filter((a) => !tabIds.has(a.id)).map((a) => a.id));
 
   // Slide the indicator to the current button (instantly the first time).
   useLayoutEffect(() => {
@@ -50,7 +41,7 @@ export function AppRail({ apps, active, onSelect, logo, footer, className }: App
     const mark = ind.current;
     if (!el || !mark) return;
     const place = () => {
-      const btn = el.querySelector<HTMLElement>(".cx-rail__btn[aria-current='page']:not(.cx-rail__more)");
+      const btn = el.querySelector<HTMLElement>(".cx-rail__btn[aria-current='page']");
       if (!btn || btn.offsetParent === null) {
         mark.style.opacity = "0";
         return;
@@ -65,7 +56,8 @@ export function AppRail({ apps, active, onSelect, logo, footer, className }: App
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
     ro?.observe(el);
     return () => ro?.disconnect();
-  }, [cur, apps.length]);
+    // The order matters too: a saved app order can arrive after the first paint.
+  }, [cur, apps.map((a) => a.id).join(" ")]);
 
   const btn = (a: RailApp) => (
     <button
@@ -75,7 +67,6 @@ export function AppRail({ apps, active, onSelect, logo, footer, className }: App
       title={a.label}
       aria-label={a.label}
       aria-current={cur === a.id ? "page" : undefined}
-      data-overflow={overflowIds.has(a.id) ? "" : undefined}
       onClick={() => setCur(a.id)}
     >
       <Icon name={a.icon} size={20} />
@@ -89,38 +80,7 @@ export function AppRail({ apps, active, onSelect, logo, footer, className }: App
       {main.map(btn)}
       <div className="cx-rail__spacer" />
       {bottom.map(btn)}
-      <button
-        type="button"
-        className="cx-rail__btn cx-rail__more"
-        aria-label="More apps"
-        aria-haspopup="dialog"
-        aria-expanded={more}
-        onClick={() => setMore(true)}
-      >
-        <Icon name="more" size={20} />
-      </button>
       {footer}
-      <Modal open={more} onClose={() => setMore(false)} title="Apps" size="sm">
-        <div className="cx-apps-sheet">
-          {apps.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              className="cx-apps-sheet__app"
-              aria-current={cur === a.id ? "page" : undefined}
-              onClick={() => {
-                setMore(false);
-                setCur(a.id);
-              }}
-            >
-              <span>
-                <Icon name={a.icon} size={22} />
-              </span>
-              <span className="cx-apps-sheet__label">{a.label.replace(/ \(.*\)$/, "")}</span>
-            </button>
-          ))}
-        </div>
-      </Modal>
     </nav>
   );
 }
@@ -226,14 +186,17 @@ export function Sidebar({ title, actions, sections = [], active, onSelect, foote
 export interface TopBarProps {
   crumbs: ReactNode[];
   actions?: ReactNode;
+  /** Before the crumbs: the phone's back button. */
+  lead?: ReactNode;
   className?: string;
   children?: ReactNode;
 }
 
 /** The canvas header: breadcrumb on the left, at most one primary action on the right. */
-export function TopBar({ crumbs, actions, className, children }: TopBarProps) {
+export function TopBar({ crumbs, actions, lead, className, children }: TopBarProps) {
   return (
-    <header className={cx("cx-top", className)}>
+    <header className={cx("cx-top", className)} data-back={lead ? "" : undefined}>
+      {lead}
       <nav aria-label="Breadcrumb">
         <ol className="cx-crumbs">
           {crumbs.map((c, i) => (

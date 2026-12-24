@@ -196,7 +196,7 @@ export interface Created {
 
 /**
  * Saves a link (reading it first) or an uploaded picture. A link already in
- * the library isn't saved twice: its tags and collections gain the new ones.
+ * the library isn't saved twice: its tags, collections and note gain the new ones.
  */
 export async function createItem(ctx: ServerContext, uid: string, input: CreateInput): Promise<Created> {
   const db = ctx.db;
@@ -208,7 +208,11 @@ export async function createItem(ctx: ServerContext, uid: string, input: CreateI
       const cur = await getItem(db, uid, existing);
       if (input.tags?.length) await setTags(db, uid, existing, [...cur.tags, ...input.tags]);
       if (input.categoryIds?.length) await setCategories(db, uid, existing, [...cur.categoryIds, ...input.categoryIds]);
-      if (input.tags?.length || input.categoryIds?.length) await u.updateTable(T.items).set({ updated_at: t }).where("id", "=", existing).execute();
+      // A new note joins the old one (Capture sends the words around a link), unless it's already there.
+      const note = input.note?.trim();
+      const merged = note && !cur.note.includes(note) ? (cur.note ? `${cur.note}\n${note}` : note).slice(0, 20_000) : null;
+      if (input.tags?.length || input.categoryIds?.length || merged !== null)
+        await u.updateTable(T.items).set({ updated_at: t, ...(merged !== null ? { note: merged } : {}) }).where("id", "=", existing).execute();
       return { item: await getItem(db, uid, existing), existing: true };
     }
   }

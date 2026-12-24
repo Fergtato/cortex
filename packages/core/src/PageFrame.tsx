@@ -1,5 +1,5 @@
 import { isValidElement, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { TopBar, TypeText, cx } from "@cortex/ui";
+import { Button, TopBar, TypeText, backTarget, cx, usePhone } from "@cortex/ui";
 import { recordVisit } from "./recent";
 import { splitPath, useRouter } from "./router";
 
@@ -27,7 +27,8 @@ const scrolls = new Map<string, number>();
 
 /** Topbar + scrolling canvas: what every module Page renders inside the shell's main column. */
 export function PageFrame({ crumbs, actions, canvas, title, subtitle, children }: PageFrameProps) {
-  const { path, search, navigate } = useRouter();
+  const { path, search, navigate, canGoBack, backPath } = useRouter();
+  const phone = usePhone();
   const ref = useRef<HTMLDivElement>(null);
   const key = path + search;
   const { moduleId } = splitPath(path);
@@ -54,6 +55,27 @@ export function PageFrame({ crumbs, actions, canvas, title, subtitle, children }
     }
     return isLink(c) ? c.label : c;
   });
+
+  // Phones: a back chevron in place of the sidebar button on every page below an app's start.
+  const back =
+    path === root
+      ? null
+      : backTarget(
+          crumbs.map((c, i) => ({ label: "", to: isLink(c) ? c.to : i === 0 ? root : undefined })),
+          canGoBack,
+          backPath,
+        );
+  const lead =
+    phone && back !== null ? (
+      <Button
+        className="cx-top__back"
+        variant="ghost"
+        size="sm"
+        icon="chevron-left"
+        aria-label="Back"
+        onClick={() => (back === "history" ? window.history.back() : navigate(back))}
+      />
+    ) : undefined;
 
   // Remember pages with a title of their own for search's "Recent" list.
   const lastCrumb = crumbs.length > 1 ? crumbs[crumbs.length - 1] : null;
@@ -94,7 +116,7 @@ export function PageFrame({ crumbs, actions, canvas, title, subtitle, children }
 
   return (
     <>
-      <TopBar crumbs={items} actions={actions}>
+      <TopBar crumbs={items} actions={actions} lead={lead}>
         {/* a hairline that sweeps under the topbar on every page change */}
         <span key={path} className="cx-top__scan" aria-hidden />
       </TopBar>

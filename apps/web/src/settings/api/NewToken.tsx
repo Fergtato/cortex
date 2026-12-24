@@ -32,7 +32,10 @@ export function ScopeGrid({ apps, scopes, onChange }: { apps: TokensState["apps"
       <ul className="api-scopes__rows">
         {apps.map((a) => (
           <li key={a.id} className="api-scopes__row">
-            <span>{a.name}</span>
+            <span className="api-scopes__name">
+              {a.name}
+              {a.note && <span className="api-scopes__note">{a.note}</span>}
+            </span>
             <Segmented
               size="sm"
               aria-label={`${a.name} access`}

@@ -675,6 +675,9 @@ export function listsService(db: Kysely<any>, userId: string, onItem?: (event: "
   /** Dated simple-list items for Calendar (ticked ones too, shown struck through). */
   async function agenda(range: AgendaRange): Promise<AgendaItem[]> {
     const rows = await q.selectFrom(T.items).selectAll().where("due_date", ">=", range.from).where("due_date", "<=", range.to).limit(2000).execute();
+    // Overdue: open items from before the range, newest first.
+    if (range.overdue)
+      rows.push(...(await q.selectFrom(T.items).selectAll().where("due_date", "<", range.from).where("done", "=", 0).orderBy("due_date", "desc").limit(200).execute()));
     if (!rows.length) return [];
     const names = new Map((await q.selectFrom(T.lists).select(["id", "name"]).execute()).map((r) => [r.id, r.name as string]));
     return rows.map((r) => ({

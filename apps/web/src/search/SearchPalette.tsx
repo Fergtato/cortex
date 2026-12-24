@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, readRecent, splitPath, useRouter, type CortexModule, type SearchHit } from "@cortex/core";
-import { Icon, type IconName } from "@cortex/ui";
+import { Icon, useLayer, type IconName } from "@cortex/ui";
 import "./search.css";
 
 /*
@@ -132,6 +132,7 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
   const nothing = term.length >= 2 && !searching && remote.isSuccess && flat.length === 0;
   let i = -1;
 
+  useLayer(true);
   return createPortal(
     <div className="cx-dialog-scrim gs-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="gs cx-floating" role="dialog" aria-modal="true" aria-label="Search" onMouseDown={(e) => e.stopPropagation()}>
@@ -160,7 +161,10 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
             }}
           />
           {searching && <span className="gs__spin" aria-label="Searching" />}
-          <kbd className="cx-kbd">Esc</kbd>
+          <kbd className="cx-kbd gs__esc">Esc</kbd>
+          <button type="button" className="gs__cancel" onClick={onClose}>
+            Cancel
+          </button>
         </label>
         <div className={`gs__results${searching ? " is-stale" : ""}`} id="gs-results" role="listbox" ref={listRef}>
           {groups.map((g) => (

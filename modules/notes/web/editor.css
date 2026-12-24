@@ -138,7 +138,8 @@
   opacity: 0; pointer-events: none; transition: opacity var(--dur-1) var(--ease-out);
   line-height: 1;
 }
-.nx-img__frame:hover .nx-img__bar, .nx-img.is-selected .nx-img__bar { opacity: 1; pointer-events: auto; }
+.nx-img.is-selected .nx-img__bar { opacity: 1; pointer-events: auto; }
+@media (hover: hover) { .nx-img__frame:hover .nx-img__bar { opacity: 1; pointer-events: auto; } }
 .nx-img__btn {
   display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px;
   border: 0; border-radius: var(--radius-xs); background: none; color: var(--ink-200); cursor: pointer;
@@ -155,7 +156,8 @@
 }
 .nx-img__handle--left { left: 6px; }
 .nx-img__handle--right { right: 6px; }
-.nx-img__frame:hover .nx-img__handle, .nx-img.is-selected .nx-img__handle { opacity: 1; }
+.nx-img.is-selected .nx-img__handle { opacity: 1; }
+@media (hover: hover) { .nx-img__frame:hover .nx-img__handle { opacity: 1; } }
 body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select: none !important; }
 .nx-img__caption {
   width: 100%; max-width: 100%; margin-top: 6px; padding: 2px 0;
@@ -273,7 +275,8 @@ body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select
   border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-300); font: 500 12px/1 var(--font-sans); cursor: pointer;
   opacity: 0; transition: opacity var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out);
 }
-.nx-code:hover .nx-code__copy, .nx-code__copy:focus-visible { opacity: 1; }
+.nx-code__copy:focus-visible { opacity: 1; }
+@media (hover: hover) { .nx-code:hover .nx-code__copy { opacity: 1; } }
 .nx-code__copy:hover { background: var(--bg-400); color: var(--ink-100); }
 .notes-root .nx-code pre {
   margin: 0; padding: 14px 16px; border: 0; border-radius: 0 0 var(--radius-md) var(--radius-md); background: none;
@@ -590,14 +593,16 @@ body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select
 /* ------------------------------------------------------------ page header */
 .notes-root .page-cover { height: 220px; margin: 0 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: var(--bg-200); }
 .notes-root .page-cover-actions { top: 10px; right: 10px; visibility: visible; opacity: 0; transition: opacity var(--dur-2) var(--ease-out); }
-.notes-root .page-cover:hover .page-cover-actions, .notes-root .page-cover:focus-within .page-cover-actions { opacity: 1; }
+.notes-root .page-cover:focus-within .page-cover-actions { opacity: 1; }
+@media (hover: hover) { .notes-root .page-cover:hover .page-cover-actions { opacity: 1; } }
 .nx-page-head { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .nx-page-head.has-cover.has-icon { margin-top: -52px; }
 .notes-root .nx-page-icon { padding: 6px; border: 0; border-radius: var(--radius-md); background: none; }
 .nx-page-head.has-cover .nx-page-icon { background: var(--bg-000); }
 .notes-root .nx-page-icon:hover { background: var(--bg-300); }
 .nx-page-head__actions { display: flex; gap: 2px; margin-left: -8px; opacity: 0; transition: opacity var(--dur-2) var(--ease-out); }
-.nx-page-head:hover .nx-page-head__actions, .nx-page-head:focus-within .nx-page-head__actions { opacity: 1; }
+.nx-page-head:focus-within .nx-page-head__actions { opacity: 1; }
+@media (hover: hover) { .nx-page-head:hover .nx-page-head__actions { opacity: 1; } }
 @media (hover: none) { .nx-page-head__actions { opacity: 1; } }
 .notes-root .nx-page-title { display: block; resize: none; overflow: hidden; font-family: var(--font-sans); white-space: pre-wrap; overflow-wrap: anywhere; }
 .nx-stats { color: var(--ink-300); font-variant-numeric: tabular-nums; }
@@ -611,6 +616,17 @@ body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select
   box-shadow: var(--shadow-pop); opacity: 0; pointer-events: none;
   transition: opacity var(--dur-1) var(--ease-out);
 }
-.nx-columns:hover > .nx-columns__bar, .nx-columns:focus-within > .nx-columns__bar { opacity: 1; pointer-events: auto; }
+.nx-columns:focus-within > .nx-columns__bar { opacity: 1; pointer-events: auto; }
+@media (hover: hover) { .nx-columns:hover > .nx-columns__bar { opacity: 1; pointer-events: auto; } }
 .nx-columns__count { padding: 0 8px 0 4px; color: var(--ink-300); font: var(--text-label); text-transform: uppercase; letter-spacing: .08em; }
 @media (hover: none) { .nx-columns__bar { position: static; opacity: 1; pointer-events: auto; box-shadow: none; width: max-content; margin: 0 0 4px auto; } }
+
+/* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
+@media (hover: none) {
+  .nx-img__frame .nx-img__bar { opacity: 1; pointer-events: auto; }
+  .nx-img__frame .nx-img__handle { opacity: 1; }
+  .nx-code .nx-code__copy { opacity: 1; }
+  .notes-root .page-cover .page-cover-actions { opacity: 1; }
+  .nx-page-head .nx-page-head__actions { opacity: 1; }
+  .nx-columns > .nx-columns__bar { opacity: 1; pointer-events: auto; }
+}

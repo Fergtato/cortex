@@ -5,6 +5,7 @@ import { type Project } from "../shared/types";
 import { BASE, longDate, useProjectActions, useProjects, type ProjectPatch } from "./data";
 import { CategoryMenu, CategoryTag, colourVar, StageTrack, TagInput } from "./parts";
 import { References } from "./refs";
+import { useStartList } from "./startList";
 
 /*
  * A project: hero, name, stage, category, deadline and tags up top, then
@@ -249,8 +250,8 @@ function Overview({ project: p, save }: { project: Project; save: (patch: Projec
         <Description value={p.description} onSave={(description) => void save({ description })} />
       </section>
       <div className="pj-overview__lists">
-        <ListSlot project={p} field="todoListId" title="To do" start="Start a to-do list" suffix="to do" icon="list-todo" save={save} />
-        <ListSlot project={p} field="shoppingListId" title="Shopping list" start="Start a shopping list" suffix="shopping" icon="shopping-cart" save={save} />
+        <ListSlot project={p} field="todoListId" title="To do" start="Start a to-do list" icon="list-todo" save={save} />
+        <ListSlot project={p} field="shoppingListId" title="Shopping list" start="Start a shopping list" icon="shopping-cart" save={save} />
       </div>
     </div>
   );
@@ -281,13 +282,13 @@ function Description({ value, onSave }: { value: string; onSave: (v: string) => 
 }
 
 /** The to-do or shopping list: a Lists list shown in place, or a button that makes one. */
-function ListSlot({ project: p, field, title, start, suffix, icon, save }: { project: Project; field: "todoListId" | "shoppingListId"; title: string; start: string; suffix: string; icon: string; save: (patch: ProjectPatch) => unknown }) {
+function ListSlot({ project: p, field, title, start, icon, save }: { project: Project; field: "todoListId" | "shoppingListId"; title: string; start: string; icon: string; save: (patch: ProjectPatch) => unknown }) {
   const embed = useEmbed("lists.list");
-  const create = useAction<{ name: string; icon?: string }, { id: string }>("lists.create");
+  const startList = useStartList();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const id = p[field];
-  if (!embed || !create)
+  if (!embed || !startList)
     return (
       <section className="pj-section">
         <h2 className="pj-section__head">{title}</h2>
@@ -298,8 +299,7 @@ function ListSlot({ project: p, field, title, start, suffix, icon, save }: { pro
     setBusy(true);
     setError("");
     try {
-      const r = await create({ name: `${p.name} ${suffix}`, icon });
-      await save({ [field]: r.id });
+      await startList(p, field === "todoListId" ? "todo" : "shopping", icon);
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : "The list wasn't made.");
     } finally {

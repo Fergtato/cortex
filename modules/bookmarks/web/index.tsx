@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo, type ComponentType, type ReactNode } from "rea
 import { useQueryClient } from "@tanstack/react-query";
 import { api, PageFrame, type ConnectionDef, type ConnectionStatus, type CortexModule, type EmbedProps, type ModuleBackup, type ModuleViewProps, type ShareDef, type WidgetDef, type WidgetProps } from "@cortex/core";
 import { useLibrary, usePinterest } from "./data";
+import { BOOKMARKS_ACTIONS } from "./actions";
 
 /*
  * Bookmarks: save and organise everything from other apps and websites.
@@ -110,6 +111,7 @@ export const bookmarksModule: CortexModule = {
   backup,
   connections,
   shares,
+  actions: BOOKMARKS_ACTIONS,
   embeds: [{ type: "bookmarks.card", label: "Bookmark", Component: withSuspense<EmbedProps>(LazyCard, <div className="bm-embed-loading" />) }],
   settings: [{ id: "general", label: "Bookmarks", icon: "bookmark", Component: withSuspense(LazySettings, <PageFrame crumbs={["Settings", "Bookmarks"]} />) }],
 };
