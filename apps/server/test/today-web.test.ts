@@ -39,3 +39,12 @@ test("the bar's Today opens Today when it's on", () => {
   assert.equal(barSlots(["lists"]).today, "/lists/today");
   assert.equal(barSlots(["notes"]).today, null);
 });
+
+import { pageState } from "../../../modules/today/web/rows";
+
+test("a failed refresh keeps the day that loaded", () => {
+  assert.equal(pageState({ isPending: true, isError: false, hasData: false }), "loading");
+  assert.equal(pageState({ isPending: false, isError: true, hasData: false }), "error");
+  assert.equal(pageState({ isPending: false, isError: true, hasData: true }), "stale");
+  assert.equal(pageState({ isPending: false, isError: false, hasData: true }), "ready");
+});

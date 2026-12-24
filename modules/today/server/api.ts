@@ -8,6 +8,8 @@ import { isDay, isZone, readDay } from "./day";
  * the token can read (like search), so Today read never reveals Health or
  * Finance to a token without them.
  */
+const dayIn = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
 export const todayApi: ApiOperation[] = [
   defineOp({
     id: "today.get",
@@ -23,10 +25,11 @@ export const todayApi: ApiOperation[] = [
       tz: z.string().optional().describe("IANA time zone; defaults to the owner's"),
     }),
     async run(i, call): Promise<TodayData> {
-      const today = i.today ?? call.today;
       const tz = i.tz ?? call.zone;
-      if (!isDay(today)) throw new ApiError("invalid", "today must be a day (YYYY-MM-DD)");
       if (!isZone(tz)) throw new ApiError("invalid", "tz must be an IANA time zone");
+      // A zone without a day means today in that zone, not the owner's.
+      const today = i.today ?? (i.tz ? dayIn(tz) : call.today);
+      if (!isDay(today)) throw new ApiError("invalid", "today must be a day (YYYY-MM-DD)");
       return readDay(call.ctx, call.userId, today, tz, call.allowedApps);
     },
     summary: (_i, o) => `Today ${o.date}: ${o.items.length} item(s), ${o.overdue.length} overdue`,

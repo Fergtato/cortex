@@ -6,7 +6,7 @@ import { Button, EmptyState, Icon, Input, Menu, MenuItem, Skeleton, cx, dateLoca
 import { sortDay, sortOverdue } from "../shared/day";
 import { TODAY_SOURCES } from "../shared/types";
 import { KEY, useDay, useTodayPrefs } from "./data";
-import { addDays, captureLine, overdueLabel, undoTick } from "./rows";
+import { addDays, captureLine, overdueLabel, pageState, undoTick } from "./rows";
 import "./today.css";
 
 /*
@@ -113,6 +113,7 @@ export function TodayPage(_props: ModuleViewProps) {
   }
 
   const open = (a: AgendaItem) => a.href && navigate(a.href);
+  const view = pageState({ isPending: q.isPending, isError: q.isError, hasData: !!data });
   const date = new Date(`${today}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" });
 
   return (
@@ -125,12 +126,12 @@ export function TodayPage(_props: ModuleViewProps) {
       <div className="td-page">
         <QuickAdd today={today} onAdded={refresh} onStatus={setStatus} />
         <CaptureLine onOpen={() => navigate("/capture")} />
-        {status && (
+        {(status || view === "stale") && (
           <p className="td-status" role="status">
-            {status}
+            {status ?? "Couldn't refresh. Showing what loaded earlier."}
           </p>
         )}
-        {q.isPending ? (
+        {view === "loading" ? (
           <ul className="td-list" aria-label="Loading">
             {[0, 1, 2, 3].map((i) => (
               <li key={i} className="td-row td-row--skel">
@@ -139,7 +140,7 @@ export function TodayPage(_props: ModuleViewProps) {
               </li>
             ))}
           </ul>
-        ) : q.isError ? (
+        ) : view === "error" ? (
           <EmptyState icon="sun" title="Today didn't load." actions={<Button onClick={() => void q.refetch()}>Retry</Button>} compact />
         ) : (
           <>

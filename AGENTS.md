@@ -627,7 +627,7 @@ its last commit if you need to look something up.
   `sources` (`ctx.agenda` asks only those module ids; Calendar's `/range`
   passes its own list). Calendar's own events are the `calendar` source,
   asked for only by Today: zoned events in `tz`, a multi-day event on each
-  day with its time on the first.
+  day with its time on the first (a timed one's later days say "Continues").
 - **Today** (`modules/today`, no tables): `GET /today/day?today=&tz=` asks
   `ctx.agenda` for the shown sources (`shared/types.ts` `TODAY_SOURCES`,
   minus `UserSettings.modules.today.hidden` (Payments and Releases hidden by

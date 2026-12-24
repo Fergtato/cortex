@@ -37,3 +37,13 @@ export function captureLine(n: number): string | null {
   if (!n) return null;
   return `${n} capture${n === 1 ? "" : "s"} to sort`;
 }
+
+/**
+ * What the page shows. A refresh that fails after a day has loaded keeps
+ * that day on screen ("stale": a short line says so) instead of the error.
+ */
+export function pageState(q: { isPending: boolean; isError: boolean; hasData: boolean }): "loading" | "error" | "stale" | "ready" {
+  if (q.hasData) return q.isError ? "stale" : "ready";
+  if (q.isError) return "error";
+  return "loading";
+}

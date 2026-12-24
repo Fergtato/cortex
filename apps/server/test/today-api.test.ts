@@ -52,6 +52,17 @@ test("defaults to the owner's day", async () => {
   assert.equal(bad.status, 400, bad.text);
 });
 
+test("a zone without a day means today in that zone", async () => {
+  const t = insertToken(s.dataDir, A, { scopes: { today: "read", lists: "read" } }).token;
+  const dayIn = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const local = dayIn(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  // UTC-11 and UTC+14: at any moment one of them is on a different date from here.
+  const tz = ["Pacific/Pago_Pago", "Pacific/Kiritimati"].find((z) => dayIn(z) !== local)!;
+  const r = await get(t, `?tz=${tz}`);
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.date, dayIn(tz));
+});
+
 test("the token form explains it", async () => {
   const r = await req(s.base, "GET", "/api/tokens", { cookie });
   assert.equal(r.status, 200, r.text);

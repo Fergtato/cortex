@@ -248,7 +248,8 @@ async function agenda(ctx: ServerContext, userId: string, range: AgendaRange): P
         title: o.title || "Untitled event",
         date: d,
         time: !o.allDay && d === first ? start.slice(11, 16) : null,
-        meta: o.location || names.get(o.calendarId) || "",
+        // A timed event's later days say it carries on, so it doesn't read as new that day.
+        meta: [!o.allDay && d > first ? (d === addDaysW(first, 1) ? "Continues from yesterday" : "Continues") : "", o.location || names.get(o.calendarId) || ""].filter(Boolean).join(" · "),
         href: `/calendar?view=day&date=${d}`,
       });
     }

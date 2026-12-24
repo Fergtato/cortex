@@ -76,6 +76,16 @@ test("events land on the viewer's day", async () => {
   const hol = tokyo.find((x: any) => x.title === "Holiday");
   assert.ok(hol && !hol.time);
 
+  // An evening event running past midnight continues on the next day, said as such.
+  assert.equal((await ev({ title: "Party", start: "2026-12-23T20:00", end: "2026-12-24T01:00" })).status, 200);
+  const party = (await day("today=2026-12-24&tz=Asia/Tokyo")).json.items.find((x: any) => x.title === "Party");
+  assert.ok(party, "the overnight event shows on its second day");
+  assert.ok(!party.time);
+  assert.match(party.meta, /^Continues from yesterday/);
+  const party23 = (await day("today=2026-12-23&tz=Asia/Tokyo")).json.items.find((x: any) => x.title === "Party");
+  assert.equal(party23?.time, "20:00");
+  assert.doesNotMatch(party23.meta, /Continues/);
+
   const ny = (await day("today=2026-12-24&tz=America/New_York")).json.items.filter((x: any) => x.source === "calendar");
   assert.ok(!ny.some((x: any) => x.title === "Late call"), "the late call was on the 23rd in New York");
   assert.equal(ny.find((x: any) => x.title === "Dentist")?.time, "09:30");
