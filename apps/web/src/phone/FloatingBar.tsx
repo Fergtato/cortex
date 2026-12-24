@@ -6,6 +6,10 @@ interface Props {
   today: string | null;
   onToday: boolean;
   capture: boolean;
+  /** The current app has a sidebar: show its button on the left. */
+  sidebar: boolean;
+  sidebarOpen: boolean;
+  onSidebar: () => void;
   drawerOpen: boolean;
   navigate: (to: string) => void;
   onSearch: () => void;
@@ -13,13 +17,19 @@ interface Props {
 }
 
 /**
- * The phone's floating bar: Today, Search and Apps in one rounded bar, with
- * Capture as its own accent button beside it. It steps aside while the
+ * The phone's floating bar: the app's sidebar button on the left, Today,
+ * Search and Apps in one rounded bar, and Capture as its own accent button
+ * on the right. It steps aside while the
  * keyboard or a sheet is open (phone.css).
  */
-export function FloatingBar({ today, onToday, capture, drawerOpen, navigate, onSearch, onApps }: Props) {
+export function FloatingBar({ today, onToday, capture, sidebar, sidebarOpen, onSidebar, drawerOpen, navigate, onSearch, onApps }: Props) {
   return (
     <nav className="ph-bar-wrap" aria-label="Quick access">
+      {sidebar && (
+        <button type="button" className="ph-side cx-floating" aria-label="Sidebar" aria-expanded={sidebarOpen} onClick={onSidebar}>
+          <Icon name="sidebar" size={22} />
+        </button>
+      )}
       <div className="ph-bar cx-floating">
         {today && (
           <button type="button" className="ph-bar__btn" aria-current={onToday ? "page" : undefined} onClick={() => navigate(today)}>

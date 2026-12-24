@@ -92,11 +92,13 @@ its last commit if you need to look something up.
     floating bar hides while a layer or the keyboard is open. Use `100dvh`
     after any `100vh`, and `--safe-top` / `--safe-bottom` near the edges.
   - **Navigation.** The rail is hidden; the shell shows a floating bar
-    (Today, Search, Apps, plus Capture when that module exists; `barSlots`
-    in `apps/web/src/phone/apps.ts`) and the app drawer. Page content clears
-    it with `--page-bottom`. The top bar shows a back button
-    (`backTarget`: history when `canGoBack`, else the parent crumb) and
-    page actions fold into `OverflowMenu`. Swiping from the left edge goes
+    (the app's sidebar button on the left, Today, Search, Apps, plus Capture
+    on the right when that module exists; `barSlots` in
+    `apps/web/src/phone/apps.ts`) and the app drawer. The top bar has no
+    sidebar button on phones. Page content clears the bar with
+    `--page-bottom`. Pages below an app's start show a back button top left
+    (`backTarget`: history when the previous page was in the same app,
+    else the parent crumb) and page actions fold into `OverflowMenu`. Swiping from the left edge goes
     back (`phone/swipeBack.ts`); anything that uses horizontal swipes or
     pinches itself sets `data-own-swipe` / `data-own-pinch` (the Canvas
     stage does). The router keeps a history index for `canGoBack`.

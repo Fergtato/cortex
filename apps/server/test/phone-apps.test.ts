@@ -17,3 +17,7 @@ test("Capture appears only with the Capture app", () => {
   assert.equal(barSlots(["lists"]).capture, false);
   assert.equal(barSlots(["lists", "capture"]).capture, true);
 });
+test("the sidebar button appears only when the app has a sidebar", () => {
+  assert.equal(barSlots(["lists"], true).sidebar, true);
+  assert.equal(barSlots(["lists"], false).sidebar, false);
+});

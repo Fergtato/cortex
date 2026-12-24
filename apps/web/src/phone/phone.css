@@ -30,6 +30,14 @@ html[data-kb] .ph-bar-wrap > *, html[data-sheet-open] .ph-bar-wrap > * { pointer
 }
 .ph-cap:active { transform: scale(.96); }
 
+/* The current app's sidebar, opposite Capture. */
+.ph-side {
+  flex: none; display: grid; place-items: center; width: var(--bar-h); height: var(--bar-h);
+  border: 1px solid var(--line-200); border-radius: 16px; color: var(--ink-200); cursor: pointer;
+}
+.ph-side:active { transform: scale(.96); }
+.ph-side[aria-expanded="true"] { color: var(--ink-100); }
+
 /* Page content clears the bar. */
 @media (max-width: 639px) {
   .cx-canvas { padding-bottom: var(--page-bottom); }

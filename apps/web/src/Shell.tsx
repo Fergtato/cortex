@@ -193,10 +193,10 @@ export function Shell() {
     { id: SETTINGS_ID, label: "Settings", icon: "sliders", bottom: true },
   ];
 
-  const slots = barSlots(enabled.map((m) => m.id));
   const isSettings = activeId === SETTINGS_ID;
   const demo = useIsDemo();
   const Sidebar = isSettings ? SettingsSidebar : mod?.Sidebar;
+  const slots = barSlots(enabled.map((m) => m.id), !!Sidebar);
 
   return (
     <div className="cx-shell" data-app={activeId} data-sidebar-open={sidebarOpen} data-sidebar-hidden={sidebarHidden}>
@@ -204,7 +204,8 @@ export function Shell() {
       {Sidebar && <Sidebar subpath={subpath} />}
       {Sidebar && sidebarOpen && <div className="cx-side-scrim" data-layer-open="" aria-hidden="true" onClick={() => setSidebarOpen(false)} />}
       <main ref={mainRef} className="cx-main">
-        {Sidebar && (
+        {/* Phones open the sidebar from the floating bar instead. */}
+        {Sidebar && !phone && (
           <Button
             className="shell-sidebar-toggle"
             variant="ghost"
@@ -235,6 +236,9 @@ export function Shell() {
             today={slots.today}
             onToday={path === PHONE_TODAY}
             capture={slots.capture}
+            sidebar={slots.sidebar}
+            sidebarOpen={sidebarOpen}
+            onSidebar={() => setSidebarOpen((o) => !o)}
             drawerOpen={drawerOpen}
             navigate={navigate}
             onSearch={openSearch}
