@@ -56,7 +56,8 @@ export function AppRail({ apps, active, onSelect, logo, footer, className }: App
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
     ro?.observe(el);
     return () => ro?.disconnect();
-  }, [cur, apps.length]);
+    // The order matters too: a saved app order can arrive after the first paint.
+  }, [cur, apps.map((a) => a.id).join(" ")]);
 
   const btn = (a: RailApp) => (
     <button
