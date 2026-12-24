@@ -635,7 +635,9 @@ a.cx-btn { text-decoration: none; }
 
 /* Phones: iOS-sized text and 44pt hit areas. */
 @media (max-width: 639px) {
-  .bm-card__tool, .bm-card__check, .bm-kindchip { position: relative; }
+  :where(.bm-card__tool), :where(.bm-card__check), :where(.bm-kindchip) { position: relative; }
+  /* Tools in a toolbar are static on purpose (undoing the check box's absolute place); their hit area needs a box. */
+  .bm-card__tools .bm-card__tool, .bm-row__tools .bm-card__tool { position: relative; }
   .bm-card__tool::before, .bm-card__check::before, .bm-kindchip::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
   .bm-card__desc { font-size: 15px; line-height: 20px; }
   .bm-card__date, .bm-card__site, .bm-card__textkind { font-size: 12px; }

@@ -1708,7 +1708,7 @@
 
 /* Phones: iOS-sized text and 44pt hit areas. */
 @media (max-width: 639px) {
-  .lists-root .add-row-btn, .lists-root .filter-add, .lists-root .view-add, .lists-root .view-tab { position: relative; }
+  :where(.lists-root .add-row-btn), :where(.lists-root .filter-add), :where(.lists-root .view-add), :where(.lists-root .view-tab) { position: relative; }
   .lists-root .add-row-btn::before, .lists-root .filter-add::before, .lists-root .view-add::before, .lists-root .view-tab::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
   .lists-root .db-control-select { min-height: 44px; }
 }

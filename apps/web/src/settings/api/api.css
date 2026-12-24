@@ -43,7 +43,7 @@
 
 /* Phones: iOS-sized text and 44pt hit areas. */
 @media (max-width: 639px) {
-  .api-table td a { position: relative; }
+  :where(.api-table td a) { position: relative; }
   .api-table td a::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
   .api-hint { font-size: 12px; }
   .api-connect code, .api-connect .api-copy__text { font-size: 15px; }
