@@ -1,4 +1,4 @@
-import { useCallback, useContext } from "react";
+import { useCallback, useContext, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, useDialog, type ActionDef, type AddItemsInput, type AddItemsResult } from "@cortex/core";
 import { isoDay, type Label, type ListItem } from "../shared/types";
@@ -12,12 +12,17 @@ import { isSimple } from "./types";
  * skipped, so adding the same week twice doesn't double up.
  */
 function useAddItems() {
-  const store = useContext(StoreContext);
+  // Callers may hold this function from an earlier render (Capture makes a
+  // project's list, then adds to it): read the store as it is now.
+  const current = useContext(StoreContext);
+  const latest = useRef(current);
+  latest.current = current;
   const nav = useContext(NavContext);
   const dialog = useDialog();
   const qc = useQueryClient();
   return useCallback(
     async (input: AddItemsInput): Promise<AddItemsResult | null> => {
+      const store = latest.current;
       if (!store?.loaded) throw new Error("Lists hasn't loaded yet. Try again in a moment.");
       const items = [...new Set(input.items.map((t) => t.trim()).filter(Boolean))].slice(0, 300);
       if (!items.length) return null;
@@ -57,7 +62,7 @@ function useAddItems() {
       void qc.invalidateQueries({ queryKey: ["lists"] });
       return { listName, added, skipped: items.length - added, open: () => nav?.openDatabase(listId) };
     },
-    [store, nav, dialog, qc],
+    [nav, dialog, qc],
   );
 }
 

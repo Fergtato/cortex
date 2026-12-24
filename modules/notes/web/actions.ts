@@ -37,19 +37,30 @@ function useAppendToPage() {
       if (!lines.length) throw new Error("Write something first");
       let id: string;
       let title: string;
+      let undo: () => void;
       if (input.pageId === null) {
         title = lines[0].slice(0, 200);
         id = store.createPage(null, title, { content: paragraphs(lines.slice(1)) });
+        const made = id;
+        undo = () => store.deletePage(made);
       } else {
         const page = store.pages[input.pageId];
         if (!page) throw new Error("That page isn't there any more.");
         id = page.id;
         title = page.title || "Untitled";
         // Drop the editor's trailing empty paragraphs so the text follows the last line.
-        const body = (page.content || "").replace(/(<p>(<br>)?<\/p>\s*)+$/, "");
-        store.updatePage(id, { content: body + paragraphs(lines) });
+        const before = page.content || "";
+        const changed = before.replace(/(<p>(<br>)?<\/p>\s*)+$/, "") + paragraphs(lines);
+        store.updatePage(id, { content: changed });
+        undo = () => store.restoreContent(page.id, changed, before);
       }
-      await store.flush();
+      try {
+        await store.flush();
+      } catch (e) {
+        // Take the change back, so trying again doesn't add the text twice.
+        undo();
+        throw e;
+      }
       return { pageId: id, title, open: () => navigate(`/notes/id/${id}`) };
     },
     [store, navigate],

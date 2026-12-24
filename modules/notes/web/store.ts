@@ -103,6 +103,8 @@ export interface Store {
   deletePage: (id: string) => void;
   /** Saves pending page changes now (after React applies them); rejects if the save fails. */
   flush: () => Promise<void>;
+  /** Puts `before` back as a page's content, only if it still holds `changed` (nothing typed since). */
+  restoreContent: (id: string, changed: string, before: string) => void;
 }
 
 export function useStore(): Store {
@@ -308,6 +310,10 @@ export function useStore(): Store {
     });
   }, []);
 
+  const restoreContent = useCallback((id: string, changed: string, before: string) => {
+    setPages((prev) => (prev[id] && prev[id].content === changed ? { ...prev, [id]: { ...prev[id], content: before } } : prev));
+  }, []);
+
   const rootsIn = useCallback(
     (folderId: string | null) =>
       Object.values(pages)
@@ -412,6 +418,7 @@ export function useStore(): Store {
     updatePage,
     deletePage,
     flush,
+    restoreContent,
     folders: folderList,
     createFolder,
     renameFolder,
