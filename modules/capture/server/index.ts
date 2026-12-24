@@ -4,6 +4,7 @@ import { forUser, snippetOf, textMatch, type AppEnv, type CortexServerModule, ty
 import { captureBulk, captureCreate, capturePatch, ID } from "../shared/schema";
 import { MAX_TEXT } from "../shared/types";
 import * as svc from "./service";
+import { captureApi } from "./api";
 
 /*
  * Capture: an inbox of quick thoughts, notes and links, sorted later into
@@ -112,4 +113,4 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   return rows.map((r) => ({ source: "capture", id: r.id, title: svc.firstLine(r.text), snippet: snippetOf(r.text, q), href: "/capture", icon: "inbox" }));
 }
 
-export const captureServer: CortexServerModule = { id: "capture", migrations, routes, search };
+export const captureServer: CortexServerModule = { id: "capture", migrations, routes, search, api: captureApi };
