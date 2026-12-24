@@ -65,6 +65,9 @@ export function ThemeApplier() {
   useEffect(() => {
     if (!loaded || waiting) return;
     applyTheme(resolved.now);
+    // The phone's status bar and app switcher take this colour.
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg-200").trim();
+    if (bg) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
     try {
       localStorage.setItem("cortex.theme", JSON.stringify(resolved.cache));
     } catch {
