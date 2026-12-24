@@ -45,7 +45,8 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     if (to === window.location.pathname + window.location.search) return;
     const cur = indexOf(window.history.state);
     const next = opts?.replace ? cur : cur + 1;
-    if (opts?.replace) window.history.replaceState({ cortexIdx: next }, "", to);
+    // A replace keeps the entry's other state (Bookmarks marks its detail view).
+    if (opts?.replace) window.history.replaceState({ ...(window.history.state ?? {}), cortexIdx: next }, "", to);
     else window.history.pushState({ cortexIdx: next }, "", to);
     setIdx(next);
     setPath(window.location.pathname);

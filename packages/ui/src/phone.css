@@ -33,7 +33,9 @@
   .cx-input input, input.cx-input, select.cx-input, textarea.cx-input, .cx-textarea, .cx-select, .cx-input select, .cx-date input { font-size: 16px; }
   /* Chrome isn't text to select or long-press. */
   button, .cx-btn, .cx-rail, .cx-top, .cx-nav, .cx-seg, .cx-menu__item, .cx-badge { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  .cx-btn:active, .cx-nav:active, .cx-menu__item:active, .tree-row:active, .cx-seg button:active { background: var(--fill-active); }
+  /* Filled buttons keep their colours (a light fill would hide their label); they dim instead. */
+  .cx-btn--primary:active, .cx-btn--danger:active { filter: brightness(0.88); }
+  .cx-btn:not(.cx-btn--primary):not(.cx-btn--danger):active, .cx-nav:active, .cx-menu__item:active, .tree-row:active, .cx-seg button:active { background: var(--fill-active); }
 }
 
 @media (max-width: 639px) {
@@ -116,7 +118,8 @@
     overflow-y: auto; overscroll-behavior: contain;
     animation: cx-sheet-in var(--dur-3) var(--ease-out) backwards;
   }
-  .cx-pop.cx-pop--sheet { position: relative; }
+  /* Inside its scrim, which already ends at the keyboard. */
+  .cx-pop.cx-pop--sheet { position: relative; bottom: auto; }
   .ls-pop.ls-pop--sheet { position: fixed; }
   [data-kb] .cx-pop--sheet, [data-kb] .ls-pop--sheet { padding-bottom: var(--space-2); }
   .cx-pop--sheet .cx-menu, .ls-pop--sheet { font-size: 17px; }

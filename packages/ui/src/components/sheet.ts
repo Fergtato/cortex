@@ -24,14 +24,17 @@ export function pushLayer(id: symbol): () => void {
 /** The layer that should react to Escape (the last one opened). */
 export const topLayer = (): symbol | undefined => layers[layers.length - 1];
 
-/**
- * True while any floating layer is open: one on the shared stack, or a
- * module's own popover (Lists, Notes) or the sidebar drawer, found by class.
- */
+/** Floating layers that don't join the stack: modules' own popovers and scrims, and the sidebar drawer. */
+export const LAYER_SELECTOR = [
+  ".cx-dialog-scrim", ".cx-pop", ".cx-sheet-scrim", "[data-layer-open]",
+  ".ls-pop", ".nx-pop", ".wl-pop", ".wl-modal-scrim", ".bm-pop", ".bm-scrim", ".dash-pop", ".wg-gallery-scrim",
+].join(", ");
+
+/** True while any floating layer is open: one on the shared stack, or one found by class. */
 export function isLayerOpen(): boolean {
   if (layers.length > 0) return true;
   if (typeof document === "undefined") return false;
-  return !!document.querySelector(".cx-dialog-scrim, .cx-pop, .cx-sheet-scrim, [data-layer-open]");
+  return !!document.querySelector(LAYER_SELECTOR);
 }
 
 /**
