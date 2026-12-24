@@ -105,12 +105,17 @@ Fergus chose A.
 
 ### Phone mode
 
-Phone mode is on when the screen's short side is at most 639px wide in
-portrait, or the device has a coarse pointer and the window is at most 500px
-tall (a phone on its side). The shell sets `data-phone` on `<html>` from a
-`usePhone()` hook (matchMedia, updated on change), so CSS and components test
-the same thing. Existing `max-width: 639px` rules keep working; new phone
-rules use `[data-phone]`.
+Phone mode is the window being at most 639px wide, the same test the ~50
+existing `max-width: 639px` rules use, so there is one definition and no
+mixed state. A narrowed desktop window or an iPad in Split View under 639px
+gets phone mode too (floating bar, drawer, sheets); the old tab bar and More
+sheet go away entirely, so there is one phone navigation to maintain. The
+shell sets `data-phone` on `<html>` from a `usePhone()` hook (matchMedia on
+the same query) for components; CSS may use either the media query or
+`[data-phone]`. *My call.*
+
+A phone held sideways is wider than 639px and keeps the desktop layout with
+the touch fixes. Landscape phone layouts are out of scope. *My call.*
 
 Touch fixes that iPads need too (hover, field size, tap highlight) use
 `(hover: none)` / `(pointer: coarse)`, not phone mode.
@@ -161,6 +166,14 @@ labels and meta text at least 12px, fields at least 16px, tap targets at
 least 44 by 44pt (the visible control may be smaller if its hit area is
 44). Hard-coded sizes below the floor get phone overrides in their own
 stylesheet; where a token fits, switch to the token instead.
+
+Exempt from the size floors in this project (they are rebuilt in project 4,
+or are text, not controls): Calendar's week and day grids, advanced-list
+table cells, the Canvas editor, the Notes editor's internals (toolbar, block
+handle, its own menus), the advanced Flows editor, links inside running
+text, and controls inside intended sideways chip rows. They must still not
+overflow the page, and their fields must still be 16px. The audit lists
+them separately rather than as failures. *My call.*
 
 ### Text size
 
@@ -216,9 +229,16 @@ address). Replaces the More sheet.
   sidebar; on a page deeper than the app's start, a back chevron instead
   (back in history, or to the parent crumb when there's no in-app history).
 - Middle: the current page's short title, truncated.
-- Right: at most two icon actions; the rest go in a "…" menu (an action
-  sheet). This fixes cramped bars like Calendar's, where the title is cut to
-  "Calen…" and the view switch buttons are about 20px.
+- Right: the page's actions, which must fit at 393pt without cutting the
+  title to less than about ten characters. `PageFrame` takes actions as one
+  block of nodes (about 93 pages), so there is no automatic splitting: a
+  shared "…" overflow component (an action sheet on phones) is added, and
+  only the bars that fail the audit at phone width are changed, page by
+  page. Segmented view switches (Calendar's M/W/D/A, Projects' Cards/List/
+  Board) move out of the bar to a row under the title on phones; a primary
+  text button becomes its icon. No cross-app actions refactor. *My call.*
+  Calendar's bar today cuts its title to "Calen…" with view buttons about
+  20px wide.
 - Pages with a large title show it in the page; the top bar title fades in
   once it scrolls under the bar (iOS behaviour). Builder's call whether this
   is in the foundation or only where it's cheap.
@@ -267,8 +287,13 @@ simplify the animation; the gesture itself is a goal.
   focused field is scrolled into view inside the sheet.
 - `Popover` / `Menu` on phones render as action sheets from the bottom
   (title, options as 50pt rows, Cancel), not anchored to the trigger. Lists'
-  and Notes' own popover copies follow the same rule. Pickers that need their
-  anchor (date pickers, colour pickers) become sheets with the picker inside.
+  own popover copy follows the same rule. Pickers that need their anchor
+  (date pickers, colour pickers) become sheets with the picker inside.
+- Not in this project: the Notes editor's floating pieces (the `/` menu,
+  the `[[`/`@` picker, `FormatBubble`, the link popover). They are anchored
+  to the caret and the BubbleMenu must stay mounted; reworking them is part
+  of the Notes touch editor in project 4. Notes' page-level menus (page
+  options, the tree's menus) do follow the rule. *My call.*
 - `useDialog()` confirm, prompt and choose render as iOS-style alerts or
   sheets on phones.
 
