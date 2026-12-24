@@ -20,6 +20,7 @@
     "@cortex/module-notes": "*",
     "@cortex/module-outfits": "*",
     "@cortex/module-projects": "*",
+    "@cortex/module-capture": "*",
     "@cortex/module-music": "*",
     "@cortex/module-books": "*",
     "@cortex/module-bookmarks": "*",
