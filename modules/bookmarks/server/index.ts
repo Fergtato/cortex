@@ -183,6 +183,12 @@ const migrations = {
       await db.schema.alterTable(T.pinterest).addColumn("sync_quick", "integer", (c) => c.notNull().defaultTo(0)).execute();
     },
   },
+  "0004_gallery": {
+    async up(db: Kysely<any>) {
+      // a post's other pictures after the preview (an Instagram gallery): JSON [{ image, ratio }]
+      await db.schema.alterTable(T.items).addColumn("gallery", "text").execute();
+    },
+  },
 };
 
 /* One copier per server; created with the routes (ctx is ready then). */

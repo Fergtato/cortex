@@ -55,6 +55,55 @@ export function DetailModal({ id, order, onClose, onGo }: { id: string; order: s
   );
 }
 
+/** A post's pictures side by side: swipe or scroll between them, with arrows and dots. */
+function Gallery({ title, photos }: { title: string; photos: string[] }) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const go = (i: number) => {
+    const el = strip.current;
+    if (el) el.scrollTo({ left: Math.max(0, Math.min(photos.length - 1, i)) * el.clientWidth, behavior: "smooth" });
+  };
+  return (
+    <div className="bm-detail__media bm-gallery">
+      <img src={photos[at]} alt="" className="bm-detail__backdrop" aria-hidden />
+      <div
+        ref={strip}
+        className="bm-gallery__strip"
+        data-own-swipe
+        tabIndex={0}
+        aria-label={`${title}: ${photos.length} pictures`}
+        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight") (e.preventDefault(), go(at + 1));
+          if (e.key === "ArrowLeft") (e.preventDefault(), go(at - 1));
+        }}
+      >
+        {photos.map((src, i) => (
+          <div key={i} className="bm-gallery__slide">
+            <img src={src} alt={`${title}, picture ${i + 1} of ${photos.length}`} className="bm-detail__img" loading={i ? "lazy" : undefined} />
+          </div>
+        ))}
+      </div>
+      {at > 0 && (
+        <button type="button" className="bm-gallery__arrow bm-gallery__arrow--prev" aria-label="Previous picture" onClick={() => go(at - 1)}>
+          <Icon name="chevron-left" size={18} />
+        </button>
+      )}
+      {at < photos.length - 1 && (
+        <button type="button" className="bm-gallery__arrow bm-gallery__arrow--next" aria-label="Next picture" onClick={() => go(at + 1)}>
+          <Icon name="chevron-right" size={18} />
+        </button>
+      )}
+      <div className="bm-gallery__dots" aria-hidden>
+        {photos.map((_, i) => (
+          <span key={i} className={i === at ? "is-on" : undefined} />
+        ))}
+      </div>
+      <span className="cx-sr" aria-live="polite">{`Picture ${at + 1} of ${photos.length}`}</span>
+    </div>
+  );
+}
+
 function Media({ item }: { item: Bookmark }) {
   const [play, setPlay] = useState(false);
   const video = item.copy?.status === "done" && item.copy.mode === "video" ? storedSrc(item.copy.file) : undefined;
@@ -78,6 +127,7 @@ function Media({ item }: { item: Bookmark }) {
       </div>
     );
   }
+  if (image && item.gallery.length) return <Gallery title={item.title} photos={[image, ...item.gallery.map((g) => storedSrc(g.image) ?? "")].filter(Boolean)} />;
   if (image) {
     return (
       <div className="bm-detail__media">

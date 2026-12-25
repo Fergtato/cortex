@@ -64,6 +64,12 @@ export const Card = memo(function Card({ item, selected, selecting, showDesc, ov
             </span>
           )}
           <KindBadge kind={item.kind} className="bm-card__kind" />
+          {item.gallery.length > 0 && (
+            <span className="bm-card__count" title={`${item.gallery.length + 1} pictures`}>
+              <Icon name="copy" size={12} />
+              {item.gallery.length + 1}
+            </span>
+          )}
         </div>
       ) : (
         <div className="bm-card__textmedia">

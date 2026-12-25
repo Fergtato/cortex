@@ -44,6 +44,12 @@ export interface LocalCopy {
   at: string | null;
 }
 
+export interface GalleryPhoto {
+  /** `cortex-file:` ref, or an https link when it couldn't be stored. */
+  image: string;
+  ratio: number | null;
+}
+
 export interface Bookmark {
   id: string;
   /** Empty for an uploaded picture that came from nowhere in particular. */
@@ -61,6 +67,8 @@ export interface Bookmark {
   image: string | null;
   /** Width / height of the preview, so the grid can lay out before it loads. */
   imageRatio: number | null;
+  /** A post's other pictures after the preview, in order (an Instagram gallery). */
+  gallery: GalleryPhoto[];
   favicon: string | null;
   author: string;
   publishedAt: string | null;
