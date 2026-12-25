@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from "react";
 import { formatHour, useDialog, useRouter, type AgendaItem } from "@cortex/core";
-import { Icon, type IconName } from "@cortex/ui";
+import { Icon, cx, usePhone, type IconName } from "@cortex/ui";
 import { addDaysW, addMinutes, minutesBetween, wallMs } from "../shared/time";
 import { CALENDAR_SOURCES, type Calendar, type EditScope } from "../shared/types";
 import { useCalendarActions, usePrefs } from "./api";
-import { daysCovered, dayNum, hhmm, longDate, monthDays, shortMonth, shortTime, todayStr, WEEKDAYS, weekday, type LocalOcc } from "./dates";
+import { daysCovered, dayNum, hhmm, longDate, monthDays, monthLabel, shortMonth, shortTime, todayStr, WEEKDAYS, weekday, type LocalOcc } from "./dates";
 import type { Draft } from "./EventPanel";
 
 /* Month, week/day and agenda views. Colours are palette names (--sel-*). */
@@ -50,12 +50,12 @@ function useMoveScope() {
 
 /* --------------------------------- chips -------------------------------- */
 
-export function AgendaChip({ item, today, compact }: { item: AgendaItem; today: string; compact?: boolean }) {
+export function AgendaChip({ item, today, compact, stacked }: { item: AgendaItem; today: string; compact?: boolean; stacked?: boolean }) {
   const { navigate } = useRouter();
   const actions = useCalendarActions();
   return (
     <div
-      className={`cal-chip cal-chip--agenda${item.done ? " is-done" : ""}`}
+      className={`cal-chip cal-chip--agenda${stacked ? " cal-chip--stacked" : ""}${item.done ? " is-done" : ""}`}
       style={{ ["--cal-c" as string]: `var(--sel-${SOURCE_COLOR[item.source] ?? "gray"})` }}
       draggable={!!item.move}
       onDragStart={(e) => {
@@ -82,9 +82,18 @@ export function AgendaChip({ item, today, compact }: { item: AgendaItem; today: 
         <SourceMark item={item} />
       )}
       <button type="button" className="cal-chip__label" onClick={(e) => (e.stopPropagation(), item.href && navigate(item.href))}>
-        {item.time && !compact && <span className="cal-chip__time">{shortTime(item.time)}</span>}
-        {item.title}
-        {item.meta && !compact && <span className="cal-chip__meta"> · {item.meta}</span>}
+        {stacked ? (
+          <>
+            <span className="cal-chip__title">{item.title}</span>
+            {(item.time || item.meta) && <span className="cal-chip__sub">{[item.time ? shortTime(item.time) : "", item.meta ?? ""].filter(Boolean).join(" · ")}</span>}
+          </>
+        ) : (
+          <>
+            {item.time && !compact && <span className="cal-chip__time">{shortTime(item.time)}</span>}
+            {item.title}
+            {item.meta && !compact && <span className="cal-chip__meta"> · {item.meta}</span>}
+          </>
+        )}
       </button>
     </div>
   );
@@ -279,7 +288,8 @@ export function TimeGrid({ date, days: count, occs, agenda, calendars, onOpen, o
   useLayoutEffect(() => {
     // Open at 7am (or an hour before now, on today).
     const h = days.includes(today) ? Math.max(0, now.getHours() - 1) : 7;
-    if (scroller.current) scroller.current.scrollTop = h * HOUR;
+    // A little above the hour, so its label (centred on the line) isn't cut off.
+    if (scroller.current) scroller.current.scrollTop = Math.max(0, h * HOUR - 12);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, count]);
   useEffect(() => {
@@ -430,8 +440,50 @@ export function TimeGrid({ date, days: count, occs, agenda, calendars, onOpen, o
 
 /* --------------------------------- agenda -------------------------------- */
 
+/** One day's events and other apps' items. Stacked (title, then time and place) on phones. */
+function DayItems({ d, ev, ag, calendars, today, onOpen, stacked }: { d: string; ev: Map<string, LocalOcc[]>; ag: Map<string, AgendaItem[]>; calendars: Calendar[]; today: string; onOpen: (d: Draft) => void; stacked: boolean }) {
+  return (
+    <ul className="cal-agenda__items">
+      {(ev.get(d) ?? []).map((o) => {
+        const when = o.allDay ? "All day" : `${shortTime(hhmm(o.ls))}–${shortTime(hhmm(o.le))}`;
+        return (
+          <li key={o.key}>
+            {stacked ? (
+              <button type="button" className="cal-agenda__row cal-agenda__row--stacked" style={{ ["--cal-c" as string]: `var(--sel-${colorOf(calendars, o.calendarId)})` }} onClick={() => onOpen(draftOf(o))}>
+                <span className="cal-chip__dot" />
+                <span className="cal-agenda__main">
+                  <span className="cal-agenda__title">
+                    {o.title || "Untitled"}
+                    {o.recurring && <Icon name="repeat" size={12} />}
+                  </span>
+                  <span className="cal-agenda__sub">{o.location ? `${when} · ${o.location}` : when}</span>
+                </span>
+              </button>
+            ) : (
+              <button type="button" className="cal-agenda__row" style={{ ["--cal-c" as string]: `var(--sel-${colorOf(calendars, o.calendarId)})` }} onClick={() => onOpen(draftOf(o))}>
+                <span className="cal-agenda__time">{when}</span>
+                <span className="cal-chip__dot" />
+                <span className="cal-agenda__title">{o.title || "Untitled"}</span>
+                {o.location && <span className="cal-agenda__loc">{o.location}</span>}
+                {o.recurring && <Icon name="repeat" size={12} />}
+              </button>
+            )}
+          </li>
+        );
+      })}
+      {(ag.get(d) ?? []).map((it) => (
+        <li key={`${it.source}:${it.id}`} className="cal-agenda__agenda">
+          {!stacked && <span className="cal-agenda__time">{it.time ? shortTime(it.time) : ""}</span>}
+          <AgendaChip item={it} today={today} stacked={stacked} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function AgendaView({ date, occs, agenda, calendars, onOpen, onDay }: ViewProps) {
   const today = todayStr();
+  const phone = usePhone();
   const { ev, ag } = useMemo(() => byDay(occs, agenda), [occs, agenda]);
   const days = useMemo(() => Array.from({ length: 60 }, (_, i) => addDaysW(date, i)).filter((d) => ev.has(d) || ag.has(d)), [date, ev, ag]);
   if (!days.length) return <p className="cal-empty">Nothing in the next 60 days.</p>;
@@ -441,31 +493,89 @@ export function AgendaView({ date, occs, agenda, calendars, onOpen, onDay }: Vie
         <section key={d} className={`cal-agenda__day${d === today ? " is-today" : ""}`}>
           <button type="button" className="cal-agenda__date" onClick={() => onDay(d)}>
             <span className="cal-agenda__dn">{dayNum(d)}</span>
-            <span className="cal-agenda__wd">
-              {WEEKDAYS[weekday(d)]} · {shortMonth(d)}
-            </span>
+            <span className="cal-agenda__wd">{phone ? WEEKDAYS[weekday(d)] : `${WEEKDAYS[weekday(d)]} · ${shortMonth(d)}`}</span>
           </button>
-          <ul className="cal-agenda__items">
-            {(ev.get(d) ?? []).map((o) => (
-              <li key={o.key}>
-                <button type="button" className="cal-agenda__row" style={{ ["--cal-c" as string]: `var(--sel-${colorOf(calendars, o.calendarId)})` }} onClick={() => onOpen(draftOf(o))}>
-                  <span className="cal-agenda__time">{o.allDay ? "All day" : `${shortTime(hhmm(o.ls))}–${shortTime(hhmm(o.le))}`}</span>
-                  <span className="cal-chip__dot" />
-                  <span className="cal-agenda__title">{o.title || "Untitled"}</span>
-                  {o.location && <span className="cal-agenda__loc">{o.location}</span>}
-                  {o.recurring && <Icon name="repeat" size={12} />}
-                </button>
-              </li>
-            ))}
-            {(ag.get(d) ?? []).map((it) => (
-              <li key={`${it.source}:${it.id}`} className="cal-agenda__agenda">
-                <span className="cal-agenda__time">{it.time ? shortTime(it.time) : ""}</span>
-                <AgendaChip item={it} today={today} />
-              </li>
-            ))}
-          </ul>
+          <DayItems d={d} ev={ev} ag={ag} calendars={calendars} today={today} onOpen={onOpen} stacked={phone} />
         </section>
       ))}
+    </div>
+  );
+}
+
+/* ------------------------------ phone month ------------------------------ */
+
+/**
+ * The month on a phone, the way iOS draws it: a compact grid with a dot per
+ * thing on each day, the chosen day (the address's date) listed underneath.
+ * Swipe sideways for the next or previous month.
+ */
+export function PhoneMonth({ date, occs, agenda, calendars, onOpen, onPick, onStep }: ViewProps & { onPick: (d: string) => void; onStep: (dir: 1 | -1) => void }) {
+  const days = monthDays(date);
+  const today = todayStr();
+  const month = date.slice(0, 7);
+  const { ev, ag } = useMemo(() => byDay(occs, agenda), [occs, agenda]);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const count = (ev.get(date)?.length ?? 0) + (ag.get(date)?.length ?? 0);
+  return (
+    <div className="cal-pm">
+      <div
+        className="cal-pm__grid"
+        role="grid"
+        aria-label={monthLabel(date)}
+        data-own-swipe
+        onPointerDown={(e) => {
+          start.current = { x: e.clientX, y: e.clientY };
+          swiped.current = false;
+        }}
+        onPointerUp={(e) => {
+          const s = start.current;
+          start.current = null;
+          if (!s) return;
+          const dx = e.clientX - s.x;
+          const dy = e.clientY - s.y;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+            swiped.current = true;
+            onStep(dx < 0 ? 1 : -1);
+          }
+        }}
+        onPointerCancel={() => (start.current = null)}
+      >
+        <div className="cal-pm__head" role="row">
+          {WEEKDAYS.map((w) => (
+            <span key={w} role="columnheader" aria-label={w}>
+              {w.slice(0, 1)}
+            </span>
+          ))}
+        </div>
+        <div className="cal-pm__days">
+          {days.map((d) => {
+            const dots = [...(ev.get(d) ?? []).map((o) => `var(--sel-${colorOf(calendars, o.calendarId)})`), ...(ag.get(d) ?? []).map((a) => `var(--sel-${SOURCE_COLOR[a.source] ?? "gray"})`)];
+            return (
+              <button
+                key={d}
+                type="button"
+                role="gridcell"
+                aria-selected={d === date}
+                aria-label={dots.length ? `${longDate(d)}, ${dots.length} ${dots.length === 1 ? "item" : "items"}` : longDate(d)}
+                className={cx("cal-pm__day", d.slice(0, 7) !== month && "is-other", d === today && "is-today", d === date && "is-on")}
+                onClick={() => !swiped.current && onPick(d)}
+              >
+                <span className="cal-pm__num">{dayNum(d)}</span>
+                <span className="cal-pm__dots" aria-hidden>
+                  {dots.slice(0, 3).map((c, i) => (
+                    <span key={i} style={{ background: c }} />
+                  ))}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <section className="cal-pm__list" aria-label={longDate(date)}>
+        <h2 className="cal-pm__date">{longDate(date)}</h2>
+        {count ? <DayItems d={date} ev={ev} ag={ag} calendars={calendars} today={today} onOpen={onOpen} stacked /> : <p className="cal-empty">Nothing on this day.</p>}
+      </section>
     </div>
   );
 }

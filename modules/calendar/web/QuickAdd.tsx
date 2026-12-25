@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Icon } from "@cortex/ui";
+import { Icon, usePhone } from "@cortex/ui";
 import { parseEvent, type ParsedEvent } from "../shared/quick";
 import type { Calendar } from "../shared/types";
 import { useCalendarActions } from "./api";
@@ -22,6 +22,7 @@ function summary(p: ParsedEvent): string {
 export function QuickAddEvent({ calendars, date, onCreated }: { calendars: Calendar[]; date: string; onCreated?: (start: string) => void }) {
   const actions = useCalendarActions();
   const [text, setText] = useState("");
+  const phone = usePhone();
   const [busy, setBusy] = useState(false);
   const today = todayStr();
   const parsed = useMemo(() => (text.trim() ? parseEvent(text, today, calendars, date < today ? today : date) : null), [text, today, calendars, date]);
@@ -53,7 +54,7 @@ export function QuickAddEvent({ calendars, date, onCreated }: { calendars: Calen
         <input
           className="cal-quick__input"
           value={text}
-          placeholder="Quick add: Lunch with Sam on fri 1-2pm @Cafe"
+          placeholder={phone ? "Add an event: lunch fri 1-2pm" : "Quick add: Lunch with Sam on fri 1-2pm @Cafe"}
           aria-label="Quick add event"
           aria-describedby="cal-quick-hint"
           onChange={(e) => setText(e.target.value)}
