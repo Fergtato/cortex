@@ -91,6 +91,12 @@ its last commit if you need to look something up.
     stack (`useLayer` / `pushLayer`), which sets `data-sheet-open`; the
     floating bar hides while a layer or the keyboard is open. Use `100dvh`
     after any `100vh`, and `--safe-top` / `--safe-bottom` near the edges.
+  - **Status bar.** `apple-mobile-web-app-status-bar-style` is `default`,
+    never `black-translucent`: on iOS 26 that blurs the top of the home
+    screen app and leaves the page a status bar short of the bottom. The
+    page starts below the status bar (`--safe-top` is 0 there), and iOS
+    colours the status bar from the opaque, sticky `.cx-top`. iOS reads the
+    tag when the icon is added, so a change needs the app re-added.
   - **Navigation.** The rail is hidden; the shell shows a floating bar
     (the app's sidebar button on the left, Today (the Today app at `/today`,
     else Lists' `/lists/today`), Search, Apps, plus Capture
@@ -419,6 +425,10 @@ its last commit if you need to look something up.
   name (no match stays in the title). Events are solid in the calendar's
   colour with contrast-picked text. Finance's expected payments are an
   agenda source ("Payments").
+  Phones open on `PhoneMonth` (`web/grids.tsx`): a compact grid with a
+  dot per thing, the address's date listed underneath (tapping a day sets
+  it), sideways swipes for months (`data-own-swipe`); agenda rows stack
+  title over time and place (`DayItems`, `AgendaChip stacked`).
   Subscription events are read-only. All writes go through
   `server/service.ts`. The column is `end_at` (`end` is reserved).
 - **Automation contract** (`packages/core/src/server/automation.ts`):
@@ -503,8 +513,14 @@ its last commit if you need to look something up.
   at a time (`DOWNLOAD_PACES`, ≤5 videos a batch, next batch only when the
   last is done), from the `downloads` job; a finished copy replaces a remote
   preview with a local one (`localisePreview`). `GET /storage` sums the
-  `files` rows Bookmarks points at. Cards: `cardStyle` overlay (details on
-  hover, default) or footer; the library draws 150 at a time
+  `files` rows Bookmarks points at. Instagram posts read the public embed
+  page (`/p/<code>/embed/captioned/`, `server/instagram.ts`, pure and
+  tested): link previews get a square crop, the embed has every photo at
+  full size. The first is the preview; the rest go in `gallery` (JSON
+  `[{ image, ratio }]`, `readGallery` keeps only `cortex-file:` or https),
+  shown as a swipeable strip on the bookmark's page and counted on its
+  card. Cards: `cardStyle` overlay (details on
+  hover, default; on touch the picture alone) or footer; the library draws 150 at a time
   (`useProgressive`), because Masonry isn't virtual.
 - **Health** (`modules/health`): every read and write through
   `server/service.ts`, zod in `shared/schema.ts`, tables `health_*` with
@@ -633,6 +649,7 @@ its last commit if you need to look something up.
   minus `UserSettings.modules.today.hidden` (Payments and Releases hidden by
   default) and turned-off apps, read on the server) and `buildDay` splits
   and orders it: Lists' overdue first, then timed by time, then by app.
+  Rows show when (a time, or how overdue) on the right, not in a column.
   The page sends the browser's day and zone and works them out again on
   focus, so it rolls over at midnight. Ticks are optimistic and kept in
   page state until the page is left; unticking a repeating to-do (Lists

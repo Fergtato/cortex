@@ -623,18 +623,23 @@ a.cx-btn { text-decoration: none; }
 
 /* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
 @media (hover: none) {
-  .bm-card .bm-card__check, .bm-card .bm-card__tool { opacity: 1; }
+  /* Touch: a card is its picture; the details and actions are on the bookmark's own page. */
+  .bm-card .bm-card__check { opacity: 0; }
+  .bm-card.is-selecting .bm-card__check { opacity: 1; }
+  .bm-card .bm-card__tool { opacity: 0; pointer-events: none; }
+  .bm-card .bm-card__tool.is-fav { opacity: 1; }
   .bm-row .bm-row__check { opacity: 1; }
   .bm-row .bm-row__tools .bm-card__tool { opacity: 1; }
   .bm-side__col .bm-side__more { opacity: 1; }
   .bm-side__col .cx-nav__count { visibility: hidden; }
   .bm-w__tile .bm-w__cap { opacity: 1; }
-  .bm-card--overlay .bm-card__body { opacity: 1; transform: none; }
-  .bm-card--overlay .bm-card__kind { opacity: 0; }
+  .bm-card--overlay .bm-card__body, .bm-card--overlay:focus-within .bm-card__body { display: none; }
+  .bm-card--overlay .bm-card__kind, .bm-card--overlay:focus-within .bm-card__kind { opacity: 1; }
 }
 
 /* Phones: iOS-sized text and 44pt hit areas. */
 @media (max-width: 639px) {
+  .bm-card__kind, .bm-card__count { font-size: 12px; }
   :where(.bm-card__tool), :where(.bm-card__check), :where(.bm-kindchip) { position: relative; }
   /* Tools in a toolbar are static on purpose (undoing the check box's absolute place); their hit area needs a box. */
   .bm-card__tools .bm-card__tool, .bm-row__tools .bm-card__tool { position: relative; }
@@ -644,3 +649,30 @@ a.cx-btn { text-decoration: none; }
   /* The letter badge sizes itself inline from the favicon size. */
   .bm-favicon--blank { font-size: 12px !important; }
 }
+
+/* ---------- a post's pictures (an Instagram gallery) ---------- */
+.bm-card__count {
+  position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px;
+  border-radius: var(--radius-sm); background: color-mix(in srgb, var(--bg-000) 62%, transparent); color: var(--ink-100);
+  font: var(--text-data); font-size: 12px; backdrop-filter: var(--blur-pop); -webkit-backdrop-filter: var(--blur-pop); pointer-events: none;
+}
+.bm-gallery { display: block; }
+.bm-gallery__strip {
+  position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+  scrollbar-width: none; overscroll-behavior-x: contain; outline: none;
+}
+.bm-gallery__strip::-webkit-scrollbar { display: none; }
+.bm-gallery__slide { flex: 0 0 100%; height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; scroll-snap-align: center; scroll-snap-stop: always; }
+.bm-gallery__slide .bm-detail__img { width: auto; height: auto; max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; }
+.bm-gallery__arrow {
+  position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px;
+  border: 1px solid var(--pop-line); border-radius: 50%; background: var(--pop-bg); color: var(--ink-100); cursor: pointer;
+  -webkit-backdrop-filter: var(--blur-pop); backdrop-filter: var(--blur-pop);
+}
+.bm-gallery__arrow--prev { left: 12px; }
+.bm-gallery__arrow--next { right: 12px; }
+.bm-gallery__dots { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+.bm-gallery__dots span { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--ink-100) 35%, transparent); }
+.bm-gallery__dots span.is-on { background: var(--ink-100); }
+/* Phones swipe; the arrows would sit on the picture. */
+@media (max-width: 639px) { .bm-gallery__arrow { display: none; } }

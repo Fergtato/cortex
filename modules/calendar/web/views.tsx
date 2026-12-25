@@ -10,7 +10,7 @@ import { useCalendarActions, useCalendars, useLiveSubscriptions, usePrefs, useRa
 import { addMonths, dayNum, longDate, monthDays, monthLabel, shortMonth, startOfWeek, todayStr, toLocal, WEEKDAYS, type LocalOcc } from "./dates";
 import { EventPanel, type Draft } from "./EventPanel";
 import { QuickAddEvent } from "./QuickAdd";
-import { AgendaView, MonthView, TimeGrid } from "./grids";
+import { AgendaView, MonthView, PhoneMonth, TimeGrid } from "./grids";
 import type { IconName } from "@cortex/ui";
 
 /*
@@ -21,12 +21,11 @@ import type { IconName } from "@cortex/ui";
 const BASE = "/calendar";
 type View = "month" | "week" | "day" | "agenda";
 const VIEWS: View[] = ["month", "week", "day", "agenda"];
-const narrow = () => typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches;
 
 function useNav() {
   const { search, navigate } = useRouter();
   const params = new URLSearchParams(search);
-  const view = (VIEWS.includes(params.get("view") as View) ? params.get("view") : narrow() ? "agenda" : "month") as View;
+  const view = (VIEWS.includes(params.get("view") as View) ? params.get("view") : "month") as View;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date")! : todayStr();
   const go = (next: { view?: View; date?: string }) => navigate(`${BASE}?view=${next.view ?? view}&date=${next.date ?? date}`, { replace: true });
   return { view, date, go };
@@ -153,7 +152,7 @@ export function CalendarPage(_props: ModuleViewProps) {
           {phone && <div className="cal-phone-views">{viewSwitch}</div>}
           <QuickAddEvent calendars={calendars} date={date} onCreated={(start) => (start.slice(0, 10) < from || start.slice(0, 10) > to) && go({ date: start.slice(0, 10) })} />
         </div>
-        {view === "month" && <MonthView {...props} />}
+        {view === "month" && (phone ? <PhoneMonth {...props} onPick={(d) => go({ date: d })} onStep={step} /> : <MonthView {...props} />)}
         {view === "week" && <TimeGrid {...props} days={7} />}
         {view === "day" && <TimeGrid {...props} days={1} />}
         {view === "agenda" && <AgendaView {...props} />}

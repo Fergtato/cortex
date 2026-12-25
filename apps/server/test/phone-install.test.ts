@@ -25,7 +25,10 @@ test("index.html asks for the full screen and links the icon", () => {
   assert.match(h, /name="viewport"[^>]*viewport-fit=cover/);
   assert.match(h, /rel="manifest" href="\/manifest.webmanifest"/);
   assert.match(h, /rel="apple-touch-icon" href="\/icons\/icon-180.png"/);
-  assert.match(h, /apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+  // black-translucent makes iOS 26 blur the top of the home screen app and
+  // leaves the page a status bar short of the bottom; default starts below it.
+  assert.match(h, /apple-mobile-web-app-status-bar-style" content="default"/);
+  assert.doesNotMatch(h, /black-translucent/);
   assert.match(h, /apple-mobile-web-app-title" content="Cortex"/);
 });
 

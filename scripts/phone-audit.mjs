@@ -41,7 +41,7 @@ mkdirSync(OUT, { recursive: true });
 
 /** Exempt from the floors (spec "Phone scale"): rebuilt in project 4, or text rather than controls. */
 const EXEMPT = [
-  [".cal-week, .cal-day, .cal-grid--week, .cal-grid--day", "Calendar week/day grid"],
+  [".cal-time", "Calendar week/day grid"],
   [".db-table, .db-cell, .lists-root table", "advanced-list table"],
   [".cv-stage, .cv-toolbar, .cv-panel", "Canvas editor"],
   [".editor-content, .notes-toolbar, .nx-handle, .nx-bubble, .slash-menu, .nx-suggest", "Notes editor internals"],

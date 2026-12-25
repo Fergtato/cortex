@@ -4,8 +4,17 @@
 
 .td-add { display: flex; align-items: center; gap: var(--space-2); }
 .td-add__field { flex: 1; min-width: 0; }
-.td-add__list { max-width: 40%; min-width: 0; }
-.td-add__list-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Where the to-do goes: a quiet line, not a second button. */
+.td-add__list {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 40%; min-width: 0; height: var(--control-h); padding: 0 var(--space-2);
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-200); font: var(--text-body-sm); cursor: pointer;
+}
+.td-add__list:hover { color: var(--ink-100); background: var(--fill-hover); }
+.td-add__list:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.td-add__list-to { color: var(--ink-300); }
+.td-add__list-to:empty { display: none; }
+.td-add__list-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; }
+.td-add__list > .cx-icon { flex: none; color: var(--ink-300); }
 
 .td-capture {
   display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-3);
@@ -27,13 +36,13 @@
 
 .td-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .td-row {
-  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-2);
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-2);
   min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--line-100);
 }
-.td-row--timed { grid-template-columns: 28px 64px minmax(0, 1fr); }
-.td-row--skel { grid-template-columns: 28px minmax(0, 1fr); }
-.td-row__tick { justify-self: start; }
-.td-row__time { font: var(--text-data); color: var(--ink-200); }
+.td-row--skel { grid-template-columns: 24px minmax(0, 1fr); }
+.td-row__tick { justify-self: start; position: relative; }
+/* Things that can't be ticked (events, meals) keep the column with a dot. */
+.td-row__mark { width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--line-300); }
 .td-row__main {
   display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 4px 0;
   border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
@@ -44,25 +53,31 @@
 .td-row__meta { font: var(--text-body-sm); color: var(--ink-300); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-row--done .td-row__title { color: var(--ink-300); text-decoration: line-through; }
 .td-row__end { display: flex; align-items: center; gap: var(--space-2); }
-.td-row__when { font: var(--text-body-sm); color: var(--ink-300); white-space: nowrap; }
+.td-row__when { font: var(--text-data); color: var(--ink-200); white-space: nowrap; }
 
 @media (max-width: 639px) {
   .td-page { gap: var(--space-3); }
-  .td-add { flex-wrap: wrap; }
-  .td-add__go { display: none; }
+  .td-add { flex-wrap: wrap; row-gap: 0; }
   .td-add__field { order: 1; flex: 1 1 0; }
-  .td-add > button[type="submit"] { order: 2; }
-  .td-add__list { order: 3; flex: 1 0 100%; max-width: 100%; justify-content: space-between; }
+  .td-add__go { order: 2; width: 44px; flex: none; padding: 0; justify-content: center; }
+  .td-add__list { order: 3; flex: 1 0 100%; max-width: calc(100% + var(--space-2)); justify-content: flex-start; height: 36px; margin-left: calc(var(--space-2) * -1); font-size: 15px; position: relative; }
+  .td-add__list::before { content: ""; position: absolute; inset: -4px 0; }
   .td-capture { min-height: 44px; font-size: 16px; }
   .td-status { font-size: 15px; }
-  .td-row { grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: var(--space-1); min-height: 52px; }
-  .td-row--timed { grid-template-columns: 44px 56px minmax(0, 1fr); }
-  .td-row--skel { grid-template-columns: 44px minmax(0, 1fr); }
-  button.td-row__tick { width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: flex-start; }
+  .td-row { grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: var(--space-3); min-height: 56px; }
+  .td-row--skel { grid-template-columns: 28px minmax(0, 1fr); }
+  .td-row .cx-check__box { width: 22px; height: 22px; border-radius: 6px; }
+  /* The tick draws 22pt and answers across 44pt. */
+  button.td-row__tick { width: 28px; min-height: 44px; display: flex; align-items: center; }
+  button.td-row__tick::before { content: ""; position: absolute; inset: 0 -12px 0 -8px; }
+  .td-row__mark { margin-left: 8px; }
   .td-row__main { min-height: 44px; justify-content: center; }
   .td-row__title { font-size: 17px; line-height: 22px; }
-  .td-row__meta, .td-row__when { font-size: 14px; }
-  .td-row__time { font-size: 13px; }
-  .td-row__end { flex-direction: column; align-items: flex-end; gap: 2px; }
+  .td-row__meta { font-size: 14px; }
+  .td-row__when { font-size: 14px; }
+  .td-row__end { flex-direction: column; align-items: flex-end; gap: 4px; }
+  /* "Tomorrow" draws small and answers across 44pt. */
+  .td-row__later.cx-btn { position: relative; height: 30px; min-height: 30px; padding: 0 10px; font-size: 12px; }
+  .td-row__later.cx-btn::before { content: ""; position: absolute; inset: -7px -4px; }
   .td-section__head { font-size: 12px; }
 }

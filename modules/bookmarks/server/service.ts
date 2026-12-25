@@ -1,7 +1,7 @@
 import type { Kysely } from "kysely";
 import { forUser, newId, rowsWhere, trash, type ServerContext } from "@cortex/core/server";
 import type { z } from "zod";
-import { copyModes, hostOf, normTag, urlKey, type Bookmark, type Category, type CopyMode, type Kind, type LocalCopy, type Status, type Unfurled } from "../shared/types";
+import { copyModes, hostOf, normTag, urlKey, type Bookmark, type Category, type CopyMode, type GalleryPhoto, type Kind, type LocalCopy, type Status, type Unfurled } from "../shared/types";
 import type { bulkPatch, categoryCreate, categoryPatch, itemCreate, itemPatch } from "../shared/schema";
 import { EXT } from "./images";
 import { fetchImage, siteName, unfurl, type UnfurlResult } from "./unfurl";
@@ -28,6 +28,21 @@ export const T = {
 const now = () => new Date().toISOString();
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
+/** A stored gallery (JSON text), keeping only stored or https pictures. */
+export function readGallery(v: unknown): GalleryPhoto[] {
+  let list: unknown;
+  try {
+    list = typeof v === "string" ? JSON.parse(v) : v;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((p): p is { image: string; ratio?: unknown } => !!p && typeof p.image === "string" && (/^cortex-file:[\w-]{1,64}$/.test(p.image) || /^https:\/\/[^\s"'<>]+$/.test(p.image)))
+    .slice(0, 20)
+    .map((p) => ({ image: p.image, ratio: typeof p.ratio === "number" && Number.isFinite(p.ratio) && p.ratio > 0 ? p.ratio : null }));
+}
+
 export class NotFound extends Error {}
 export class Invalid extends Error {}
 
@@ -50,6 +65,7 @@ function toItem(r: any, tags: string[], categoryIds: string[]): Bookmark {
     host: r.host ?? "",
     image: r.image ?? null,
     imageRatio: num(r.image_ratio),
+    gallery: readGallery(r.gallery),
     favicon: r.favicon ?? null,
     author: r.author ?? "",
     publishedAt: r.published_at ?? null,
@@ -167,6 +183,16 @@ async function storePicture(ctx: ServerContext, uid: string, imageUrl: string | 
   }
 }
 
+/** Stores a post's other pictures, in order; a picture that can't be read is left out. */
+async function storeGallery(ctx: ServerContext, uid: string, urls: string[], referer: string): Promise<string | null> {
+  const out: GalleryPhoto[] = [];
+  for (const u of urls.slice(0, 20)) {
+    const pic = await storePicture(ctx, uid, u, referer);
+    if (pic.image) out.push({ image: pic.image, ratio: pic.ratio });
+  }
+  return out.length ? JSON.stringify(out) : null;
+}
+
 /** The site's icon: reuse one already stored for the same host, else fetch it. */
 export async function storeIcon(ctx: ServerContext, uid: string, host: string, iconUrl: string | null, referer: string): Promise<string | null> {
   if (!host) return null;
@@ -234,6 +260,7 @@ export async function createItem(ctx: ServerContext, uid: string, input: CreateI
       host: p.host,
       image: pic.image,
       image_ratio: pic.ratio,
+      gallery: p.gallery?.length ? await storeGallery(ctx, uid, p.gallery, input.url) : null,
       source_image: p.imageUrl,
       favicon,
       author: p.author.slice(0, 200),
@@ -298,6 +325,7 @@ export async function refreshItem(ctx: ServerContext, uid: string, id: string): 
       host: p.host,
       image: pic.image ?? r.image,
       image_ratio: pic.image ? pic.ratio : r.image_ratio,
+      ...(p.gallery?.length ? { gallery: await storeGallery(ctx, uid, p.gallery, r.url) } : {}),
       source_image: p.imageUrl ?? r.source_image,
       favicon,
       author: p.author.slice(0, 200) || r.author,
@@ -547,7 +575,7 @@ export async function exportAll(db: Kysely<any>, uid: string) {
   return { items: strip(items), categories: strip(categories), itemTags: strip(itemTags), itemCategories: strip(itemCategories), content: strip(content) };
 }
 
-const ITEM_COLS = ["id", "url", "url_key", "title", "description", "kind", "site", "host", "image", "image_ratio", "source_image", "favicon", "author", "published_at", "origin_url", "note", "favourite", "status", "copy_mode", "copy_status", "copy_file", "copy_error", "copy_progress", "copy_size", "copy_at", "created_at", "updated_at"];
+const ITEM_COLS = ["id", "url", "url_key", "title", "description", "kind", "site", "host", "image", "image_ratio", "gallery", "source_image", "favicon", "author", "published_at", "origin_url", "note", "favourite", "status", "copy_mode", "copy_status", "copy_file", "copy_error", "copy_progress", "copy_size", "copy_at", "created_at", "updated_at"];
 const CAT_COLS = ["id", "name", "parent_id", "icon", "color", "position", "download", "created_at", "updated_at"];
 const pick = (r: any, cols: string[]) => Object.fromEntries(cols.map((c) => [c, r[c] ?? null]));
 const ID_RE = /^[\w-]{1,64}$/;
@@ -572,6 +600,8 @@ export async function importAll(db: Kysely<any>, uid: string, data: any, mode: "
       if (row.copy_status === "queued" || row.copy_status === "saving") Object.assign(row, { copy_status: "failed", copy_error: "Interrupted. Try again." });
       row.status = ["saved", "later", "archived"].includes(String(row.status)) ? row.status : "saved";
       row.favourite = Number(row.favourite) ? 1 : 0;
+      const gallery = readGallery(row.gallery);
+      row.gallery = gallery.length ? JSON.stringify(gallery) : null;
       row.url_key = row.url ? urlKey(String(row.url)) : (row.url_key ?? `upload:${r.id}`);
       row.created_at ??= now();
       row.updated_at ??= row.created_at;

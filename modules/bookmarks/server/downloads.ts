@@ -2,7 +2,7 @@ import { statfs } from "node:fs/promises";
 import type { Kysely } from "kysely";
 import { forUser, type ServerContext } from "@cortex/core/server";
 import { copyModes, DOWNLOAD_PACES, VIDEOS_PER_BATCH, type DownloadPace, type DownloadPlan, type StorageUse } from "../shared/types";
-import { setCopy, T } from "./service";
+import { readGallery, setCopy, T } from "./service";
 
 /*
  * The download schedule: collections marked "download" get local copies a
@@ -125,7 +125,7 @@ const refId = (v: unknown) => (typeof v === "string" && v.startsWith("cortex-fil
 /** What Bookmarks keeps on disk for a person, from the files table (so it's exact, not estimated). */
 export async function storage(ctx: ServerContext, uid: string): Promise<StorageUse> {
   const u = forUser(ctx.db, uid);
-  const rows = (await u.selectFrom(T.items).select(["image", "favicon", "copy_file", "copy_mode", "copy_status", "copy_size"]).execute()) as any[];
+  const rows = (await u.selectFrom(T.items).select(["image", "gallery", "favicon", "copy_file", "copy_mode", "copy_status", "copy_size"]).execute()) as any[];
   const copyIds = new Set<string>();
   const previewIds = new Set<string>();
   let pages = 0;
@@ -135,7 +135,7 @@ export async function storage(ctx: ServerContext, uid: string): Promise<StorageU
     if (c) copyIds.add(c);
     if (r.copy_status === "done") copiesCount++;
     if (r.copy_mode === "page" && r.copy_status === "done") pages += Number(r.copy_size ?? 0);
-    for (const v of [r.image, r.favicon]) {
+    for (const v of [r.image, r.favicon, ...readGallery(r.gallery).map((g) => g.image)]) {
       const id = refId(v);
       if (id) previewIds.add(id);
     }

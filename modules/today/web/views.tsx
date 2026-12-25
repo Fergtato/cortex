@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { useQueryClient } from "@tanstack/react-query";
 import { api, formatClock, PageFrame, useAction, useRouter, useShared, type AddItemsInput, type AddItemsResult, type ModuleViewProps, type SimpleListSummary } from "@cortex/core";
 import type { AgendaItem } from "@cortex/core/server";
-import { Button, EmptyState, Icon, Input, Menu, MenuItem, Skeleton, cx, dateLocale } from "@cortex/ui";
+import { Button, EmptyState, Icon, Input, Menu, MenuItem, Skeleton, cx, dateLocale, usePhone } from "@cortex/ui";
 import { sortDay, sortOverdue } from "../shared/day";
 import { TODAY_SOURCES } from "../shared/types";
 import { KEY, useDay, useTodayPrefs } from "./data";
@@ -152,8 +152,7 @@ export function TodayPage(_props: ModuleViewProps) {
                 </h2>
                 <ul className="td-list">
                   {overdue.map((a) => (
-                    <Row key={keyOf(a)} item={a} done={isDone(a)} pending={!!ticks[keyOf(a)]?.pending} onTick={() => void toggle(a, true)} onOpen={() => open(a)}>
-                      <span className="td-row__when">{overdueLabel(a.date, today)}</span>
+                    <Row key={keyOf(a)} item={a} done={isDone(a)} pending={!!ticks[keyOf(a)]?.pending} onTick={() => void toggle(a, true)} onOpen={() => open(a)} when={overdueLabel(a.date, today)} hideApp>
                       {a.move && !isDone(a) && (
                         <Button size="sm" variant="outline" className="td-row__later" onClick={() => void tomorrow(a)}>
                           Tomorrow
@@ -167,7 +166,7 @@ export function TodayPage(_props: ModuleViewProps) {
             {items.length > 0 ? (
               <ul className="td-list td-list--day" aria-label="Today">
                 {items.map((a) => (
-                  <Row key={keyOf(a)} item={a} done={isDone(a)} pending={!!ticks[keyOf(a)]?.pending} onTick={() => void toggle(a, false)} onOpen={() => open(a)} timed />
+                  <Row key={keyOf(a)} item={a} done={isDone(a)} pending={!!ticks[keyOf(a)]?.pending} onTick={() => void toggle(a, false)} onOpen={() => open(a)} when={a.time ? formatClock(a.time) : undefined} />
                 ))}
               </ul>
             ) : (
@@ -194,11 +193,17 @@ function CaptureLine({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-function Row({ item, done, pending, timed, onTick, onOpen, children }: { item: AgendaItem; done: boolean; pending: boolean; timed?: boolean; onTick: () => void; onOpen: () => void; children?: ReactNode }) {
+/**
+ * One line: the tick (or a dot for things that can't be ticked), the title with
+ * its details and app underneath, and on the right when it is (a time, or how
+ * overdue) plus any action.
+ */
+function Row({ item, done, pending, when, hideApp, onTick, onOpen, children }: { item: AgendaItem; done: boolean; pending: boolean; when?: string; hideApp?: boolean; onTick: () => void; onOpen: () => void; children?: ReactNode }) {
   const label = LABEL.get(item.source) ?? item.source;
   const meta = item.meta && item.meta !== label ? item.meta : "";
+  const app = hideApp ? "" : label;
   return (
-    <li className={cx("td-row", timed && "td-row--timed", done && "td-row--done")}>
+    <li className={cx("td-row", done && "td-row--done")}>
       {item.complete ? (
         <button type="button" role="checkbox" aria-checked={done} aria-label={`Done: ${item.title}`} className="cx-check td-row__tick" disabled={pending} onClick={onTick}>
           <span className="cx-check__box" aria-hidden>
@@ -206,20 +211,24 @@ function Row({ item, done, pending, timed, onTick, onOpen, children }: { item: A
           </span>
         </button>
       ) : (
-        <span className="td-row__tick" aria-hidden />
+        <span className="td-row__tick td-row__mark" aria-hidden />
       )}
-      {timed && <span className="td-row__time">{item.time ? formatClock(item.time) : ""}</span>}
       <button type="button" className="td-row__main" onClick={onOpen} disabled={!item.href}>
         <span className="td-row__title">{item.title}</span>
-        {(meta || !children) && (
+        {(meta || app) && (
           <span className="td-row__meta">
             {meta}
-            {meta && !children && <span className="td-row__sep" aria-hidden> · </span>}
-            {!children && <span className="td-row__app">{label}</span>}
+            {meta && app && <span className="td-row__sep" aria-hidden> · </span>}
+            {app && <span className="td-row__app">{app}</span>}
           </span>
         )}
       </button>
-      {children && <span className="td-row__end">{children}</span>}
+      {(when || children) && (
+        <span className="td-row__end">
+          {when && <span className="td-row__when">{when}</span>}
+          {children}
+        </span>
+      )}
     </li>
   );
 }
@@ -233,6 +242,7 @@ function QuickAdd({ today, onAdded, onStatus }: { today: string; onAdded: () => 
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const phone = usePhone();
   if (!addItems) return null;
   const current = lists?.find((l) => l.id === prefs.listId);
   // No list chosen yet: Lists asks on the first add (and offers "New list: To do").
@@ -264,9 +274,11 @@ function QuickAdd({ today, onAdded, onStatus }: { today: string; onAdded: () => 
       <Input className="td-add__field" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a to-do for today" aria-label="Add a to-do for today" maxLength={500} enterKeyHint="done" />
       {lists && lists.length > 0 && (
         <>
-          <Button type="button" variant="outline" iconRight="chevron-down" className="td-add__list" aria-label={`List: ${listLabel}`} onClick={(e) => setMenu(e.currentTarget)}>
+          <button type="button" className="td-add__list" aria-label={`List: ${listLabel}`} onClick={(e) => setMenu(e.currentTarget)}>
+            <span className="td-add__list-to">{current ? "To" : ""}</span>
             <span className="td-add__list-name">{listLabel}</span>
-          </Button>
+            <Icon name="chevron-down" size={14} />
+          </button>
           <Menu open={!!menu} anchor={menu} onClose={() => setMenu(null)} placement="bottom-end" aria-label="Add to">
             {lists.map((l) => (
               <MenuItem
@@ -283,9 +295,13 @@ function QuickAdd({ today, onAdded, onStatus }: { today: string; onAdded: () => 
           </Menu>
         </>
       )}
-      <Button type="submit" variant="primary" icon="plus" disabled={!text.trim() || busy} aria-label="Add">
-        <span className="td-add__go">Add</span>
-      </Button>
+      {phone ? (
+        <Button type="submit" variant="primary" icon="plus" className="td-add__go" disabled={!text.trim() || busy} aria-label="Add" />
+      ) : (
+        <Button type="submit" variant="primary" icon="plus" className="td-add__go" disabled={!text.trim() || busy}>
+          Add
+        </Button>
+      )}
     </form>
   );
 }
