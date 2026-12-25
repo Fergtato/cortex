@@ -67,6 +67,15 @@ const migrations: Record<string, { up: (db: Kysely<any>) => Promise<void> }> = {
       await db.schema.createIndex("music_artists_user_deezer").on(T.artists).columns(["user_id", "deezer_id"]).execute();
     },
   },
+  // normName used to drop every non-Latin letter, so those artists all shared a blank key
+  "0002_name_keys": {
+    async up(db: Kysely<any>) {
+      for (const r of await db.selectFrom(T.artists).select(["id", "name", "name_key"]).execute()) {
+        const key = normName(r.name);
+        if (key !== r.name_key) await db.updateTable(T.artists).set({ name_key: key }).where("id", "=", r.id).execute();
+      }
+    },
+  },
 };
 
 const MONITORS = MONITOR_OPTIONS.map((m) => m.id) as [MonitorOption, ...MonitorOption[]];
@@ -310,7 +319,7 @@ function routes(ctx: ServerContext) {
     return c.json(await libraryState(c));
   });
   app.post("/library/request-album", noDemo, async (c) => {
-    const b = await body(c, z.object({ artistDeezerId: DEEZER_ID, artistName: z.string().trim().min(1).max(300), title: z.string().trim().min(1).max(300), picture: HTTPS.nullable().default(null) }));
+    const b = await body(c, z.object({ artistDeezerId: DEEZER_ID, artistName: z.string().trim().min(1).max(300), title: z.string().trim().min(1).max(300), type: z.enum(["album", "ep", "single", "compile"]).optional(), picture: HTTPS.nullable().default(null) }));
     return c.json({ result: await lib.requestAlbum(ctx, uid(c), b) });
   });
 

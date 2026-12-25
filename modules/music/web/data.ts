@@ -109,7 +109,7 @@ export function useMusicActions() {
       await refresh();
     },
     remove: async (id: string, fromLidarr: boolean) => setLibrary(await api<LibraryState>(`${A}/library/artists/${id}${fromLidarr ? "?lidarr=1" : ""}`, { method: "DELETE" })),
-    requestAlbum: async (input: { artistDeezerId: number; artistName: string; title: string; picture: string | null }) => {
+    requestAlbum: async (input: { artistDeezerId: number; artistName: string; title: string; type?: string; picture: string | null }) => {
       const r = await api<{ result: string }>(`${A}/library/request-album`, { method: "POST", json: input });
       await refresh();
       return r.result;

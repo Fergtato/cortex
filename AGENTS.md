@@ -587,6 +587,9 @@ its last commit if you need to look something up.
   and deletes the artist in Lidarr with `deleteFiles=false`: Cortex never
   deletes music files. Album "Request" monitors and searches a Lidarr album
   matched by title, or adds the artist with just that release group.
+  Titles match through `findTitle` (`shared/types.ts`), never by a shared
+  beginning: a wrong match downloads the wrong record. `normName` is saved as
+  `name_key`, so changing it needs a migration like `0002_name_keys`.
   Navidrome is in Coming soon. Styles `mu-*` in `web/music.css`. Test
   against a fake Lidarr (any server answering the endpoints in `lidarr.ts`).
 - **Projects** (`modules/projects`): `projects_projects` (name, stage

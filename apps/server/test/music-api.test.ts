@@ -2,6 +2,9 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import Database from "better-sqlite3";
+import { Kysely, SqliteDialect } from "kysely";
+import { musicServer } from "../../../modules/music/server";
 import { insertToken } from "./db";
 import { createUser, req, signIn, signUp, startServer, type TestServer } from "./harness";
 
@@ -42,6 +45,7 @@ before(async () => {
     if (p === "/dz/artist/1") return send(200, { id: 1, name: "Test Band", nb_fan: 10, nb_album: 1, picture_big: "https://img.test/p.jpg" });
     if (p === "/dz/artist/1/albums") return send(200, { data: [{ id: 10, title: "First", record_type: "album", release_date: "2020-01-01" }], total: 1 });
     if (p === "/dz/album/10") return send(200, { id: 10, title: "First", record_type: "album", release_date: "2020-01-01", artist: { id: 1, name: "Test Band" }, tracks: { data: [{ id: 100, title: "Opener", duration: 200, track_position: 1, disk_number: 1 }] }, genres: { data: [] }, duration: 200 });
+    if (p === "/dz/album/11") return send(200, { id: 11, title: "Firstborn", record_type: "album", release_date: "2022-01-01", artist: { id: 1, name: "Test Band" }, tracks: { data: [] }, genres: { data: [] }, duration: 0 });
     // MusicBrainz
     if (p === "/mb/url") return send(200, { relations: [{ "target-type": "artist", artist: { id: MBID } }] });
     if (p === "/mb/release-group") return send(200, { "release-groups": [{ id: RG, title: "First", "primary-type": "Album" }] });
@@ -134,4 +138,33 @@ test("someone who isn't an admin can't reach a private Lidarr through the API", 
   const before = seen.filter((x) => x.path.startsWith("/lidarr")).length;
   await call("POST", "/music/library/artists", { deezerId: 1 }, t);
   assert.equal(seen.filter((x) => x.path.startsWith("/lidarr")).length, before);
+});
+
+test("an album whose title only starts the same isn't requested instead", async () => {
+  seen.length = 0;
+  const r = await req(s.base, "POST", "/api/v1/music/albums/11/request", { token: full, body: {} });
+  assert.equal(r.status, 400, r.text);
+  assert.match(r.text, /match this album|doesn't list this album/);
+  assert.ok(!seen.some((x) => x.method !== "GET" && x.path.startsWith("/lidarr")), "nothing is changed in Lidarr");
+});
+
+test("artists with names in other scripts stay separate", async () => {
+  const other = await signIn(s.base, B, "other-pass-123456");
+  for (const name of ["椎名林檎", "宇多田ヒカル"]) {
+    const r = await req(s.base, "POST", "/api/music/library/artists", { cookie: other, body: { deezerId: null, name, picture: null, mbid: null, monitor: "none", albums: [], search: false } });
+    assert.equal(r.status, 201, r.text);
+  }
+  const lib = await req(s.base, "GET", "/api/music/library", { cookie: other });
+  assert.deepEqual(lib.json.artists.map((a: any) => a.name).filter((n: string) => n !== "Test Band").sort(), ["宇多田ヒカル", "椎名林檎"].sort());
+});
+
+test("saved name keys from before are worked out again", async () => {
+  const db = new Kysely<any>({ dialect: new SqliteDialect({ database: new Database(":memory:") }) });
+  await musicServer.migrations!["0001_init"].up(db);
+  const row = (id: string, name: string, name_key: string) => ({ id, user_id: "u", name, name_key, origin: "lidarr", added_at: "", updated_at: "" });
+  await db.insertInto("music_artists").values([row("1", "椎名林檎", ""), row("2", "The Beatles", "beatles")]).execute();
+  await musicServer.migrations!["0002_name_keys"].up(db);
+  const keys = await db.selectFrom("music_artists").select("name_key").orderBy("id").execute();
+  assert.deepEqual(keys.map((k) => k.name_key), ["椎名林檎", "beatles"]);
+  await db.destroy();
 });

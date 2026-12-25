@@ -1,6 +1,6 @@
 import type { Kysely } from "kysely";
 import { forUser, newId, type ServerContext } from "@cortex/core/server";
-import { normName, type LibraryArtist, type LidarrInfo, type MonitorOption } from "../shared/types";
+import { findTitle, normName, type LibraryArtist, type LidarrInfo, type MonitorOption } from "../shared/types";
 import * as dz from "./deezer";
 import * as lid from "./lidarr";
 import * as mb from "./musicbrainz";
@@ -379,17 +379,16 @@ export async function sendRow(ctx: ServerContext, uid: string, rowId: string, in
 /* ---------------------------------------------------------- albums */
 
 /** Asks for one album: monitors it in Lidarr (adding the artist first if needed) and searches. */
-export async function requestAlbum(ctx: ServerContext, uid: string, input: { artistDeezerId: number; artistName: string; title: string; picture: string | null }): Promise<"requested" | "saved"> {
+export async function requestAlbum(ctx: ServerContext, uid: string, input: { artistDeezerId: number; artistName: string; title: string; type?: string; picture: string | null }): Promise<"requested" | "saved"> {
   const conn = await lidarrRow(ctx.db, uid);
   if (!conn) throw new Invalid("Connect Lidarr to request albums.");
   const c = credsOf(ctx, conn);
   const mbid = await resolveMbid(ctx, uid, input.artistDeezerId, input.artistName);
   if (!mbid) throw new Invalid("Couldn't find this artist on MusicBrainz, which Lidarr needs.");
-  const want = normName(input.title);
   const row = await findRow(ctx.db, uid, { deezerId: input.artistDeezerId, mbid, name: input.artistName });
   if (row?.lidarr_id) {
     const albums = await lid.albums(ctx, c, num(row.lidarr_id));
-    const hit = albums.find((a) => normName(a.title) === want) ?? albums.find((a) => normName(a.title).startsWith(want) || want.startsWith(normName(a.title)));
+    const hit = findTitle(albums, input.title, input.type);
     if (!hit) throw new Invalid("Lidarr doesn't list this album for the artist. Its metadata profile may leave out this kind of release.");
     await lid.setAlbumsMonitored(ctx, c, [hit.id], true);
     await lid.command(ctx, c, { name: "AlbumSearch", albumIds: [hit.id] });
@@ -397,7 +396,7 @@ export async function requestAlbum(ctx: ServerContext, uid: string, input: { art
     return "requested";
   }
   const groups = await mb.releaseGroups(ctx, mbid);
-  const g = groups.find((x) => normName(x.title) === want) ?? groups.find((x) => normName(x.title).startsWith(want) || want.startsWith(normName(x.title)));
+  const g = findTitle(groups, input.title, input.type);
   if (!g) throw new Invalid("Couldn't match this album on MusicBrainz. Add the artist and choose albums instead.");
   await addArtist(ctx, uid, { deezerId: input.artistDeezerId, name: input.artistName, picture: input.picture, mbid, monitor: "pick", albums: [g.mbid], search: true });
   return "requested";
