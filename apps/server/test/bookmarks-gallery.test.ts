@@ -1,6 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { instagramShortcode, parseInstagramEmbed } from "../../../modules/bookmarks/server/instagram";
+import { instagramPictures, instagramShortcode, parseInstagramEmbed } from "../../../modules/bookmarks/server/instagram";
+import { urlKey } from "../../../modules/bookmarks/shared/types";
 import { req, signUp, startServer, type TestServer } from "./harness";
 
 // Instagram shows link previewers a square crop of a post's first photo. Its
@@ -58,6 +59,31 @@ test("posts have a shortcode, other Instagram pages don't", () => {
   assert.equal(instagramShortcode("https://www.instagram.com/reel/Ab_c-1/"), null);
   assert.equal(instagramShortcode("https://www.instagram.com/someone/"), null);
   assert.equal(instagramShortcode("https://example.com/p/Ab_c-1/"), null);
+});
+
+test("the embed's first photo is the picture and the rest are the gallery", () => {
+  assert.deepEqual(instagramPictures("Abc", [`${CDN}one.jpg`, `${CDN}two.jpg`, `${CDN}three.jpg`], `${CDN}crop.jpg`), {
+    imageUrl: `${CDN}one.jpg`,
+    gallery: [`${CDN}two.jpg`, `${CDN}three.jpg`],
+  });
+  assert.deepEqual(instagramPictures("Abc", [`${CDN}one.jpg`], null), { imageUrl: `${CDN}one.jpg` });
+});
+
+test("a post whose account turned off embedding gets its first photo at full size, with the preview's crop to fall back on", () => {
+  assert.deepEqual(instagramPictures("DhTHEFXiu7C", [], `${CDN}crop.jpg`), {
+    imageUrl: "https://www.instagram.com/p/DhTHEFXiu7C/media/?size=l",
+    imageFallback: `${CDN}crop.jpg`,
+  });
+  assert.deepEqual(instagramPictures("DhTHEFXiu7C", [], null), { imageUrl: "https://www.instagram.com/p/DhTHEFXiu7C/media/?size=l" });
+});
+
+test("an Instagram link's share extras don't make it a different bookmark", () => {
+  const key = "instagram.com/p/DhTHEFXiu7C";
+  assert.equal(urlKey("https://www.instagram.com/p/DhTHEFXiu7C/?img_index=16&bqrl=MXJiMWlzZ2ZtcHZ4aQ=="), key);
+  assert.equal(urlKey("https://www.instagram.com/p/DhTHEFXiu7C/?igsh=abc123"), key);
+  assert.equal(urlKey("https://instagram.com/p/DhTHEFXiu7C"), key);
+  // other sites keep their query
+  assert.equal(urlKey("https://example.com/item?img_index=2"), "example.com/item?img_index=2");
 });
 
 let s: TestServer;

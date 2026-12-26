@@ -2,7 +2,7 @@ import type { ServerContext } from "@cortex/core/server";
 import { hostOf, onDomain, type Kind, type Unfurled } from "../shared/types";
 import { find, parse, plain, readMeta, type PageMeta } from "./html";
 import { pngFromIco, sniffImage, type ImageInfo } from "./images";
-import { instagramShortcode, parseInstagramEmbed } from "./instagram";
+import { instagramPictures, instagramShortcode, parseInstagramEmbed } from "./instagram";
 
 /*
  * Reading a link: fetch it through ctx.outbound (the guarded socket, so no
@@ -195,6 +195,8 @@ function postText(html: string): string {
 export interface UnfurlResult extends Omit<Unfurled, "existingId"> {
   /** A post's other pictures after `imageUrl` (an Instagram gallery). */
   gallery?: string[];
+  /** A picture to store when `imageUrl` can't be read (an Instagram post's square crop). */
+  imageFallback?: string;
   /** Picture bytes when the link itself is a picture. */
   imageBytes?: Uint8Array;
   imageInfo?: ImageInfo | null;
@@ -262,13 +264,8 @@ export async function unfurl(ctx: ServerContext, url: string): Promise<UnfurlRes
   // TikTok shows link previewers a landscape share card; the portrait cover is in the page it serves browsers.
   if (out.kind === "tiktok") out.imageUrl = (await tiktokCover(ctx, url)) ?? out.imageUrl;
   // Instagram shows them a square crop of the first photo; the embed page has every photo at full size.
-  if (out.kind === "post") {
-    const photos = await instagramPhotos(ctx, url);
-    if (photos.length) {
-      out.imageUrl = photos[0];
-      if (photos.length > 1) out.gallery = photos.slice(1);
-    }
-  }
+  const igCode = out.kind === "post" ? instagramShortcode(url) : null;
+  if (igCode) Object.assign(out, instagramPictures(igCode, await instagramPhotos(ctx, igCode), out.imageUrl));
 
   // TikTok's share card: "Watch the full video now! TikTok · <author>"
   const tt = onDomain(host, "tiktok.com") ? /^(?:watch the full video now!?\s*)?tiktok\s*·\s*(.+)$/i.exec(out.title.trim()) : null;
@@ -308,10 +305,8 @@ async function tiktokCover(ctx: ServerContext, url: string): Promise<string | nu
   }
 }
 
-/** An Instagram post's photos from its public embed page; empty for anything else or when it can't be read. */
-async function instagramPhotos(ctx: ServerContext, url: string): Promise<string[]> {
-  const code = instagramShortcode(url);
-  if (!code) return [];
+/** An Instagram post's photos from its public embed page; empty when it can't be read (or the account turned embedding off). */
+async function instagramPhotos(ctx: ServerContext, code: string): Promise<string[]> {
   try {
     const res = await get(ctx, `https://www.instagram.com/p/${code}/embed/captioned/`, { "user-agent": BOT_UA, accept: HTML_ACCEPT, "accept-language": "en;q=0.9,*;q=0.5" });
     if (res.status >= 400) return [];

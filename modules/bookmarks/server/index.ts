@@ -3,7 +3,7 @@ import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { forUser, snippetOf, textMatch, type AppEnv, type CortexServerModule, type SearchHit, type ServerContext } from "@cortex/core/server";
-import { DOWNLOAD_PACES, KIND_LABELS, type Bookmark, type Capabilities } from "../shared/types";
+import { DOWNLOAD_PACES, KIND_LABELS, urlKey, type Bookmark, type Capabilities } from "../shared/types";
 import { bulkPatch, categoryCreate, categoryPatch, copyRequest, ID, itemCreate, itemPatch, tagRename, URL_SCHEMA } from "../shared/schema";
 import { createCopier, type Copier } from "./copies";
 import * as dl from "./downloads";
@@ -187,6 +187,16 @@ const migrations = {
     async up(db: Kysely<any>) {
       // a post's other pictures after the preview (an Instagram gallery): JSON [{ image, ratio }]
       await db.schema.alterTable(T.items).addColumn("gallery", "text").execute();
+    },
+  },
+  "0005_instagram_keys": {
+    async up(db: Kysely<any>) {
+      // urlKey now drops an Instagram link's whole query (share extras), so saving the post again finds it
+      const rows = await db.selectFrom(T.items).select(["id", "url", "url_key"]).where("url_key", "like", "%instagram.com/%?%").execute();
+      for (const r of rows as { id: string; url: string; url_key: string }[]) {
+        const key = urlKey(r.url);
+        if (key !== r.url_key) await db.updateTable(T.items).set({ url_key: key }).where("id", "=", r.id).execute();
+      }
     },
   },
 };

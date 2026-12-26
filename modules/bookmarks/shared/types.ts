@@ -145,7 +145,8 @@ export function urlKey(raw: string): string {
   try {
     const u = new URL(raw);
     const host = u.hostname.toLowerCase().replace(/^www\.|^m\./, "");
-    const params = [...u.searchParams.entries()].filter(([k]) => !(TRACKING.test(k) && !(host.includes("youtube.com") && k === "v")));
+    // Instagram's query is only share extras (igsh, img_index, bqrl…), never which post it is.
+    const params = onDomain(host, "instagram.com") ? [] : [...u.searchParams.entries()].filter(([k]) => !(TRACKING.test(k) && !(host.includes("youtube.com") && k === "v")));
     params.sort(([a], [b]) => a.localeCompare(b));
     const q = params.length ? `?${params.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&")}` : "";
     return `${host}${u.pathname.replace(/\/+$/, "")}${q}`.slice(0, 2000);
