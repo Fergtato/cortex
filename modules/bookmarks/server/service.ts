@@ -183,6 +183,17 @@ async function storePicture(ctx: ServerContext, uid: string, imageUrl: string | 
   }
 }
 
+/** Stores a link's picture: its bytes when the link is a picture, else its picture, else the fallback. `source` is the address that worked. */
+async function storeLinkPicture(ctx: ServerContext, uid: string, p: UnfurlResult, referer: string): Promise<{ image: string | null; ratio: number | null; source: string | null }> {
+  if (p.isImage && p.imageBytes && p.imageInfo) return { ...(await storeBytes(ctx, uid, p.imageBytes, p.imageInfo)), source: p.imageUrl };
+  for (const u of [p.imageUrl, p.imageFallback]) {
+    if (!u) continue;
+    const pic = await storePicture(ctx, uid, u, referer);
+    if (pic.image) return { ...pic, source: u };
+  }
+  return { image: null, ratio: null, source: p.imageUrl };
+}
+
 /** Stores a post's other pictures, in order; a picture that can't be read is left out. */
 async function storeGallery(ctx: ServerContext, uid: string, urls: string[], referer: string): Promise<string | null> {
   const out: GalleryPhoto[] = [];
@@ -247,7 +258,7 @@ export async function createItem(ctx: ServerContext, uid: string, input: CreateI
   let row: Record<string, unknown>;
   if (input.url) {
     const p = await unfurlForSave(ctx, uid, input.url);
-    const pic = p.isImage && p.imageBytes && p.imageInfo ? await storeBytes(ctx, uid, p.imageBytes, p.imageInfo) : await storePicture(ctx, uid, p.imageUrl, input.url);
+    const pic = await storeLinkPicture(ctx, uid, p, input.url);
     const favicon = await storeIcon(ctx, uid, p.host, p.faviconUrl, input.url).catch(() => null);
     row = {
       id,
@@ -261,7 +272,7 @@ export async function createItem(ctx: ServerContext, uid: string, input: CreateI
       image: pic.image,
       image_ratio: pic.ratio,
       gallery: p.gallery?.length ? await storeGallery(ctx, uid, p.gallery, input.url) : null,
-      source_image: p.imageUrl,
+      source_image: pic.source,
       favicon,
       author: p.author.slice(0, 200),
       published_at: p.publishedAt,
@@ -313,7 +324,7 @@ export async function refreshItem(ctx: ServerContext, uid: string, id: string): 
   if (!r.url) return getItem(ctx.db, uid, id);
   cache.delete(`${uid}|${urlKey(r.url)}`);
   const p = await unfurl(ctx, r.url);
-  const pic = p.isImage && p.imageBytes && p.imageInfo ? await storeBytes(ctx, uid, p.imageBytes, p.imageInfo) : await storePicture(ctx, uid, p.imageUrl, r.url);
+  const pic = await storeLinkPicture(ctx, uid, p, r.url);
   const favicon = r.favicon ?? (await storeIcon(ctx, uid, p.host, p.faviconUrl, r.url).catch(() => null));
   await forUser(ctx.db, uid)
     .updateTable(T.items)
@@ -326,7 +337,7 @@ export async function refreshItem(ctx: ServerContext, uid: string, id: string): 
       image: pic.image ?? r.image,
       image_ratio: pic.image ? pic.ratio : r.image_ratio,
       ...(p.gallery?.length ? { gallery: await storeGallery(ctx, uid, p.gallery, r.url) } : {}),
-      source_image: p.imageUrl ?? r.source_image,
+      source_image: pic.source ?? r.source_image,
       favicon,
       author: p.author.slice(0, 200) || r.author,
       published_at: p.publishedAt ?? r.published_at,

@@ -519,7 +519,10 @@ its last commit if you need to look something up.
   full size. The first is the preview; the rest go in `gallery` (JSON
   `[{ image, ratio }]`, `readGallery` keeps only `cortex-file:` or https),
   shown as a swipeable strip on the bookmark's page and counted on its
-  card. Cards: `cardStyle` overlay (details on
+  card. An account can turn embedding off: the embed then has no photos, so
+  the picture is `/p/<code>/media/?size=l` (the full first photo, with the
+  square crop as `imageFallback`) and there's no gallery. `urlKey` drops an
+  Instagram link's whole query (share extras only). Cards: `cardStyle` overlay (details on
   hover, default; on touch the picture alone) or footer; the library draws 150 at a time
   (`useProgressive`), because Masonry isn't virtual.
 - **Health** (`modules/health`): every read and write through

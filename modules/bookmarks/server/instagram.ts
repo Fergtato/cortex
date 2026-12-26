@@ -63,3 +63,17 @@ export function parseInstagramEmbed(html: string): string[] {
   const src = /\ssrc="([^"]*)"/.exec(img)?.[1];
   return src && isPhoto(unescape(src)) ? [unescape(src)] : [];
 }
+
+/** The full-size first photo: Instagram redirects this to it even when the post's account turned off embedding. */
+export const instagramMediaUrl = (code: string) => `https://www.instagram.com/p/${code}/media/?size=l`;
+
+/**
+ * A post's picture and gallery from its embed photos. With none (the account
+ * turned off embedding, which hides the rest of a gallery from anyone not
+ * signed in) the first photo still comes at full size, with the preview's
+ * square crop to fall back on.
+ */
+export function instagramPictures(code: string, photos: string[], preview: string | null): { imageUrl: string; gallery?: string[]; imageFallback?: string } {
+  if (photos.length) return photos.length > 1 ? { imageUrl: photos[0], gallery: photos.slice(1) } : { imageUrl: photos[0] };
+  return preview ? { imageUrl: instagramMediaUrl(code), imageFallback: preview } : { imageUrl: instagramMediaUrl(code) };
+}
