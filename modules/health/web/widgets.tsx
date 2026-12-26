@@ -1,5 +1,5 @@
 import { useRouter, type WidgetProps } from "@cortex/core";
-import { Button } from "@cortex/ui";
+import { Button } from "hexium";
 import "./health.css";
 import { estimateSeconds } from "../shared/plan";
 import { formatDuration } from "../shared/types";

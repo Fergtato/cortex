@@ -1,4 +1,4 @@
-import type { IconName } from "@cortex/ui";
+import type { IconName } from "hexium";
 
 /*
  * Starter dashboards. Widgets whose app is off (or missing) are left out when

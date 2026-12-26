@@ -38,7 +38,7 @@ flowchart LR
 
 | Layer | Stack |
 | --- | --- |
-| Web | React 18, Vite 6, TanStack Query 5, Tiptap 2 (editor), Mermaid, Lucide icons, a hand-built design system (`@cortex/ui`) with themeable CSS variables |
+| Web | React 18, Vite 6, TanStack Query 5, Tiptap 2 (editor), Mermaid, Lucide icons, the Hexium design system with themeable CSS variables |
 | Server | Node 24, Hono 4, Better Auth, Zod 4, bundled to one file with esbuild |
 | Data | Kysely 0.29 over SQLite (better-sqlite3) or Postgres (pg). One set of portable migrations for both |
 | Packaging | npm workspaces (`apps/`, `packages/`, `modules/`), one multi-stage Alpine image, published to GHCR by GitHub Actions |
@@ -98,7 +98,7 @@ every app at iPhone size (see AGENTS.md).
 ```text
 apps/web            the shell: rail, phone bar, router, auth screens, settings, search, undo
 apps/server         Hono server: auth, migrations, files, trash, connections, the API, module routes
-packages/ui         design system: components, tokens, themes, charts, motion
+packages/ui         the Cortex logo and v0 styles (the design system is Hexium)
 packages/core       module contract, router, API client, dialogs, quick add, backup and trash helpers
 packages/icons      Lucide catalogue + picker (lazy-loaded)
 modules/today       the day across every app

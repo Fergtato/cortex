@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useAction, useDialog, useRouter, type AddItemsInput, type AddItemsResult } from "@cortex/core";
-import { Button, Checkbox, DateField, EmptyState, Icon, Input, Modal, Segmented } from "@cortex/ui";
+import { Button, Checkbox, DateField, EmptyState, Icon, Input, Modal, Segmented } from "hexium";
 import { categoryLabel, CATEGORIES, daysBetween, packingList, type Item, type Outfit, type Plan, type Trip } from "../shared/types";
 import { BASE, ItemPhoto, ItemPicker, OutfitPicture } from "./components";
 import { dayLabel, today, useCloset, useOutfitActions } from "./data";

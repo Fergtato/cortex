@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PageFrame, useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Icon } from "@cortex/ui";
+import { Badge, Button, Icon } from "hexium";
 import { countSets, estimateSeconds } from "../shared/plan";
 import { INTERVAL_STYLES, titleCase, WEEKDAYS_SHORT, workoutExerciseIds, type Block, type Exercise, type Workout } from "../shared/types";
 import { dayLabel, Empty, ExerciseThumb, SectionHead } from "./components";

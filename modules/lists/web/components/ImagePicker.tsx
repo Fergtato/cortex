@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { api, storeImageFile } from "@cortex/core";
-import { Icon, type IconName } from "@cortex/ui";
+import { Icon, type IconName } from "hexium";
 import { Popover } from "./Popover";
 import "./image-picker.css";
 

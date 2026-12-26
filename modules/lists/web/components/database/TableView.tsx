@@ -9,7 +9,7 @@ import {
 } from "../../types";
 import type { Store } from "../../store";
 import { useDialog } from "@cortex/core";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import { Cell } from "./Cell";
 import { computedCellValue } from "../../lib/formula";
 import { AGG_OPS, aggregate } from "./aggregate";

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageFrame, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, Icon, Menu, MenuItem, MenuSeparator, Segmented, Sidebar, Toggle, usePhone } from "@cortex/ui";
+import { Button, Icon, Menu, MenuItem, MenuSeparator, Segmented, Sidebar, Toggle, usePhone } from "hexium";
 import { SELECT_COLORS } from "@cortex/icons/colors";
 import "@cortex/ui/compat.css";
 import "./calendar.css";
@@ -11,7 +11,7 @@ import { addMonths, dayNum, longDate, monthDays, monthLabel, shortMonth, startOf
 import { EventPanel, type Draft } from "./EventPanel";
 import { QuickAddEvent } from "./QuickAdd";
 import { AgendaView, MonthView, PhoneMonth, TimeGrid } from "./grids";
-import type { IconName } from "@cortex/ui";
+import type { IconName } from "hexium";
 
 /*
  * Calendar views. The address holds the view and date (?view=week&date=…),

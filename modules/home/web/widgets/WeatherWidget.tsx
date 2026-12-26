@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, oneOf, SettingRow, SettingSegmented, useWidgetSize, useWidgetTitle, WidgetEmpty, WidgetSkeleton, type WidgetProps } from "@cortex/core";
-import { dateLocale, Icon } from "@cortex/ui";
+import { dateLocale, Icon } from "hexium";
 import { formatClock } from "@cortex/core";
 
 interface Place {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { dateLocale, Button, Icon } from "@cortex/ui";
+import { dateLocale, Button, Icon } from "hexium";
 import type { FinanceState, TransferSuggestion } from "../shared/types";
 import { formatMoney } from "../shared/money";
 import { Modal } from "./components";

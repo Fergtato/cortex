@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { DateInput, Button, Icon, Toggle } from "@cortex/ui";
+import { DateInput, Button, Icon, Toggle } from "hexium";
 import { useDialog } from "@cortex/core";
 import { describeRule, formatRule, parseRule, weekOfMonth, DAY_NAMES, ORD, type Rule } from "../shared/rrule";
 import { addDaysW, addMinutes, isDate, minutesBetween } from "../shared/time";

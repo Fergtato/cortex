@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { newId, PageFrame, pickImage, StoredImg, useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Icon, Input } from "@cortex/ui";
+import { Badge, Button, Icon, Input } from "hexium";
 import { CATEGORIES, EQUIPMENT, EXERCISE_CREDIT, LEVELS, MUSCLES, REGIONS, formatWeight, titleCase, type Exercise, type Workout } from "../shared/types";
 import { Chip, dayLabel, Empty, ExerciseThumb, Field, Figures, Modal, PhotoFade, SectionHead, Select } from "./components";
 import { BASE, today, useExercise, useExercises, usePrefs, useWorkouts, useWrite } from "./data";

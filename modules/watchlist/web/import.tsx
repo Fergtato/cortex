@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, useRouter } from "@cortex/core";
-import { Badge, Button, Checkbox, Grid, Input, Panel } from "@cortex/ui";
+import { Badge, Button, Checkbox, Grid, Input, Panel } from "hexium";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ImportResult, PlexTask } from "../shared/integrations";
 import { BASE } from "./components";

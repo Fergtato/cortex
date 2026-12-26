@@ -1,7 +1,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, boolConf, oneOf, SettingRow, SettingSegmented, SettingSelect, SettingText, SettingToggle, strConf, useFitCount, useWidgetSize, useWidgetTitle, WidgetEmpty, WidgetHeader, type WidgetProps } from "@cortex/core";
-import { DateInput, dateLocale, Icon } from "@cortex/ui";
+import { DateInput, dateLocale, Icon } from "hexium";
 import { allZones, cityOf, is12, localZone, offsetLabel, offsetMinutes, timeParts, useNow, zoned, type ClockFormat } from "./time";
 
 /* --------------------------------------------------------------- clock */

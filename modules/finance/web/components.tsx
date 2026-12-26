@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useDialog } from "@cortex/core";
-import { dateLocale, Button, Icon, Modal as UiModal } from "@cortex/ui";
+import { dateLocale, Button, Icon, Modal as UiModal } from "hexium";
 import type { Account, Category, FinanceState, Transaction } from "../shared/types";
 import { currencyDigits, formatMoney, parseMoney } from "../shared/money";
 import { financeApi, useFinanceMutation } from "./data";
@@ -254,7 +254,7 @@ export function TransactionTable({
   );
 }
 
-export { BarChart, type Bar } from "@cortex/ui";
+export { BarChart, type Bar } from "hexium";
 
 /* --------------------------------------------------------- Category bars */
 

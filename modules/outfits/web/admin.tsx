@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { PageFrame, useRouter } from "@cortex/core";
-import { BarChart, Button, EmptyState, Grid, Input, Panel, RankedBars, Stat, Toggle, dateLocale } from "@cortex/ui";
+import { BarChart, Button, EmptyState, Grid, Input, Panel, RankedBars, Stat, Toggle, dateLocale } from "hexium";
 import { ARCHIVE_REASONS, CATEGORIES, COLOURS, LAUNDRY, daysBetween, type Item } from "../shared/types";
 import { BASE, ItemTile, Swatch } from "./components";
 import { dayLabel, formatPrice, today, useCloset, useOutfitActions, usePrefs } from "./data";

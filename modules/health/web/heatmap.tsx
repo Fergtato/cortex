@@ -1,5 +1,5 @@
 import { addDays, WEEKDAYS_LETTER, WEEKDAYS_SHORT, weekday, weekStartOf } from "../shared/types";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 
 /*
  * Activity heatmap: one column per week, one row per weekday, the cell's

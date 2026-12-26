@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { PageFrame, useRouter, type Crumb, type ModuleViewProps } from "@cortex/core";
-import { Button, Icon, Input, Segmented, Sidebar } from "@cortex/ui";
-import "./music.css";
+import { Button, Icon, Input, Segmented, Sidebar } from "hexium";
+import "hexium/media.css";
 import { AlbumCard, AlbumRow, ArtistCard, ArtistRow, artistPath, Blank, Cover, Row, TrackList } from "./cards";
 import { BASE, fans, useCharts, useGenre, useGenres, useLibrary, useLibraryIndex, useMusicActions, useMusicState, useSearch } from "./data";
 import { NowPlaying, play } from "./player";

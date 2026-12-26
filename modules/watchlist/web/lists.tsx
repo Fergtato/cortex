@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDialog, useRouter } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 import type { CustomList, CustomListItem } from "../shared/types";
 import { BASE, customListPath, entryToMedia, MediaGrid, Popover, Poster } from "./components";
 import { libApi, useLibMutation, useLibrary, usePrefs } from "./data";

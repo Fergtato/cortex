@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import type { Video } from "../shared/types";
 import { ago } from "./format";
 

@@ -1,5 +1,5 @@
 import { PageFrame, useSettings } from "@cortex/core";
-import { Grid, Panel, Toggle } from "@cortex/ui";
+import { Grid, Panel, Toggle } from "hexium";
 import { DEFAULT_HIDDEN, TODAY_SOURCES } from "../shared/types";
 import { useTodayPrefs } from "./data";
 

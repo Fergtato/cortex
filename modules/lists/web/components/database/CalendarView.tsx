@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Database, DatabaseRow, DatabaseView } from "../../types";
 import type { Store } from "../../store";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 
 interface Props {
   db: Database;

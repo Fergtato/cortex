@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDialog, useRouter, uses12Hour } from "@cortex/core";
-import { Badge, Button, Checkbox, dateLocale, Grid, Icon, Input, Panel, Toggle } from "@cortex/ui";
+import { Badge, Button, Checkbox, dateLocale, Grid, Icon, Input, Panel, Toggle } from "hexium";
 import "./bookmarks.css";
 import type { PinterestBoard, PinterestState } from "../shared/types";
 import { ago } from "./components";

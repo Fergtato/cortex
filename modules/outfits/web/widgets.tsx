@@ -1,5 +1,5 @@
 import { useRouter, useWidgetChrome, WidgetEmpty, WidgetHeader, WidgetSkeleton, type WidgetProps } from "@cortex/core";
-import { Button } from "@cortex/ui";
+import { Button } from "hexium";
 import "./outfits.css";
 import { BASE, OutfitPicture } from "./components";
 import { dayPhrase, today, useCloset, useOutfitActions } from "./data";

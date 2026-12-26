@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "@cortex/core";
-import { Button, Input, Modal, Segmented, Toggle } from "@cortex/ui";
+import { Button, Input, Modal, Segmented, Toggle } from "hexium";
 import { browserZone, EXPIRIES, RATES, useRefreshTokens, type Scopes, type TokenInfo, type TokensState } from "./data";
 
 /* The new token modal, and the pieces TokenPage reuses: the permission grid and copy field. */

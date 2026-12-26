@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatClock, PageFrame, StoredImg, useDialog, useRouter } from "@cortex/core";
-import { dateLocale, Button, Checkbox, Icon, Segmented } from "@cortex/ui";
+import { dateLocale, Button, Checkbox, Icon, Segmented } from "hexium";
 import { formatIngredientAmount, formatMinutes, schedule, totalMinutes, type Recipe, type ScheduledStep } from "../shared/types";
 import { hasPhoto, Hero } from "./hero";
 import { FavButton } from "./components";

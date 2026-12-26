@@ -1,5 +1,5 @@
 import type { AgendaItem } from "@cortex/core/server";
-import { dateLocale } from "@cortex/ui/dates";
+import { dateLocale } from "hexium/dates";
 
 /* Today's pure pieces: wording and the untick rule. */
 

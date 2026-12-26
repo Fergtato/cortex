@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { CellValue, DatabaseRow, PropertyDef } from "../../types";
 import type { Store } from "../../store";
 import { ImagePicker } from "../ImagePicker";
-import { DateInput, Icon } from "@cortex/ui";
+import { DateInput, Icon } from "hexium";
 import { computedCellValue, formatComputed } from "../../lib/formula";
 import { SelectCell } from "./SelectCell";
 import { StoredImg } from "@cortex/core";

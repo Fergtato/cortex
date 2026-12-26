@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { api, useRouter } from "@cortex/core";
-import { Button, Icon, Kbd, Segmented } from "@cortex/ui";
+import { Button, Icon, Kbd, Segmented } from "hexium";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { STATUS_LABELS, type MediaDetails, type MediaSummary, type TrackStatus } from "../shared/types";
 import { StreamBadge } from "./availability";

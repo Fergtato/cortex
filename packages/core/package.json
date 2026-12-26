@@ -12,7 +12,6 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@cortex/ui": "*",
     "@tanstack/react-query": "5.105.0",
     "zod": "4.6.7"
   },

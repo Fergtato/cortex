@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 import { useRouter } from "@cortex/core";
-import { Button, Icon, Segmented } from "@cortex/ui";
+import { Button, Icon, Segmented } from "hexium";
 import { share, type LibraryArtist } from "../shared/types";
 import { Blank, Cover, Progress, artistPath } from "./cards";
 import { BASE, bytes, errorText, useLibrary, useMusicActions, useMusicState } from "./data";

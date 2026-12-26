@@ -1,5 +1,5 @@
 import { PageFrame, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, Sidebar } from "@cortex/ui";
+import { Button, Sidebar } from "hexium";
 import "./health.css";
 import { BASE, today, useAppointments, useMeds, useWorkouts } from "./data";
 import { Overview } from "./overview";

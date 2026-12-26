@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from "react";
 import { formatHour, useDialog, useRouter, type AgendaItem } from "@cortex/core";
-import { Icon, cx, usePhone, type IconName } from "@cortex/ui";
+import { Icon, cx, usePhone, type IconName } from "hexium";
 import { addDaysW, addMinutes, minutesBetween, wallMs } from "../shared/time";
 import { CALENDAR_SOURCES, type Calendar, type EditScope } from "../shared/types";
 import { useCalendarActions, usePrefs } from "./api";

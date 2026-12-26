@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageFrame, useRouter } from "@cortex/core";
-import { Button, Segmented } from "@cortex/ui";
+import { Button, Segmented } from "hexium";
 import { clockTime } from "../shared/types";
 import { Field, NumberInput, Ring } from "./components";
 import { BASE, usePrefs } from "./data";

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { SettingNumber, SettingSegmented, SettingsSection, SettingText, SettingToggle, useWidgetDefs, WidgetSkeleton, type DashboardHandle, type WidgetFrameConfig } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 import { SELECT_COLORS } from "@cortex/icons/colors";
 import type { Dashboard, Widget } from "../types";
 import { categoryOf } from "../available";

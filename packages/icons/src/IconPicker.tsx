@@ -1,5 +1,5 @@
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Button, Icon as UiIcon, Modal, cx } from "@cortex/ui";
+import { Button, Icon as UiIcon, Modal, cx } from "hexium";
 import { SELECT_COLORS, type SelectColor } from "./colors";
 import { ICON_CATEGORIES, categoriesOf, humanize, searchIcons } from "./categories";
 import "./icons.css";

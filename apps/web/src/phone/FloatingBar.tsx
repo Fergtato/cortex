@@ -1,5 +1,4 @@
-import { Icon } from "@cortex/ui";
-import "./phone.css";
+import { Icon } from "hexium";
 
 interface Props {
   /** Today's address, or null when Lists is off. */
@@ -23,7 +22,7 @@ interface Props {
  * The phone's floating bar: the app's sidebar button on the left, Today,
  * Search and Apps in one rounded bar, and Capture as its own accent button
  * on the right. It steps aside while the
- * keyboard or a sheet is open (phone.css).
+ * keyboard or a sheet is open (Hexium's shell.css).
  */
 export function FloatingBar({ today, onToday, capture, captureCount, onCapture, sidebar, sidebarOpen, onSidebar, drawerOpen, navigate, onSearch, onApps }: Props) {
   return (

@@ -1,6 +1,6 @@
 import type { Database, DatabaseRow, PropertyDef } from "../../types";
 import type { Store } from "../../store";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 
 interface Props {
   db: Database;

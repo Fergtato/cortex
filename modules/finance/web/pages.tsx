@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PageFrame, useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Grid, Input, Meter, Panel, Segmented, Stat } from "@cortex/ui";
+import { Badge, Button, Grid, Input, Meter, Panel, Segmented, Stat } from "hexium";
 import { ACCOUNT_TYPE_LABELS, type Category, type FinanceState, type Transaction } from "../shared/types";
 import { currentMonth, formatMoney, monthLabel, shiftMonth } from "../shared/money";
 import { AccountSelect, Amount, CategorySelect, MoneyInput, TransactionTable } from "./components";

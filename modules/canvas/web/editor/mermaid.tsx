@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import mermaid from "mermaid";
 import { newId, useAiStatus } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 import type { Color, Edge, Item, ShapeKind } from "../../shared/types";
 import { canvasApi } from "../data";
 import { facingSide, type Box } from "./geometry";

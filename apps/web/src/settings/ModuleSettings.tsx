@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PageFrame, useSettings } from "@cortex/core";
-import { Badge, Button, Grid, Icon, Panel, Toggle } from "@cortex/ui";
+import { Badge, Button, Grid, Icon, Panel, Toggle } from "hexium";
 import { HOME_ID, orderModules } from "../modules";
 
 export function ModuleSettings() {

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { storedSrc } from "@cortex/core";
 import { LazyIcon } from "@cortex/icons/lazy";
 import { SELECT_COLORS, type SelectColor } from "@cortex/icons/colors";
-import { dateLocale, Icon, type IconName } from "@cortex/ui";
+import { dateLocale, Icon, type IconName } from "hexium";
 import { KIND_LABELS, normTag, type Category, type Kind } from "../shared/types";
 
 /* Small pieces shared by the Bookmarks views: kind icons, popovers, menus, the tag and collection pickers. */

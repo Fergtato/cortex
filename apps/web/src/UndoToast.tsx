@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { restoreFromTrash, useRouter, type TrashedDetail } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 
 /*
  * "Moved to trash · Undo" after any delete the server kept (see core trash).

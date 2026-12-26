@@ -1,5 +1,5 @@
 import { newId, useWidgetDefs } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 import type { Dashboard, Widget } from "../types";
 import { useAvailableDefs } from "../available";
 import { TEMPLATES, type DashTemplate } from "../templates";

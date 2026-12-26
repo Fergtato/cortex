@@ -7,7 +7,7 @@ import { uses12Hour, buildBackupFile,
   useDialog,
   type CortexModule,
   type SupabaseSource, } from "@cortex/core";
-import { dateLocale, Badge, Button, Grid, Input, Meter, Panel, Segmented } from "@cortex/ui";
+import { dateLocale, Badge, Button, Grid, Input, Meter, Panel, Segmented } from "hexium";
 import { MODULES } from "../modules";
 
 const BACKUP_MODULES = MODULES.filter((m): m is CortexModule & { backup: NonNullable<CortexModule["backup"]> } => !!m.backup);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@cortex/core";
-import { Input, Segmented } from "@cortex/ui";
+import { Input, Segmented } from "hexium";
 import { MOVIE_TO_TV, type Genre, type MediaType } from "../shared/types";
 import { BASE, MediaGrid } from "./components";
 import { discoverPath, listPath, searchPath, useDebounced, useGenres, useInfinite, type DiscoverFilters } from "./data";

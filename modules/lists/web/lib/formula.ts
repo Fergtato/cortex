@@ -1,5 +1,5 @@
 import type { CellValue, Database, DatabaseRow, PropertyDef } from "../types";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 import { uses12Hour } from "@cortex/core";
 
 /**

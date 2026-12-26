@@ -20,7 +20,7 @@ import {
   WidgetStat,
   type WidgetProps,
 } from "@cortex/core";
-import { dateLocale, BarChart, Button } from "@cortex/ui";
+import { dateLocale, BarChart, Button } from "hexium";
 import "./finance.css";
 import "./widgets.css";
 import { convertMinor, currentMonth, formatMoney, monthLabel, shiftMonth } from "../shared/money";

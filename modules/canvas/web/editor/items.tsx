@@ -1,7 +1,7 @@
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { storedSrc } from "@cortex/core";
 import { LazyIcon } from "@cortex/icons/lazy";
-import { Icon, type IconName } from "@cortex/ui";
+import { Icon, type IconName } from "hexium";
 import type { Item, ItemKind, ShapeKind } from "../../shared/types";
 import { css, edgeOf, onColor, shapePath, smoothPath, textCss, tint, type Pt } from "./geometry";
 

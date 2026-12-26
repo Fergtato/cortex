@@ -5,7 +5,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tip
 import Suggestion from "@tiptap/suggestion";
 import { suggestMenu } from "./suggestMenu";
 import { useRouter } from "@cortex/core";
-import { Icon as UiIcon, ICON_NAMES, type IconName } from "@cortex/ui";
+import { Icon as UiIcon, ICON_NAMES, type IconName } from "hexium";
 import { useNav, useStoreContext } from "../../context";
 import { Icon, isIconName } from "../Icon";
 

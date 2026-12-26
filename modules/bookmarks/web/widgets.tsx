@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { storedSrc, strConf, useRouter, type WidgetProps } from "@cortex/core";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import "./bookmarks.css";
 import type { Bookmark } from "../shared/types";
 import { CatIcon, Favicon, KIND_ICON, treeOf } from "./components";

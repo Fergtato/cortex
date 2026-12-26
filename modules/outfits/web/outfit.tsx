@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useDialog, useRouter } from "@cortex/core";
-import { Button, EmptyState, Icon, Input, Menu, MenuItem, MenuSeparator } from "@cortex/ui";
+import { Button, EmptyState, Icon, Input, Menu, MenuItem, MenuSeparator } from "hexium";
 import { blankOutfit, SEASONS, SUGGESTED_TAGS, type Item, type OutfitData } from "../shared/types";
 import { BASE, FavButton, ItemPicker, ItemTile, OutfitPicture, PhotoField, SeasonChips, TagInput } from "./components";
 import { dayLabel, dayPhrase, today, useCloset, useOutfitActions } from "./data";

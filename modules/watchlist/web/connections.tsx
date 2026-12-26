@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Grid, Input, Panel, Segmented, Toggle } from "@cortex/ui";
+import { Badge, Button, Grid, Input, Panel, Segmented, Toggle } from "hexium";
 import { JELLYFIN_INTERVALS, type IntegrationsState, type JellyfinInfo, type SeerrInfo } from "../shared/integrations";
 import { useConfig } from "./data";
 import { TmdbKeyForm } from "./tmdbkey";

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { newId, PageFrame, useWidgetDefs, type DashboardHandle, type WidgetInstance } from "@cortex/core";
-import { Button } from "@cortex/ui";
+import { Button } from "hexium";
 import type { Dashboard, Widget } from "../types";
 import type { DashStore } from "../store";
 import { clampSize, collides, inside, MAX_ROWS, placeAt, placeNew } from "../layout";

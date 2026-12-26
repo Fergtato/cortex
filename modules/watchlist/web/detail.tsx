@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useDialog, useRouter } from "@cortex/core";
-import { dateLocale, Badge, Button, Icon, Meter, Segmented } from "@cortex/ui";
+import { dateLocale, Badge, Button, Icon, Meter, Segmented } from "hexium";
 import { REGIONS, STATUS_LABELS, type Episode, type MediaDetails, type MediaType, type Provider, type SeasonSummary, type TrackStatus, type Video } from "../shared/types";
 import { StreamBadge } from "./availability";
 import { collectionPath, genrePath, keywordPath, MediaRow, personPath, Poster, ProviderLogos, QuickAddMenu, regionalDates, useGridColumns, useImg, year } from "./components";

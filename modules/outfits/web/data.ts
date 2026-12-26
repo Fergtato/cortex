@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, useModulePrefs, useOnRestored, useSettings } from "@cortex/core";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 import { wearStats, type Item, type ItemData, type Laundry, type Outfit, type OutfitData, type Plan, type Trip, type Wardrobe, type Wear } from "../shared/types";
 
 /*

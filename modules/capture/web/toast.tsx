@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 
 /* "Saved to inbox" / "Added to Groceries · Open", the shell's toast look. */
 

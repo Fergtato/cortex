@@ -14,7 +14,8 @@
     "build": "npm run typecheck && npm run build -w @cortex/web && npm run build -w @cortex/server",
     "start": "npm run start -w @cortex/server",
     "phone:seed": "node scripts/phone-seed.mjs",
-    "phone:audit": "node scripts/phone-audit.mjs"
+    "phone:audit": "node scripts/phone-audit.mjs",
+    "hexium": "hexium"
   },
   "devDependencies": {
     "concurrently": "10.0.6",
@@ -22,5 +23,8 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "hexium": "file:vendor/hexium-1.0.0.tgz"
   }
 }

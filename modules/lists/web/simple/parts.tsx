@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import { newId } from "@cortex/core";
 import { quickAdd, type QuickToken } from "../../shared/quickadd";
 import { describeDay, describeRepeat, type Label, type ListItem, type Priority } from "../../shared/types";

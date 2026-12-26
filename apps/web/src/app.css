@@ -1,46 +1,10 @@
-/* App-level styles for the shell, auth screens and Settings. Components and
-   tokens live in @cortex/ui; everything here uses only its CSS variables. */
+/* App-level styles for Settings. Components, tokens, the shell and sign-in
+   come from Hexium; everything here uses only its CSS variables. */
 
-/* ---------- Shell ---------- */
-.cx-main { position: relative; }
-/* The sidebar toggle sits at the start of every page's topbar. Wide screens
-   hide the sidebar outright (remembered); narrow ones open it as an overlay. */
-.shell-sidebar-toggle {
-  display: inline-flex; position: absolute; z-index: 2;
-  top: calc((var(--header-h) - var(--control-h-sm)) / 2); left: var(--space-3);
-}
-.shell-sidebar-toggle ~ .cx-top { padding-left: calc(var(--space-3) + var(--control-h-sm) + var(--space-2)); }
-.shell-empty { display: grid; place-items: center; }
+.cx-logo { display: block; fill: var(--ink-100); }
+
 /* Settings reads as one centred column, like a preferences window. */
 .cx-shell[data-app="settings"] .cx-canvas > * { max-width: 1040px; margin-inline: auto; }
-
-/* ---------- Auth ---------- */
-.auth-screen {
-  min-height: 100%; display: grid; place-items: center; padding: var(--space-4);
-  background:
-    radial-gradient(60% 50% at 50% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
-    radial-gradient(var(--line-100) 1px, transparent 1.2px) 0 0 / 16px 16px,
-    var(--bg-200);
-}
-.auth-card {
-  width: min(400px, 100%); border-radius: var(--radius-lg); border-color: var(--line-200);
-  animation: cx-scale-in var(--dur-3) var(--ease-out) both;
-}
-.auth-card .cx-panel__body { padding: var(--space-6) var(--space-5) var(--space-5); }
-.auth-brand { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); }
-.auth-brand .cx-rail__mark { margin: 0; width: 32px; height: 32px; }
-.auth-brand__name { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-.auth-card .cx-page-head { margin-bottom: var(--space-5); }
-.auth-card .cx-page-head h1 { font-size: 22px; line-height: 28px; }
-.auth-form { display: flex; flex-direction: column; gap: var(--space-4); }
-.auth-form .cx-input { height: 38px; }
-.auth-submit { height: 38px; margin-top: var(--space-1); }
-.auth-form .cx-btn--ghost { margin-top: calc(var(--space-2) * -1); }
-.auth-error {
-  margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm);
-  background: var(--negative-soft); color: var(--negative); font: var(--text-body-sm);
-}
-.auth-note { margin: 0; color: var(--ink-300); font: var(--text-body-sm); text-align: center; }
 
 /* ---------- Settings ---------- */
 .settings-stack { display: flex; flex-direction: column; gap: var(--space-3); align-items: stretch; }

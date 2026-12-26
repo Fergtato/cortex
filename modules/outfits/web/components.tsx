@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { storedSrc, storeImageFile } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 import { CATEGORIES, COLOURS, LAUNDRY, SEASONS, type CategoryId, type ColourId, type Item, type Outfit, type Season, type WearStats } from "../shared/types";
 
 export const BASE = "/outfits";

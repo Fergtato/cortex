@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, PageFrame, useRouter, type WidgetProps } from "@cortex/core";
-import { dateLocale, Badge, Button, Grid, Panel, Stat } from "@cortex/ui";
+import { dateLocale, Badge, Button, Grid, Panel, Stat } from "hexium";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import "./finance.css";
 import { convertMinor, formatMoney } from "../shared/money";

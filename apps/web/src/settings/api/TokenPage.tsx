@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, formatClock, PageFrame, useDialog, useRouter } from "@cortex/core";
-import { Badge, BarChart, Button, dateLocale, Grid, Input, Panel, Skeleton, Stat, Toggle } from "@cortex/ui";
+import { Badge, BarChart, Button, dateLocale, Grid, Input, Panel, Skeleton, Stat, Toggle } from "hexium";
 import { ago, EXPIRIES, patchToken, RATES, statusOf, useRefreshTokens, useUsage, type ActivityRow, type Scopes, type TokensState } from "./data";
 import { ScopeGrid } from "./NewToken";
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useRouter } from "@cortex/core";
-import { dateLocale, Button, Icon } from "@cortex/ui";
+import { dateLocale, Button, Icon } from "hexium";
 import type { PlanEntry } from "../shared/types";
 import { Hero } from "./hero";
 import { useSendToList } from "./shopping";

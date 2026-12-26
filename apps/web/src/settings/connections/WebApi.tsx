@@ -9,7 +9,7 @@ import {
   type ApiConnection,
   type ConnectionAuth,
 } from "@cortex/core";
-import { Badge, Button, EmptyState, Grid, Input, Panel, Segmented } from "@cortex/ui";
+import { Badge, Button, EmptyState, Grid, Input, Panel, Segmented } from "hexium";
 
 /** Presets only prefill the form; every connection has the same generic shape. */
 const PRESETS: { key: string; label: string; name: string; baseUrl: string; auth: ConnectionAuth; authKey: string }[] = [

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { dateLocale, Button, Icon, type IconName } from "@cortex/ui";
+import { dateLocale, Button, Icon, type IconName } from "hexium";
 import { WEEKDAYS_LETTER, WEEKDAYS_SHORT, type Exercise } from "../shared/types";
 import { exercisePhoto } from "./data";
 

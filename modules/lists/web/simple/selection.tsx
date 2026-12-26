@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, useDialog } from "@cortex/core";
-import { Button, Icon, type IconName } from "@cortex/ui";
+import { Button, Icon, type IconName } from "hexium";
 import { useQueryClient } from "@tanstack/react-query";
 import { SELECT_COLORS } from "@cortex/icons/colors";
 import type { z } from "zod";

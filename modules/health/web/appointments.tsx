@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { formatClock, PageFrame, useDialog, useRouter } from "@cortex/core";
-import { DateInput, dateLocale, Badge, Button, Icon, Input } from "@cortex/ui";
+import { DateInput, dateLocale, Badge, Button, Icon, Input } from "hexium";
 import type { Appointment, Doctor } from "../shared/types";
 import { dayLabel, Empty, Field, Modal, NumberInput, SectionHead, Select } from "./components";
 import { BASE, today, useAppointments, useDoctors, useWrite } from "./data";

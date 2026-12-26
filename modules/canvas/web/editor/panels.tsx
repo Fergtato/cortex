@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { storedSrc } from "@cortex/core";
-import { Icon, type IconName } from "@cortex/ui";
+import { Icon, type IconName } from "hexium";
 import { COLORS, FONTS, HEX_RE, SHAPES, STANDARD_COLORS, type Align, type Color, type Edge, type Fill, type Font, type Item, type ShapeKind, type TextStyle, type ThemeColor } from "../../shared/types";
 import { css, FONT_LABEL, shapePath, type Viewport } from "./geometry";
 import type { Tool } from "./Stage";

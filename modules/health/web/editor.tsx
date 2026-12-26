@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { newId, PageFrame, useDialog, useRouter } from "@cortex/core";
-import { Button, Icon, Segmented } from "@cortex/ui";
+import { Button, Icon, Segmented } from "hexium";
 import { estimateSeconds } from "../shared/plan";
 import { formatDuration, fromDisplayWeight, INTERVAL_STYLES, toDisplayWeight, type Block, type CircuitBlock, type Exercise, type IntervalBlock, type IntervalStyle, type SetsBlock, type Target, type Workout, type WorkItem } from "../shared/types";
 import { ExerciseThumb, Field, NumberInput, WeekdayPicker } from "./components";

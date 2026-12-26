@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { PageFrame, useRouter } from "@cortex/core";
-import { dateLocale, BarChart, Button, Checkbox, Icon, Input, Segmented } from "@cortex/ui";
+import { dateLocale, BarChart, Button, Checkbox, Icon, Input, Segmented } from "hexium";
 import { addDays, entryTotals, MEALS, type FoodHit, type MealEntry, type MealId } from "../shared/types";
 import { dayLabel, Field, formatKcal, Modal, NumberInput, Ring, SectionHead } from "./components";
 import { BASE, today, useFoods, useFoodSearch, useMeals, useMealTotals, usePrefs, useRecentFoods, useWrite } from "./data";

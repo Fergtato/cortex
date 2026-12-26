@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useProjectGroups, ProjectGroupHead, uses12Hour, PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
-import { dateLocale, Button, InlineRename, Sidebar } from "@cortex/ui";
+import { dateLocale, Button, InlineRename, Sidebar } from "hexium";
 import "./notes.css";
 import "./editor.css";
 import { useStoreContext } from "./context";

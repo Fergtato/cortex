@@ -1,5 +1,5 @@
 import { useFitRows, useRouter, useWidgetChrome, WidgetEmpty, WidgetHeader, WidgetSkeleton, type WidgetProps } from "@cortex/core";
-import { Button } from "@cortex/ui";
+import { Button } from "hexium";
 import "./projects.css";
 import { BASE, dueText, useProjects } from "./data";
 import { colourVar, StageTrack } from "./parts";

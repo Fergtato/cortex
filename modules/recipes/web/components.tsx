@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, pickImage, useRouter } from "@cortex/core";
-import { Button, Icon, Input, Modal as UiModal } from "@cortex/ui";
+import { Button, Icon, Input, Modal as UiModal } from "hexium";
 import { formatMinutes, searchText, totalMinutes, type Recipe } from "../shared/types";
 import { dishWords, hasPhoto, Hero } from "./hero";
 

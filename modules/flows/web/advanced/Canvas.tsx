@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, Icon, type IconName } from "@cortex/ui";
+import { Button, Icon, type IconName } from "hexium";
 import { hasInput, nodeId, portsOf, type FlowEdge, type FlowGraph, type FlowNode, type NodeKind, type StepLog } from "../../shared/types";
 import type { Catalog } from "../data";
 import { KeyValues, ResultBadge } from "../editor";

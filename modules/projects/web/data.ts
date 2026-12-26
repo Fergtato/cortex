@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, useOnRestored, useRouter } from "@cortex/core";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 import { STAGES, type Category, type Project, type ProjectData, type ProjectsState, type Stage } from "../shared/types";
 
 /*

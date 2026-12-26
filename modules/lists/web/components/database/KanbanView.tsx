@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import type {
   Database,
   DatabaseRow,

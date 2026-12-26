@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { boolConf, numConf, oneOf, pickImage, storedSrc, uploadFile, SettingNumber, SettingRow, SettingSegmented, SettingText, SettingToggle, StoredImg, strConf, useWidgetChrome, useWidgetTitle, WidgetEmpty, WidgetHeader, type WidgetProps } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 import { SELECT_COLORS, type SelectColor } from "@cortex/icons/colors";
 import { useFitText } from "./fit";
 

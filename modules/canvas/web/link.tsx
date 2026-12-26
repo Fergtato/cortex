@@ -1,5 +1,5 @@
 import { useRouter, type EmbedProps } from "@cortex/core";
-import { Button, dateLocale } from "@cortex/ui";
+import { Button, dateLocale } from "hexium";
 import "./canvas.css";
 import { boardPath, useBoards } from "./data";
 import { Thumb } from "./thumb";

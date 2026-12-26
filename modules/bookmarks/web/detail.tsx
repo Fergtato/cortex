@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { storedSrc, useDialog, useRouter } from "@cortex/core";
-import { Button, Icon, Segmented } from "@cortex/ui";
+import { Button, Icon, Segmented } from "hexium";
 import { copyModes, KIND_LABELS, KINDS, vimeoId, youtubeId, type Bookmark, type CopyMode, type Kind, type Status } from "../shared/types";
 import { ago, bytes, CollectionChips, Favicon, KIND_ICON, longDate, MenuButton, Modal, Popover, TagInput } from "./components";
 import { BASE, useActions, useCapabilities, useIndex } from "./data";

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Icon, type IconName } from "@cortex/ui";
+import { Icon, type IconName } from "hexium";
 import { Popover } from "../Popover";
 import {
   VIEW_TYPES,

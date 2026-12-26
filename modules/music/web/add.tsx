@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Icon, Modal, Toggle } from "@cortex/ui";
+import { Button, Icon, Modal, Toggle } from "hexium";
 import { MONITOR_OPTIONS, normName, type LidarrAlbum, type MonitorOption, type ReleaseGroup } from "../shared/types";
 import { errorText, useLidarrOptions, useMusicActions, useMusicState, useReleaseGroups, year } from "./data";
 

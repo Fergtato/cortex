@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Icon, Modal, type IconName } from "@cortex/ui";
+import { Icon, Modal, type IconName } from "hexium";
 import { filterApps } from "./apps";
 
 export interface DrawerApp {

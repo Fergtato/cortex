@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 import { share, type AlbumSummary, type ArtistSummary, type LibraryArtist, type Track } from "../shared/types";
 import { BASE, duration, fans, TYPE_LABEL, useLibraryIndex, year } from "./data";
 import { PlayButton } from "./player";

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PageFrame, useRouter, uses12Hour } from "@cortex/core";
-import { Badge, Button, Checkbox, dateLocale, Grid, Icon, Panel, Segmented, Toggle } from "@cortex/ui";
+import { Badge, Button, Checkbox, dateLocale, Grid, Icon, Panel, Segmented, Toggle } from "hexium";
 import "./bookmarks.css";
 import { DOWNLOAD_PACES, type DownloadPace } from "../shared/types";
 import { bytes, CatIcon, treeOf } from "./components";

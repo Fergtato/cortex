@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useRouter, type ModuleViewProps } from "@cortex/core";
-import { Sidebar } from "@cortex/ui";
+import { Sidebar } from "hexium";
 import "./projects.css";
 import { STAGES } from "../shared/types";
 import { BASE, isOverdue, useProjects } from "./data";

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { PageFrame, ProjectGroupHead, useDialog, useProjectGroups, useRouter, type ModuleViewProps } from "@cortex/core";
-import { dateLocale, Button, Icon, Input, Sidebar } from "@cortex/ui";
+import { dateLocale, Button, Icon, Input, Sidebar } from "hexium";
 import "./canvas.css";
 import type { BoardSummary } from "../shared/types";
 import { BASE, boardPath, canvasApi, useBoards, useBoardsMutation } from "./data";

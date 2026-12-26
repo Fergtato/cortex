@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, PageFrame, restoreFromTrash, useDialog } from "@cortex/core";
-import { Button, EmptyState, Grid, Panel, Skeleton } from "@cortex/ui";
+import { Button, EmptyState, Grid, Panel, Skeleton } from "hexium";
 import { MODULES } from "../modules";
 
 /* Settings → Trash: everything deleted in the last 30 days, to restore or delete for good. */

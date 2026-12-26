@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button } from "@cortex/ui";
+import { Button } from "hexium";
 import { PageFrame, useDialog, useRouter } from "@cortex/core";
 import { SELECT_COLORS } from "@cortex/icons/colors";
 import { longDay, PRIORITY_NAMES, SMART_VIEWS, type Label, type ListItem, type Priority, type SmartView } from "../../shared/types";

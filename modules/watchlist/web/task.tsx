@@ -1,4 +1,4 @@
-import { Meter } from "@cortex/ui";
+import { Meter } from "hexium";
 import type { TaskProgress } from "../shared/integrations";
 import "./integrations.css";
 

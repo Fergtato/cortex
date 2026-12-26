@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, readRecent, splitPath, useRouter, type CortexModule, type SearchHit } from "@cortex/core";
-import { Icon, useLayer, type IconName } from "@cortex/ui";
+import { Icon, useLayer, type IconName } from "hexium";
 import "./search.css";
 
 /*

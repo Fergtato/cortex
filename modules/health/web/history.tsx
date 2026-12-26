@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { uses12Hour, PageFrame, useDialog, useRouter } from "@cortex/core";
-import { DateInput, dateLocale, Badge, Button, Icon, Input } from "@cortex/ui";
+import { DateInput, dateLocale, Badge, Button, Icon, Input } from "hexium";
 import { ACTIVITY_TYPES, clockTime, formatDuration, formatVolume, formatWeight, type Session, type SessionSummary } from "../shared/types";
 import { dayLabel, Empty, ExerciseThumb, Field, Figures, Modal, NumberInput, Select } from "./components";
 import { BASE, today, useExercises, usePrefs, useSession, useSessions, useWrite } from "./data";

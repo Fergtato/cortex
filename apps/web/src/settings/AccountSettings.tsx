@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PageFrame, signOutChecks, useDialog } from "@cortex/core";
-import { Button, Grid, Input, Panel } from "@cortex/ui";
+import { Button, Grid, Input, Panel } from "hexium";
 import { authClient } from "../auth";
 import { useIsDemo } from "../AuthGate";
 import { TwoFactorPanel } from "./TwoFactorPanel";

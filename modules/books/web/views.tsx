@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PageFrame, useDialog, useRouter, type Crumb, type ModuleViewProps } from "@cortex/core";
-import { DateInput, Badge, Button, Grid, Icon, Input, Panel, Segmented, Sidebar, Stat } from "@cortex/ui";
+import { DateInput, Badge, Button, Grid, Icon, Input, Panel, Segmented, Sidebar, Stat } from "hexium";
 import "./books.css";
 import { coverUrl, readShare, STATUS_LABELS, STATUSES, type BookStatus, type BookSummary, type LibraryBook } from "../shared/types";
 import { localToday, useBookActions, useDetails, useLibrary, useLibraryMap, useSearch, useTrending } from "./data";

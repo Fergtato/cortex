@@ -1,4 +1,4 @@
-import { Panel, Toggle } from "@cortex/ui";
+import { Panel, Toggle } from "hexium";
 import { LIBRARY_SORTS, type GridSize } from "../shared/types";
 import { GridSizeControl } from "./components";
 import { usePrefs } from "./data";

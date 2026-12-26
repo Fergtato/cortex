@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AI_PRESETS, api, PageFrame, useAiStatus, useDialog, type AiConnection, type AiPreset } from "@cortex/core";
-import { Badge, Button, Grid, Icon, Input, Panel, Toggle } from "@cortex/ui";
+import { Badge, Button, Grid, Icon, Input, Panel, Toggle } from "hexium";
 import { authClient } from "../auth";
 
 /*

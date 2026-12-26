@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { storedSrc } from "@cortex/core";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import { KIND_LABELS, type Bookmark, type Category } from "../shared/types";
 import { ago, CatIcon, Favicon, KIND_ICON, KindBadge } from "./components";
 
