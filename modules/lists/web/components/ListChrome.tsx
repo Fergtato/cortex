@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Icon, type IconName } from "@cortex/ui";
+import { Button, Icon, type IconName } from "hexium";
 import { Popover } from "./Popover";
 import { Icon as CatalogueIcon, IconPicker } from "@cortex/icons";
 import { useDialog, useRouter } from "@cortex/core";

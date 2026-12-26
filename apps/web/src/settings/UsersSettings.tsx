@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { uses12Hour, api, PageFrame, useDialog } from "@cortex/core";
-import { dateLocale, Badge, Button, Grid, Input, Panel, Segmented } from "@cortex/ui";
+import { dateLocale, Badge, Button, Grid, Input, Panel, Segmented } from "hexium";
 import { authClient } from "../auth";
 
 interface AdminUser {

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { Badge, Button, Input, Panel } from "@cortex/ui";
+import { Badge, Button, Input, Panel } from "hexium";
 import { authClient } from "../auth";
 
 const QrCode = lazy(() => import("./QrCode"));

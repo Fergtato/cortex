@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PageFrame, storeImageFile, StoredImg, useAction, useDialog, useEmbed, useRouter, useShared } from "@cortex/core";
-import { Button, DateField, EmptyState, Icon, Menu, MenuItem, MenuSeparator } from "@cortex/ui";
+import { Button, DateField, EmptyState, Icon, Menu, MenuItem, MenuSeparator } from "hexium";
 import { type Project } from "../shared/types";
 import { BASE, longDate, useProjectActions, useProjects, type ProjectPatch } from "./data";
 import { CategoryMenu, CategoryTag, colourVar, StageTrack, TagInput } from "./parts";

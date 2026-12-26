@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { PageFrame, useAction, type AddItemsInput, type AddItemsResult, type ModuleViewProps } from "@cortex/core";
-import { Button, EmptyState, Icon, Menu, MenuItem, Modal, Skeleton, dateLocale, usePhone } from "@cortex/ui";
+import { Button, EmptyState, Icon, Menu, MenuItem, Modal, Skeleton, dateLocale, usePhone } from "hexium";
 import type { Capture } from "../shared/types";
 import { MAX_TEXT } from "../shared/types";
 import { captureApi, KEY, useCaptures } from "./data";

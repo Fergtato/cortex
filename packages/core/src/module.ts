@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import type { IconName } from "@cortex/ui";
+import type { IconName } from "hexium";
 
 /** Props every module view receives from the shell. */
 export interface ModuleViewProps {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon as CatalogueIcon } from "@cortex/icons";
 import { api, PageFrame, ProjectGroupHead, useDialog, useProjectGroups, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, Icon, Sidebar } from "@cortex/ui";
+import { Button, Icon, Sidebar } from "hexium";
 import "./advanced.css";
 import "./lists.css";
 import { useStoreContext } from "./context";

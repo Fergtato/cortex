@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { PageFrame, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, Icon, Input, Panel, Sidebar } from "@cortex/ui";
+import { Button, Icon, Input, Panel, Sidebar } from "hexium";
 import "./recipes.css";
 import { totalMinutes, type Recipe } from "../shared/types";
 import { RecipeCard, recipeText, Shelf } from "./components";

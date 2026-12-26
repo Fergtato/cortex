@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, UserIdContext, type InstanceInfo } from "@cortex/core";
-import { Button, Checkbox, Input, LogoMark, Panel } from "@cortex/ui";
+import { LogoMark } from "@cortex/ui";
+import { Button, Checkbox, Input, Panel } from "hexium";
 import { authClient } from "./auth";
 
 /**

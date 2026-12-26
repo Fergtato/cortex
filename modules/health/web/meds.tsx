@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatClock, PageFrame, useDialog } from "@cortex/core";
-import { DateInput, dateLocale, Badge, Button, Icon, Input, Toggle } from "@cortex/ui";
+import { DateInput, dateLocale, Badge, Button, Icon, Input, Toggle } from "hexium";
 import { addDays, describeSchedule, scheduledOn, WEEKDAYS_SHORT, weekday, type DoseLog, type Medication } from "../shared/types";
 import { Empty, Field, Modal, SectionHead, WeekdayPicker } from "./components";
 import { today, useDoses, useMeds, usePrefs, useWrite } from "./data";

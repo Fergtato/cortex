@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 import { useQueryClient } from "@tanstack/react-query";
 import type { LibraryEntry, MediaType } from "../shared/types";
 import { entryToMedia, Poster, titlePath, year } from "./components";

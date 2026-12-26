@@ -1,4 +1,4 @@
-import { dateLocale } from "@cortex/ui/dates";
+import { dateLocale } from "hexium/dates";
 
 /** Number of minor-unit digits for a currency (GBP 2, JPY 0, BHD 3). */
 export function currencyDigits(currency: string): number {

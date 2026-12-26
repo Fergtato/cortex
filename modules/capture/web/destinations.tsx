@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useAction, useShared, type AddItemsInput, type AddItemsResult, type AppendToPageInput, type AppendToPageResult, type ProjectGroup, type SaveLinkInput, type SaveLinkResult, type StartListInput } from "@cortex/core";
-import type { IconName } from "@cortex/ui";
+import type { IconName } from "hexium";
 import type { Sent } from "./file";
 import { firstLink, listLines } from "./text";
 

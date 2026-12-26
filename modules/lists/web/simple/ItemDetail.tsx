@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DateInput, dateLocale, Button, Icon, Segmented } from "@cortex/ui";
+import { DateInput, dateLocale, Button, Icon, Segmented } from "hexium";
 import { SELECT_COLORS } from "@cortex/icons/colors";
 import { newId, useDialog } from "@cortex/core";
 import { describeRepeat, WEEKDAY_NAMES, type ListItem, type Priority, type Repeat } from "../../shared/types";

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, newId, PageFrame, storedSrc, storeImageFile, uploadFile, useDialog, useModulePrefs, useRouter } from "@cortex/core";
-import { Button, Icon, OverflowMenu, usePhone } from "@cortex/ui";
+import { Button, Icon, OverflowMenu, usePhone } from "hexium";
 import "./canvas.css";
 import { isAttached, type Board, type BoardData, type Edge, type Item, type ShapeKind } from "../shared/types";
 import { BASE, canvasApi, KEY, useBoard, useBoardsMutation } from "./data";

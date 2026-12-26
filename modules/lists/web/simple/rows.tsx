@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import { quickAdd } from "../../shared/quickadd";
 import type { Label, ListItem } from "../../shared/types";
 import { ItemCheck, ItemMeta, TokenChips } from "./parts";

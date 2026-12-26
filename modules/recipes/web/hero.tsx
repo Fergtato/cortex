@@ -1,5 +1,5 @@
 import { StoredImg } from "@cortex/core";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 
 /*
  * A recipe's picture: the photo if there is one, otherwise one generic

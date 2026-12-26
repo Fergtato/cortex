@@ -6,7 +6,7 @@ import { formatMinutes, totalMinutes, type Recipe } from "../shared/types";
 import { Hero } from "./hero";
 import { recipePath } from "./components";
 import { addDays, today, usePlan, useRecipeMap, useRecipes, weekStart } from "./data";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 
 /* Recipes widgets for Home dashboards: tonight's meal and the week's plan. */
 

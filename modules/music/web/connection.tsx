@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Grid, Input, Panel, Toggle } from "@cortex/ui";
+import { Badge, Button, Grid, Input, Panel, Toggle } from "hexium";
 import { MONITOR_OPTIONS, type LidarrInfo, type MonitorOption } from "../shared/types";
 import { errorText, useLibrary, useLidarrActions, useLidarrOptions, useMusicActions, useMusicState } from "./data";
-import "./music.css";
+import "hexium/media.css";
 
 /*
  * Settings → Connections → Lidarr. The key is write-only: an empty field

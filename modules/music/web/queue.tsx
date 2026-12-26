@@ -1,5 +1,5 @@
 import { useRouter } from "@cortex/core";
-import { Button } from "@cortex/ui";
+import { Button } from "hexium";
 import { Blank } from "./cards";
 import { BASE, bytes, errorText, useMusicState, useQueue } from "./data";
 import { Frame } from "./views";

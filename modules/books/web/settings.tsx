@@ -1,6 +1,6 @@
 import { useRef, type KeyboardEvent } from "react";
 import { PageFrame } from "@cortex/core";
-import { Grid, Panel } from "@cortex/ui";
+import { Grid, Panel } from "hexium";
 import "./books.css";
 import { hash, PALETTES, spineColour, usePalette, type SpinePalette } from "./palettes";
 

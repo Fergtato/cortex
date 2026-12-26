@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { useQueryClient } from "@tanstack/react-query";
 import { api, formatClock, PageFrame, useAction, useRouter, useShared, type AddItemsInput, type AddItemsResult, type ModuleViewProps, type SimpleListSummary } from "@cortex/core";
 import type { AgendaItem } from "@cortex/core/server";
-import { Button, EmptyState, Icon, Input, Menu, MenuItem, Skeleton, cx, dateLocale, usePhone } from "@cortex/ui";
+import { Button, EmptyState, Icon, Input, Menu, MenuItem, Skeleton, cx, dateLocale, usePhone } from "hexium";
 import { sortDay, sortOverdue } from "../shared/day";
 import { TODAY_SOURCES } from "../shared/types";
 import { KEY, useDay, useTodayPrefs } from "./data";

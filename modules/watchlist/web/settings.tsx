@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { api, PageFrame, useRouter } from "@cortex/core";
-import { Button, Grid, Panel, Toggle } from "@cortex/ui";
+import { Button, Grid, Panel, Toggle } from "hexium";
 import "./watchlist.css";
 import { LANGUAGES, REGIONS } from "../shared/types";
 import { useConfig, usePrefs } from "./data";

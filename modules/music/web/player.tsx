@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { api } from "@cortex/core";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import type { Track } from "../shared/types";
 
 /*

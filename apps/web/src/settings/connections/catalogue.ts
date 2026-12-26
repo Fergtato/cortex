@@ -1,5 +1,5 @@
 import type { ConnectionCategory } from "@cortex/core";
-import type { IconName } from "@cortex/ui";
+import type { IconName } from "hexium";
 
 /*
  * Settings → Connections: the categories, and the services Cortex will

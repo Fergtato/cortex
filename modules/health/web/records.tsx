@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PageFrame, storedSrc, uploadFile, useDialog, useRouter } from "@cortex/core";
-import { DateInput, Badge, Button, Icon, Input, type IconName } from "@cortex/ui";
+import { DateInput, Badge, Button, Icon, Input, type IconName } from "hexium";
 import { RECORD_KINDS, type Attachment, type HealthRecord, type RecordKind } from "../shared/types";
 import { Chip, dayLabel, Empty, Field, Modal, SectionHead, Select } from "./components";
 import { BASE, today, useRecords, useWrite } from "./data";

@@ -17,7 +17,7 @@
   vertical-align: -2px;
 }
 
-/* ---------- Icon picker (a Modal from @cortex/ui) ---------- */
+/* ---------- Icon picker (a Modal from Hexium) ---------- */
 .ip.cx-modal { height: min(720px, calc(100vh - 48px)); height: min(720px, calc(100dvh - 48px)); }
 .ip .ip-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .ip-bar {

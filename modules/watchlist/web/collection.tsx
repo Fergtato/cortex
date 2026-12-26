@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Meter, Segmented } from "@cortex/ui";
+import { Button, Meter, Segmented } from "hexium";
 import type { MediaType } from "../shared/types";
 import { MediaGrid, Poster, useImg, year } from "./components";
 import { discoverPath, libApi, useCollection, useEntryMap, useKeyword, useLibMutation } from "./data";

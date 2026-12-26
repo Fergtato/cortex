@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Kbd, Modal, usePhone } from "@cortex/ui";
+import { Button, Kbd, Modal, usePhone } from "hexium";
 import { MAX_TEXT } from "../shared/types";
 import { useDestinations, type Destination } from "./destinations";
 import { Picker, usePickState } from "./picker";

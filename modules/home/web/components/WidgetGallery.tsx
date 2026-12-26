@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WidgetDef } from "@cortex/core";
-import { Button, Icon, type IconName } from "@cortex/ui";
+import { Button, Icon, type IconName } from "hexium";
 import { categoryOf, GENERAL, useAvailableDefs } from "../available";
 import { WidgetPreview } from "./previews";
 

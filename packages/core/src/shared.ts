@@ -5,7 +5,7 @@
 
 /** Per-user preferences, stored as one JSON blob in `user_settings`. */
 export interface UserSettings {
-  /** Selected theme + overrides (see `ThemePrefs` in @cortex/ui). */
+  /** Selected theme + overrides (see `ThemePrefs` in hexium). */
   theme: {
     themeId: string;
     /** Follow the system's light/dark setting within the chosen theme family. */

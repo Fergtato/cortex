@@ -4,7 +4,7 @@ import { api, useSettings } from "@cortex/core";
 import type { ActionInfo, AutomationOption, TriggerInfo } from "@cortex/core/server";
 import type { Phrases } from "../shared/describe";
 import type { Flow, FlowGraph, FlowKind, Notification, Run, StepLog } from "../shared/types";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 
 /* Flows data: TanStack queries under ["flows", …]. */
 

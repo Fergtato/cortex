@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageFrame, useRouter, type CortexModule, type ModuleViewProps } from "@cortex/core";
-import { Button, Sidebar } from "@cortex/ui";
+import { Button, Sidebar } from "hexium";
 import "./home.css";
 import { useDashStore, type DashStore } from "./store";
 import { buildDashRoutes } from "./routes";

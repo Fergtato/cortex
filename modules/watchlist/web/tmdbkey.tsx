@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@cortex/core";
-import { Button, Input } from "@cortex/ui";
+import { Button, Input } from "hexium";
 
 /** Saves the instance's TMDB key (the server checks it first). */
 export function TmdbKeyForm({ onSaved }: { onSaved?: () => void }) {

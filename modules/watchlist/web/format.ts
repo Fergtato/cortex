@@ -1,5 +1,5 @@
 import type { MediaType } from "../shared/types";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 
 /* Date and length formatting shared by Watchlist's pages. Dates are TMDB's YYYY-MM-DD. */
 

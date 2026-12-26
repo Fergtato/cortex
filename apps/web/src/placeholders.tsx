@@ -1,5 +1,5 @@
 import { PageFrame, type CortexModule } from "@cortex/core";
-import { Badge, Icon, type IconName } from "@cortex/ui";
+import { Badge, Icon, type IconName } from "hexium";
 
 /*
  * Apps that aren't built yet. Each is a real rail entry (so it can be

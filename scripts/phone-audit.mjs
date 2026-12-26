@@ -25,7 +25,7 @@ const LARGE = flag("--large-text");
  * neither, so apply that block's rules directly with a 23px root.
  */
 const LARGE_CSS = (() => {
-  const css = readFileSync(new URL("../packages/ui/src/phone.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../node_modules/hexium/dist/phone.css", import.meta.url), "utf8");
   const at = css.indexOf("@supports (font: -apple-system-body)");
   if (at < 0) return "html{font-size:23px !important}";
   let i = css.indexOf("{", at) + 1, depth = 1;

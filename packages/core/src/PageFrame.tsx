@@ -1,5 +1,5 @@
 import { isValidElement, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { Button, TopBar, TypeText, backTarget, cx, usePhone } from "@cortex/ui";
+import { Button, TopBar, TypeText, backTarget, cx, usePhone } from "hexium";
 import { recordVisit } from "./recent";
 import { splitPath, useRouter } from "./router";
 

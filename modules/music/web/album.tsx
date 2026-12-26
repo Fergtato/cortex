@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "@cortex/core";
-import { Badge, Button, Icon } from "@cortex/ui";
+import { Badge, Button, Icon } from "hexium";
 import { findTitle } from "../shared/types";
 import { AlbumRow, Blank, Cover, TrackList, artistPath } from "./cards";
 import { BASE, errorText, longDuration, TYPE_LABEL, useAlbum, useArtistAlbums, useArtistLibrary, useMusicActions, useMusicState, year } from "./data";

@@ -1,5 +1,5 @@
 import type { Database, DatabaseRow, DatabaseView, PropertyDef } from "../../types";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import type { Store } from "../../store";
 import { Cell } from "./Cell";
 import { useRef, useState } from "react";

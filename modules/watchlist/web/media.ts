@@ -3,7 +3,7 @@ import { api, ApiError } from "@cortex/core";
 import type { IntegrationsState, SeerrState } from "../shared/integrations";
 import type { MediaType } from "../shared/types";
 import { useEntryMap } from "./data";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 
 /*
  * Watchlist's media-server connections on the client: the overview

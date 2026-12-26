@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { WidgetChromeProvider, WidgetEmpty, WidgetSkeleton, type DashboardHandle, type WidgetDef } from "@cortex/core";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import type { Widget, WidgetStyle } from "../types";
 
 export type ResizeEdges = { e: boolean; s: boolean; w?: boolean; n?: boolean };

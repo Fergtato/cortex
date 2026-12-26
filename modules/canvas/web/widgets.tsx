@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { boolConf, numConf, oneOf, SettingSegmented, SettingSelect, SettingToggle, useFitRows, useRouter, useWidgetChrome, useWidgetSize, useWidgetTitle, WidgetEmpty, WidgetHeader, WidgetSkeleton, type WidgetProps } from "@cortex/core";
-import { dateLocale, Button } from "@cortex/ui";
+import { dateLocale, Button } from "hexium";
 import "./canvas.css";
 import "./widgets.css";
 import { boardPath, useBoards } from "./data";

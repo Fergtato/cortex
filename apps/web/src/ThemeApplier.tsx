@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSettings, type UserSettings } from "@cortex/core";
-import { applyTheme, BUILTIN_THEMES, loadThemeCatalog, pickThemeId, resolveTheme, themeSchema, type ResolvedTheme, type Theme } from "@cortex/ui";
+import { applyTheme, BUILTIN_THEMES, loadThemeCatalog, pickThemeId, resolveTheme, themeSchema, type ResolvedTheme, type Theme } from "hexium";
 
 /** The person's uploaded themes (invalid ones skipped). */
 function customThemes(settings: UserSettings): Record<string, Theme> {

@@ -8,7 +8,7 @@ independent.
 ```
 apps/web/        SPA shell: rail, routing, auth screens, Settings, theme applier
 apps/server/     Hono API: auth (Better Auth), files, settings, jobs, module routers; serves the SPA
-packages/ui/     design-system components + tokens + theme engine + built-in themes
+packages/ui/     the Cortex logo and v0 styles (the design system is Hexium, github.com/Fergtato/hexium)
 packages/core/   module/widget/backup contracts, router, API client, useDialog, StoredImg/pickImage,
                  settings hook, connections client + proxyFetch, widget registry, backup file helpers
 packages/icons/  the full Lucide icon set + picker (lazy entry: @cortex/icons/lazy; colours: /colors)
@@ -138,7 +138,7 @@ with `useModulePrefs(id, defaults)`. Finance stores `baseCurrency` there.
 
 ## Shared pieces added along the way
 
-- `@cortex/ui` `BarChart` / `RankedBars`: the dataviz-rule charts (Finance and
+- `hexium` `BarChart` / `RankedBars`: the dataviz-rule charts (Finance and
   Watchlist).
 - `ServerContext.secrets.encrypt/decrypt`: AES-GCM under `CORTEX_SECRET`, for
   secrets modules store (the TMDB key).
@@ -235,7 +235,7 @@ by `migrateAuth()` at boot, before the core and module migrations.
 
 ## Themes
 
-A theme file is JSON validated by `themeSchema` (`packages/ui/src/theme/schema.ts`):
+A theme file is JSON validated by `themeSchema` (`src/theme/schema.ts` in Hexium):
 
 ```json
 {
@@ -266,8 +266,7 @@ localStorage, and the inline script in `index.html` re-applies it before first
 paint. `checkContrast` applies the design system's rules: 4.5:1 for text on
 bg-000…300, and 3:1 for line-300 and accent.
 
-Built-in themes are `packages/ui/themes/*.json`. Add a file and register it in
-`BUILTIN_THEMES`.
+Built-in themes live in Hexium. Add one there (`scripts/build-themes.mjs`).
 
 ## Connectors (planned)
 
@@ -280,9 +279,7 @@ TrueLayer, Plaid, Garmin, Fitbit, Oura, Withings, Strava.
 
 ## Design system
 
-`packages/ui` is a typed port of the Cortex design system
-(claude.ai/artifact/8MUshKhghQFAYpMYGC1nrq): `AppShell` structure, `AppRail`,
-`Sidebar`, `TopBar`, `Grid`, `Panel`, `Stat`, `Meter`, `Button`, `Input`,
-`Segmented`, `Toggle`, `Checkbox`, `Badge`, `Kbd`, `Icon`, `ThemeScope`. Fonts
-are vendored via fontsource, so there are no Google Fonts calls on offline LAN
-installs. Build UI from these components and the CSS variables only.
+[Hexium](https://github.com/Fergtato/hexium), shared with the user's other apps
+and installed from `vendor/`: components, themes, fonts and the written guide
+(`node_modules/hexium/GUIDE.md`). Fonts are vendored via fontsource, so there
+are no Google Fonts calls on offline LAN installs. Build UI from these components and the CSS variables only.

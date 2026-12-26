@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, useRouter, type InstanceInfo } from "@cortex/core";
-import { dateLocale, BarChart, Button, Grid, Icon, Panel, RankedBars, Segmented, Stat } from "@cortex/ui";
+import { dateLocale, BarChart, Button, Grid, Icon, Panel, RankedBars, Segmented, Stat } from "hexium";
 import { isAnime, isCaughtUp, LIBRARY_SORTS, STATUS_LABELS, type LibraryEntry, type MediaType, type TrackStatus, type TypeStats } from "../shared/types";
 import { BASE, entryToMedia, MediaGrid, titlePath } from "./components";
 import { useGenreNames, useLibrary, usePrefs, useStats, useUpcoming } from "./data";

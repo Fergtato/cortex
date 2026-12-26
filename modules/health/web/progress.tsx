@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { PageFrame, useRouter } from "@cortex/core";
-import { dateLocale, BarChart, Button } from "@cortex/ui";
+import { dateLocale, BarChart, Button } from "hexium";
 import { habit } from "../shared/habit";
 import { addDays, formatWeight, weekStartOf } from "../shared/types";
 import { dayLabel, Empty, NumberInput, SectionHead } from "./components";

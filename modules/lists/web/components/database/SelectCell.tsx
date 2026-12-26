@@ -7,7 +7,7 @@ import {
 } from "../../types";
 import type { Store } from "../../store";
 import { useDialog } from "@cortex/core";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import { Popover } from "../Popover";
 
 interface Props {

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, boolConf, ConnectionSelect, getPath, numConf, SettingNumber, SettingRow, SettingText, SettingToggle, strConf, useApiPoll, useFitCount, useWidgetTitle, WidgetEmpty, WidgetHeader, WidgetSkeleton, type WidgetProps } from "@cortex/core";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 
 /* ================================================================== RSS */
 

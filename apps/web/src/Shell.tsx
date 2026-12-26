@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { openCapture, setTimeFormat, splitPath, useRouter, useSettings } from "@cortex/core";
-import { AppRail, Button, EmptyState, isLayerOpen, setDateOrder, usePhone, type RailApp } from "@cortex/ui";
+import { LogoMark } from "@cortex/ui";
+import { AppRail, attachSwipeBack, Button, EmptyState, isLayerOpen, setDateOrder, usePhone, type RailApp } from "hexium";
 import { AppDrawer } from "./phone/AppDrawer";
 import { barSlots } from "./phone/apps";
 import { FloatingBar } from "./phone/FloatingBar";
-import { attachSwipeBack } from "./phone/swipeBack";
 import { HOME_ID, orderModules, useBadges } from "./modules";
 import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
 import { UndoToast } from "./UndoToast";
@@ -206,7 +206,7 @@ export function Shell() {
 
   return (
     <div className="cx-shell" data-app={activeId} data-sidebar-open={sidebarOpen} data-sidebar-hidden={sidebarHidden}>
-      <AppRail apps={apps} active={activeId} onSelect={openApp} />
+      <AppRail logo={<LogoMark />} apps={apps} active={activeId} onSelect={openApp} />
       {Sidebar && <Sidebar subpath={subpath} />}
       {Sidebar && sidebarOpen && <div className="cx-side-scrim" data-layer-open="" aria-hidden="true" onClick={() => setSidebarOpen(false)} />}
       <main ref={mainRef} className="cx-main">

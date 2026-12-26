@@ -1,4 +1,4 @@
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import { availabilityLabel, availabilityOf, type Availability, type MediaType } from "../shared/types";
 import { useImg } from "./components";
 import { useProviders, useRegion } from "./data";

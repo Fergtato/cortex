@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type R
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, PageFrame, useRouter, useSettings, type CortexModule, type ModuleBackup, type ModuleViewProps, type WidgetDef, type WidgetProps } from "@cortex/core";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import type { Notification } from "../shared/types";
 import { FLOWS_ACTIONS } from "./actions";
 import { KEY, useFlows } from "./data";

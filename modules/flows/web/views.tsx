@@ -1,6 +1,6 @@
 import { useMemo, useRef, type ReactNode } from "react";
 import { uses12Hour, formatClock, PageFrame, useRouter, type ModuleViewProps } from "@cortex/core";
-import { dateLocale, Badge, Button, Icon, Segmented, Sidebar, Toggle, type IconName } from "@cortex/ui";
+import { dateLocale, Badge, Button, Icon, Segmented, Sidebar, Toggle, type IconName } from "hexium";
 import "./flows.css";
 import { sentence, walkOrder } from "../shared/describe";
 import type { Flow, Run, RunStatus } from "../shared/types";

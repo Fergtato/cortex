@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { SettingNumber, SettingSegmented, SettingsSection } from "@cortex/core";
-import { Button } from "@cortex/ui";
+import { Button } from "hexium";
 import { LazyIcon, LazyIconPicker } from "@cortex/icons/lazy";
 import type { Dashboard, DashBackground, DashGap, WidgetStyle } from "../types";
 import type { DashStore } from "../store";

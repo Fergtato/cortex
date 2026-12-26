@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Icon, type IconName } from "@cortex/ui";
+import { Icon, type IconName } from "hexium";
 
 /*
  * Flows' floating pieces: a positioned popover (portalled to <body>, kept

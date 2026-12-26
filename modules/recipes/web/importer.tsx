@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AiUnavailable, useAiStatus, useRouter } from "@cortex/core";
-import { Button, Input } from "@cortex/ui";
+import { Button, Input } from "hexium";
 import { Modal } from "./components";
 import { BASE, setPendingDraft, useAiRecipe, useImportRecipe } from "./data";
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, PageFrame, useAiStatus, useDialog, useRouter } from "@cortex/core";
-import { dateLocale, Badge, Button, Checkbox, Grid, Panel, Segmented, Toggle } from "@cortex/ui";
+import { dateLocale, Badge, Button, Checkbox, Grid, Panel, Segmented, Toggle } from "hexium";
 import { useQuery } from "@tanstack/react-query";
 import { ACCOUNT_TYPES, type Account, type AccountType, type FinanceState, type ImportResult } from "../shared/types";
 import { formatMoney } from "../shared/money";

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { StoredImg, useRouter } from "@cortex/core";
-import { Button, Icon, Input, Menu, MenuItem, MenuSeparator, Modal, Segmented } from "@cortex/ui";
+import { Button, Icon, Input, Menu, MenuItem, MenuSeparator, Modal, Segmented } from "hexium";
 import { COLOURS, STAGES, type Category, type Colour, type Project, type Stage } from "../shared/types";
 import { BASE, dueText, useProjectActions, useProjects } from "./data";
 

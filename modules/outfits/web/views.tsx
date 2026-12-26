@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useRouter, type ModuleViewProps } from "@cortex/core";
-import { Button, EmptyState, Icon, Sidebar } from "@cortex/ui";
+import { Button, EmptyState, Icon, Sidebar } from "hexium";
 import "./outfits.css";
 import { CATEGORIES, COLOURS, SEASONS, type CategoryId, type ColourId, type Item, type Outfit, type Season } from "../shared/types";
 import { ArchivePage, LaundryPage, StatsPage, WishlistPage } from "./admin";

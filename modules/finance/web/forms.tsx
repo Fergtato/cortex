@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDialog } from "@cortex/core";
-import { DateField, Button, Input, Segmented, Toggle } from "@cortex/ui";
+import { DateField, Button, Input, Segmented, Toggle } from "hexium";
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type Account, type AccountType, type FinanceState, type Transaction } from "../shared/types";
 import { todayIso } from "../shared/money";
 import { AccountSelect, CategorySelect, Modal, MoneyInput } from "./components";

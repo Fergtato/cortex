@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { uses12Hour, boolConf, oneOf, SettingSegmented, SettingSelect, SettingText, SettingToggle, strConf, useFitRows, useWidgetChrome, useWidgetSize, WidgetEmpty, WidgetHeader, WidgetSkeleton, type WidgetProps } from "@cortex/core";
 import { LazyIcon } from "@cortex/icons/lazy";
-import { dateLocale, Button } from "@cortex/ui";
+import { dateLocale, Button } from "hexium";
 import "./widgets.css";
 import { useNav, useStoreContext } from "./context";
 import type { Page } from "./types";

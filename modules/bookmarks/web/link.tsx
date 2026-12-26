@@ -1,5 +1,5 @@
 import { StoredImg, useRouter, type EmbedProps } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 import { KIND_ICON } from "./components";
 import "./bookmarks.css";
 import { BASE, useIndex } from "./data";

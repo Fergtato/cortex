@@ -1,5 +1,5 @@
 import { Children, createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Icon, Segmented, Toggle, cx, type IconName } from "@cortex/ui";
+import { Icon, Segmented, Toggle, cx, type IconName } from "hexium";
 import type { ActionDef, EmbedDef, ShareDef, WidgetDef, WidgetFrameConfig } from "./module";
 import { useRouter } from "./router";
 

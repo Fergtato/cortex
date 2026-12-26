@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { uses12Hour, formatClock } from "@cortex/core";
-import { DateInput, dateLocale, Button, Icon, Segmented, Toggle, type IconName } from "@cortex/ui";
+import { DateInput, dateLocale, Button, Icon, Segmented, Toggle, type IconName } from "hexium";
 import { describeSchedule, nextRun } from "../shared/schedule";
 import { waitPhrase } from "../shared/describe";
 import { DEFAULT_SCHEDULE, HTTP, MANUAL, OPS, SCHEDULE, WEBHOOK, type ConditionOp, type FlowGraph, type FlowNode, type NodeKind, type ScheduleSpec } from "../shared/types";

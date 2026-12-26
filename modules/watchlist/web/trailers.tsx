@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useRouter } from "@cortex/core";
-import { Button, Icon } from "@cortex/ui";
+import { Button, Icon } from "hexium";
 import type { TrailerItem } from "../shared/types";
 import { titlePath, useGridColumns, useImg } from "./components";
 import { useTrailers } from "./data";

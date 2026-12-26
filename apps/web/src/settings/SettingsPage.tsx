@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { PageFrame, useRouter, type ModuleViewProps } from "@cortex/core";
-import { Sidebar, type SidebarSection } from "@cortex/ui";
+import { Sidebar, type SidebarSection } from "hexium";
 import { authClient } from "../auth";
 import { useIsDemo } from "../AuthGate";
 import { MODULES } from "../modules";

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "@cortex/core";
-import { Button, Segmented } from "@cortex/ui";
+import { Button, Segmented } from "hexium";
 import type { LibraryBook } from "../shared/types";
 import { useLibrary } from "./data";
 import { BASE, BookGrid, Frame } from "./views";

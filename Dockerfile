@@ -6,6 +6,7 @@
 FROM node:24-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
+COPY vendor vendor
 COPY apps/web/package.json apps/web/
 COPY apps/server/package.json apps/server/
 COPY packages/ui/package.json packages/ui/

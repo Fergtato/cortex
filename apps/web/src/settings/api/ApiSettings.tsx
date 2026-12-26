@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, PageFrame, useRouter } from "@cortex/core";
-import { Badge, Button, EmptyState, Grid, Panel, Skeleton } from "@cortex/ui";
+import { Badge, Button, EmptyState, Grid, Panel, Skeleton } from "hexium";
 import { ago, allZones, scopeSummary, statusOf, useRefreshTokens, useTokens, type TokensState } from "./data";
 import { CopyField, NewToken } from "./NewToken";
 import { TokenPage } from "./TokenPage";

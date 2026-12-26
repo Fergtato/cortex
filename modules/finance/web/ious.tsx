@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, PageFrame, useDialog } from "@cortex/core";
-import { DateField, dateLocale, Badge, Button, Grid, Input, Panel, Segmented, Stat } from "@cortex/ui";
+import { DateField, dateLocale, Badge, Button, Grid, Input, Panel, Segmented, Stat } from "hexium";
 import type { FinanceState, Iou, Transaction } from "../shared/types";
 import { convertMinor, formatMoney, todayIso } from "../shared/money";
 import { AccountSelect, Modal, MoneyInput } from "./components";

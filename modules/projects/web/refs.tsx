@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { newId, storedSrc, storeImageFile, StoredImg, useEmbed, useShared } from "@cortex/core";
-import { Button, EmptyState, Icon, Input, Modal } from "@cortex/ui";
+import { Button, EmptyState, Icon, Input, Modal } from "hexium";
 import { hostOf, youtubeId, type Project, type Ref } from "../shared/types";
 import type { ProjectPatch } from "./data";
 

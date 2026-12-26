@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PageFrame, useRouter, type Crumb, type ModuleViewProps } from "@cortex/core";
-import { dateLocale, Button, Grid, Icon, Input, Panel, Sidebar } from "@cortex/ui";
+import { dateLocale, Button, Grid, Icon, Input, Panel, Sidebar } from "hexium";
 import "./watchlist.css";
 import { isContinuing, LANGUAGES, STATUS_LABELS, type MediaSummary } from "../shared/types";
 import { BASE, entryToMedia, MediaRow, PeekModal, Popover, QuickAddMenu, titlePath, useImg, year } from "./components";

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { api, PageFrame, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
 import { useQuery } from "@tanstack/react-query";
-import { dateLocale, Badge, Button, Grid, Meter, Panel, Sidebar, Stat, Toggle, usePhone } from "@cortex/ui";
+import { dateLocale, Badge, Button, Grid, Meter, Panel, Sidebar, Stat, Toggle, usePhone } from "hexium";
 import "./finance.css";
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType, type FinanceState, type Rates, type Summary } from "../shared/types";
 import { convertMinor, currentMonth, formatMoney, monthLabel, shiftMonth } from "../shared/money";

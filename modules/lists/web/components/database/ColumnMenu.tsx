@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Popover } from "../Popover";
 import { useDialog } from "@cortex/core";
-import { Icon, type IconName } from "@cortex/ui";
+import { Icon, type IconName } from "hexium";
 import { PROPERTY_TYPES, type Database, type DatabaseView, type PropertyDef, type PropertyType } from "../../types";
 import type { Store } from "../../store";
 

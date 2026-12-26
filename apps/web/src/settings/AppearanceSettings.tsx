@@ -25,7 +25,7 @@ import {
   themeColors,
   Toggle,
   type Theme,
-} from "@cortex/ui";
+} from "hexium";
 import { useAvailableThemes } from "../ThemeApplier";
 
 /*

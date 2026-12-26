@@ -1,5 +1,5 @@
 import { PageFrame } from "@cortex/core";
-import { Grid, Panel, Segmented, Toggle } from "@cortex/ui";
+import { Grid, Panel, Segmented, Toggle } from "hexium";
 import "./health.css";
 import { NumberInput } from "./components";
 import { usePrefs } from "./data";

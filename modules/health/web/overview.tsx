@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { PageFrame, useRouter } from "@cortex/core";
-import { dateLocale, Button, Icon } from "@cortex/ui";
+import { dateLocale, Button, Icon } from "hexium";
 import { estimateSeconds } from "../shared/plan";
 import { entryTotals, formatDuration, weekday, type Workout } from "../shared/types";
 import { formatKcal, Ring } from "./components";

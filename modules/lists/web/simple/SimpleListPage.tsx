@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Icon, Segmented, Toggle } from "@cortex/ui";
+import { Button, Icon, Segmented, Toggle } from "hexium";
 import { Icon as CatalogueIcon, IconPicker } from "@cortex/icons";
 import { api, newId, PageFrame, useDialog } from "@cortex/core";
 import type { ListItem, Section } from "../../shared/types";

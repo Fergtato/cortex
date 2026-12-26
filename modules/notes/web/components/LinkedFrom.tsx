@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Icon as UiIcon } from "@cortex/ui";
+import { Icon as UiIcon } from "hexium";
 import { useStoreContext } from "../context";
 import type { Page } from "../types";
 import { Icon, isIconName } from "./Icon";

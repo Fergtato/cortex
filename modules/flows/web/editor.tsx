@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, formatClock, PageFrame, useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Icon, Toggle } from "@cortex/ui";
+import { Badge, Button, Icon, Toggle } from "hexium";
 import { sentence } from "../shared/describe";
 import { nodeId, type Flow, type FlowGraph, type FlowKind, type FlowNode, type NodeKind, type StepLog } from "../shared/types";
 import { localZone, useFlow, useFlowActions, useLiveCatalog, usePhrases, type Catalog, type FlowDraft } from "./data";

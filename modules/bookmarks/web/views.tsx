@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import { PageFrame, storeImageFile, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
 import { LazyIcon } from "@cortex/icons/lazy";
 import { SELECT_COLORS } from "@cortex/icons/colors";
-import { Button, Icon, Input, Segmented } from "@cortex/ui";
+import { Button, Icon, Input, Segmented } from "hexium";
 import "./bookmarks.css";
 import { KIND_LABELS, KINDS, searchText, type Bookmark, type Category, type Kind } from "../shared/types";
 import { AddDialog } from "./add";

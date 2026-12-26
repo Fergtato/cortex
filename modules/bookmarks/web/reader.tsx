@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { PageFrame, storedSrc, useRouter } from "@cortex/core";
-import { Button, Icon, Segmented } from "@cortex/ui";
+import { Button, Icon, Segmented } from "hexium";
 import { Favicon, longDate } from "./components";
 import { BASE, useContent, useIndex } from "./data";
 import { sanitize } from "./sanitize";

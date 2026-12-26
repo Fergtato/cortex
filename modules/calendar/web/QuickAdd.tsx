@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Icon, usePhone } from "@cortex/ui";
+import { Icon, usePhone } from "hexium";
 import { parseEvent, type ParsedEvent } from "../shared/quick";
 import type { Calendar } from "../shared/types";
 import { useCalendarActions } from "./api";

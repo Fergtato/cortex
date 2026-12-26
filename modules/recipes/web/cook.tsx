@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDialog, useRouter } from "@cortex/core";
-import { Button, Checkbox, Icon } from "@cortex/ui";
+import { Button, Checkbox, Icon } from "hexium";
 import { formatIngredientAmount, type Ingredient, type Recipe } from "../shared/types";
 import { BASE, readTicks, usePatchRecipe, writeTicks } from "./data";
 import { Highlight } from "./recipe";

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@cortex/core";
-import { Button } from "@cortex/ui";
+import { Button } from "hexium";
 import { SEERR_LABELS, type SeerrState } from "../shared/integrations";
 import type { MediaType } from "../shared/types";
 import { errorMessage, useSeerrStatus, type SeerrStatus } from "./media";

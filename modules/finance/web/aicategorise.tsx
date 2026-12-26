@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AiUnavailable, useAiStatus } from "@cortex/core";
-import { Button, Checkbox } from "@cortex/ui";
+import { Button, Checkbox } from "hexium";
 import type { FinanceState } from "../shared/types";
 import { CategorySelect, Modal } from "./components";
 import { financeApi, useTransactions, type CategorySuggestion } from "./data";

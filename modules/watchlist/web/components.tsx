@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Icon } from "@cortex/ui";
+import { Badge, Button, Icon } from "hexium";
 import { isCaughtUp, STATUS_LABELS, type LibraryEntry, type MediaSummary, type MediaType, type TrackStatus } from "../shared/types";
 import { StreamBadge } from "./availability";
 import { libApi, markWatched, useConfig, useDetails, useEntryMap, useGenreNames, useLibMutation, useLibrary, useQueueToggle, useReleases, useWatchedFilter } from "./data";

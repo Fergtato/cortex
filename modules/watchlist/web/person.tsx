@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "@cortex/core";
-import { dateLocale, Badge, Button, Icon, Segmented } from "@cortex/ui";
+import { dateLocale, Badge, Button, Icon, Segmented } from "hexium";
 import { STATUS_LABELS, type CrewCredit, type MediaSummary, type PersonCredit } from "../shared/types";
 import { MediaRow, titlePath, useImg, year } from "./components";
 import { useEntryMap, usePerson } from "./data";

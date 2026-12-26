@@ -18,7 +18,7 @@ import {
   useWidgetTitle,
   type WidgetProps,
 } from "@cortex/core";
-import { dateLocale, Button } from "@cortex/ui";
+import { dateLocale, Button } from "hexium";
 import "./watchlist.css";
 import "./widgets.css";
 import { isContinuing, type LibraryEntry } from "../shared/types";

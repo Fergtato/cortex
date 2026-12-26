@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useDialog, useRouter } from "@cortex/core";
-import { Badge, Button, Icon, Menu, MenuItem, MenuSeparator, Segmented } from "@cortex/ui";
+import { Badge, Button, Icon, Menu, MenuItem, MenuSeparator, Segmented } from "hexium";
 import { normName, share, type AlbumSummary, type LidarrAlbum } from "../shared/types";
 import { AddArtistModal, ManageAlbumsModal } from "./add";
 import { AlbumCard, AlbumRow, ArtistRow, Blank, Cover, TrackList, albumPath } from "./cards";

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Button, Icon, Input } from "@cortex/ui";
+import { Button, Icon, Input } from "hexium";
 import { EQUIPMENT, REGIONS, titleCase, type Exercise } from "../shared/types";
 import { Chip, ExerciseThumb, Modal, Select } from "./components";
 import { useExercises } from "./data";

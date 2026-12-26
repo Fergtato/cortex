@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { Icon, Input, usePhone } from "@cortex/ui";
+import { Icon, Input, usePhone } from "hexium";
 import type { PickOption } from "./destinations";
 
 /* A choice inside the capture sheet (pages, projects), with Find for long lists. */

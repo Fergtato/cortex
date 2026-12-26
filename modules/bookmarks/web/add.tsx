@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { pickImage } from "@cortex/core";
-import { Button, Icon, Toggle } from "@cortex/ui";
+import { Button, Icon, Toggle } from "hexium";
 import { KIND_LABELS, type Bookmark, type Unfurled } from "../shared/types";
 import { CollectionChips, Favicon, KIND_ICON, Modal, TagInput } from "./components";
 import { useActions, useIndex, usePrefs } from "./data";

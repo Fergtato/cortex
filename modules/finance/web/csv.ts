@@ -1,6 +1,6 @@
 import { currencyDigits } from "../shared/money";
 import type { Account, ImportBalance, ImportRow } from "../shared/types";
-import { dateLocale } from "@cortex/ui";
+import { dateLocale } from "hexium";
 
 /*
  * CSV import logic, kept apart from the UI: parse the file, recognise known

@@ -1,6 +1,6 @@
 import { useDeferredValue } from "react";
 import { PageFrame, useAiStatus, useConnections, useRouter, useSettings, type ConnectionDef, type ConnectionStatus } from "@cortex/core";
-import { Badge, EmptyState, Icon } from "@cortex/ui";
+import { Badge, EmptyState, Icon } from "hexium";
 import { MODULES } from "../modules";
 import { CATEGORIES, COMING_SOON, type ComingSoon } from "./connections/catalogue";
 import { WebApiConnection } from "./connections/WebApi";

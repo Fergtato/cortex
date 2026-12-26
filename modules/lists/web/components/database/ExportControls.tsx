@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Icon } from "@cortex/ui";
+import { Icon } from "hexium";
 import { Popover } from "../Popover";
 import type { Database } from "../../types";
 import { exportToCSV, exportToJSON, exportToMarkdown } from "../../lib/exportDB";
