@@ -521,11 +521,7 @@ textarea.cx-input { display: block; height: auto; padding: 8px 10px; color: var(
   width: 36px; height: 36px; margin-bottom: var(--space-3);
   display: grid; place-items: center;
 }
-.cx-logo { display: block; overflow: visible; }
-.cx-logo__block { fill: var(--ink-100); }
-.cx-logo__slot { fill: none; stroke: var(--line-300); stroke-width: 1; }
-.cx-logo__lift { fill: var(--accent); transform: translate(2.5px, -3px); transition: transform .32s var(--ease-spring); }
-.cx-rail__mark:hover .cx-logo__lift, .cx-logo:hover .cx-logo__lift { transform: none; }
+.cx-logo { display: block; fill: var(--ink-100); }
 .cx-rail__btn {
   position: relative; width: 40px; height: 40px; flex: none; display: grid; place-items: center;
   background: none; border: 1px solid transparent; border-radius: var(--radius-sm);
