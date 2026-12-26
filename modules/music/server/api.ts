@@ -132,7 +132,7 @@ export const musicApi: ApiOperation[] = [
     async run(i, call) {
       const a = await mod<AlbumDetails>(call, "GET", `/album/${i.id}`);
       if (!a.artistId) throw new ApiError("invalid", "This album has no artist in the catalogue");
-      const r = await mod<{ result: string }>(call, "POST", "/library/request-album", { artistDeezerId: a.artistId, artistName: a.artistName, title: a.title, picture: null });
+      const r = await mod<{ result: string }>(call, "POST", "/library/request-album", { artistDeezerId: a.artistId, artistName: a.artistName, title: a.title, type: a.type, picture: null });
       return { result: r.result, album: albumOut(a) };
     },
     summary: (_i, o) => `Requested "${o.album.title}" by ${o.album.artist.name}`,

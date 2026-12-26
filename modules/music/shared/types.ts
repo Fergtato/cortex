@@ -209,15 +209,46 @@ export function albumState(monitored: boolean, d: Downloaded): AlbumState {
 /** How much of an artist is downloaded, 0–1 (of the monitored tracks). */
 export const share = (d: Downloaded) => (d.wanted > 0 ? Math.min(1, d.files / d.wanted) : 0);
 
-/** Lower case, no accents, "and" for "&", punctuation and a leading "the" dropped: for matching names across services. */
-export function normName(s: string): string {
-  return s
+// brackets that only name an edition or a guest; "(Disk 2)", "(Green Album)" and "(Taylor's Version)" are records of their own
+const EXTRA = /\b(deluxe|expanded|remaster(ed)?|anniversary|edition|bonus|reissue|explicit|feat|ft)\b/i;
+
+const flat = (s: string) =>
+  s
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
+    .normalize("NFC")
     .toLowerCase()
     .replace(/&/g, " and ")
-    .replace(/\(.*?\)|\[.*?\]/g, " ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .replace(/^the /, "")
-    .trim();
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/^the /, "");
+
+/**
+ * For matching names across services: lower case, no accents or punctuation, "and" for "&", no leading "the", no
+ * "(Deluxe Edition)" or "(feat. …)". Letters of every script count. Saved as `name_key`: changing what this returns
+ * needs a migration that works the keys out again (0002_name_keys).
+ */
+export function normName(s: string): string {
+  return flat(s.replace(/\([^)]*\)|\[[^\]]*\]/g, (b) => (EXTRA.test(b) ? " " : b))) || flat(s) || s.trim().toLowerCase();
+}
+
+const EDITION = /^((super )?deluxe|expanded|remaster(ed)?|special edition|bonus|limited edition|\d{4} remaster(ed)?|(\d+(st|nd|rd|th) )?anniversary|ep|single)\b/;
+const isEditionOf = (long: string, short: string) => long.startsWith(`${short} `) && EDITION.test(long.slice(short.length + 1));
+
+/**
+ * The release with this title: the same name, else the same but for "Deluxe Edition" and the like. Never just a shared
+ * beginning, which would download the wrong record ("Kid A" isn't "Kid A Mnesia"). Between equals, the asked-for type
+ * and a plain release (not live, not a compilation unless asked for) win.
+ */
+export function findTitle<T extends { title: string; type: string; secondaryTypes: string[] }>(list: T[], title: string, type?: string): T | undefined {
+  const want = normName(title);
+  // Deezer's "compile" is an album marked as a compilation elsewhere
+  const kind = type === "compile" ? "album" : type;
+  const rank = (x: T) => (kind && x.type.toLowerCase() === kind ? 0 : 2) + (x.secondaryTypes.length > 0 === (type === "compile") ? 0 : 1);
+  const best = (xs: T[]) => [...xs].sort((a, b) => rank(a) - rank(b))[0];
+  return (
+    best(list.filter((x) => flat(x.title) === flat(title))) ??
+    best(list.filter((x) => normName(x.title) === want)) ??
+    best(list.filter((x) => isEditionOf(normName(x.title), want) || isEditionOf(want, normName(x.title))))
+  );
 }

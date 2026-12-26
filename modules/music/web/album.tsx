@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "@cortex/core";
 import { Badge, Button, Icon } from "@cortex/ui";
-import { normName } from "../shared/types";
+import { findTitle } from "../shared/types";
 import { AlbumRow, Blank, Cover, TrackList, artistPath } from "./cards";
 import { BASE, errorText, longDuration, TYPE_LABEL, useAlbum, useArtistAlbums, useArtistLibrary, useMusicActions, useMusicState, year } from "./data";
 import { play } from "./player";
@@ -21,8 +21,7 @@ export function AlbumPage({ id }: { id: number }) {
 
   const match = useMemo(() => {
     if (!a || !view.data?.albums) return null;
-    const want = normName(a.title);
-    return view.data.albums.find((x) => normName(x.title) === want) ?? view.data.albums.find((x) => normName(x.title).startsWith(want) || want.startsWith(normName(x.title))) ?? null;
+    return findTitle(view.data.albums, a.title, a.type) ?? null;
   }, [a, view.data?.albums]);
 
   if (album.isError) return <Frame crumbs={[{ label: "Music", to: BASE }, "Album"]}><Blank title="Couldn't load this album">{errorText(album.error)}</Blank></Frame>;
@@ -32,7 +31,7 @@ export function AlbumPage({ id }: { id: number }) {
     setBusy(true);
     setNote(null);
     try {
-      await act.requestAlbum({ artistDeezerId: a.artistId, artistName: a.artistName, title: a.title, picture: null });
+      await act.requestAlbum({ artistDeezerId: a.artistId, artistName: a.artistName, title: a.title, type: a.type, picture: null });
       setNote({ ok: true, text: view.data?.entry?.lidarrId ? "Lidarr is monitoring this album and searching for it." : `${a.artistName} is in Lidarr with this album monitored; it's searching now.` });
       await view.refetch();
     } catch (e) {
