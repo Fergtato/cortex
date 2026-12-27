@@ -23,13 +23,22 @@ test("manifest covers the whole app", () => {
 test("index.html asks for the full screen and links the icon", () => {
   const h = readFileSync(WEB + "/index.html", "utf8");
   assert.match(h, /name="viewport"[^>]*viewport-fit=cover/);
-  assert.match(h, /rel="manifest" href="\/manifest.webmanifest"/);
-  assert.match(h, /rel="apple-touch-icon" href="\/icons\/icon-180.png"/);
+  assert.match(h, /rel="manifest" href="\/manifest.webmanifest\?v=\d+"/);
+  assert.match(h, /rel="apple-touch-icon" href="\/icons\/icon-180.png\?v=\d+"/);
   // black-translucent makes iOS 26 blur the top of the home screen app and
   // leaves the page a status bar short of the bottom; default starts below it.
   assert.match(h, /apple-mobile-web-app-status-bar-style" content="default"/);
   assert.doesNotMatch(h, /black-translucent/);
   assert.match(h, /apple-mobile-web-app-title" content="Cortex"/);
+});
+
+// Browsers keep old icons for a long time: when the art changes, raise v everywhere.
+test("every icon address carries the same version", () => {
+  const all = readFileSync(WEB + "/index.html", "utf8") + readFileSync(WEB + "/public/manifest.webmanifest", "utf8");
+  const v = [...all.matchAll(/"\/(?:favicon\.svg|icons\/[\w-]+\.png|manifest\.webmanifest)(?:\?v=(\d+))?"/g)].map((m) => m[1]);
+  assert.equal(v.length, 7);
+  assert.ok(v[0]);
+  assert.equal(new Set(v).size, 1);
 });
 
 test("icons are the stated sizes and the touch icon is opaque", () => {
