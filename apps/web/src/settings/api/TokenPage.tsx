@@ -251,18 +251,21 @@ function ActivityPanel({ id }: { id: string }) {
             <tbody>
               {items.map((r) => (
                 <tr key={r.id}>
-                  <td className="api-dim">
+                  <td className="api-dim api-log__time">
                     {fmtDate(r.at, { day: "numeric", month: "short" })} {clockOf(r.at)}
                   </td>
                   <td>
                     <code>{r.op}</code>
                     <span className="api-hint">{r.via === "mcp" ? "MCP" : "REST"}</span>
                   </td>
-                  <td>{r.summary}</td>
-                  <td>
+                  <td className="api-log__what">{r.summary}</td>
+                  <td className="api-log__result">
                     <Badge tone={r.status < 400 ? "positive" : r.status === 429 || r.code === "forbidden" ? "neutral" : "negative"}>{r.status < 400 ? "OK" : `${r.status} ${r.code}`}</Badge>
                   </td>
-                  <td className="api-num">{r.ms}</td>
+                  <td className="api-num">
+                    {r.ms}
+                    <span className="api-log__unit"> ms</span>
+                  </td>
                 </tr>
               ))}
             </tbody>

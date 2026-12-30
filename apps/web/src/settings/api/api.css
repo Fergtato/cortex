@@ -22,6 +22,9 @@
 .api-table--log tbody tr { cursor: default; }
 .api-table--log code { font-family: var(--font-mono); font-size: 12px; color: var(--ink-200); }
 .api-table th.api-num { text-align: right; }
+.api-table--log td { overflow-wrap: anywhere; }
+.api-table--log .api-log__time { white-space: nowrap; }
+.api-log__unit { display: none; }
 
 .api-scopes { display: flex; flex-direction: column; gap: var(--space-2); }
 .api-scopes__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
@@ -39,7 +42,17 @@
 
 @media (max-width: 639px) {
   .api-table th:nth-child(2), .api-table td:nth-child(2), .api-table th:nth-child(3), .api-table td:nth-child(3) { display: none; }
-  .api-table--log th:nth-child(2), .api-table--log td:nth-child(2) { display: table-cell; }
+  /* The log is one block per request: operation and result, what happened, then when and how long. */
+  .api-table--log, .api-table--log tbody { display: block; }
+  .api-table--log thead { display: none; }
+  .api-table--log tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line-100); }
+  .api-table--log tbody tr:last-child { border-bottom: 0; }
+  .api-table--log tbody td:nth-child(n) { display: block; padding: 0; border: 0; }
+  .api-table--log td:nth-child(2) { grid-area: 1 / 1; }
+  .api-table--log .api-log__result { grid-area: 1 / 2; }
+  .api-table--log .api-log__what { grid-area: 2 / 1 / auto / span 2; }
+  .api-table--log .api-log__time { grid-area: 3 / 1; }
+  .api-log__unit { display: inline; }
   .api-scopes__row { flex-direction: column; align-items: flex-start; }
 }
 
