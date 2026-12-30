@@ -845,6 +845,13 @@ its last commit if you need to look something up.
   free. A module with things inside things declares `hiddenWith`. An operation
   that deletes a group must check `call.hidden` first. On the web:
   `useHideFromAi(app, id)`.
+- **App pages**: `CortexModule.places` lists an app's own pages as plain
+  data. `useApps()` and `findPlaces()` give them to search ("Go to") and to
+  links in notes, so a new page goes there too.
+- **Log an issue** (`apps/web/src/LogIssue.tsx`, admins only: the rail's flag,
+  or the app drawer on phones) files on one of the admin's own simple lists
+  through `lists.logIssue`: a section per app, a Fix or Idea label, and the
+  page's name and address. The list is `UserSettings.modules.lists.issueList`.
 - **Exports**: `downloadFile` and `fileName` from core; `lists.markdown` and
   `notes.markdown` give one thing as Markdown to another app.
 - **npm.** Install with `npm install --cache /tmp/cortex-npm-cache`. Pin exact

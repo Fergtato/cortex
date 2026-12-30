@@ -163,6 +163,20 @@ export interface ActionDef<I = any, O = any> {
   useRun: () => (input: I) => Promise<O>;
 }
 
+/** One page of an app. */
+export interface AppPlace {
+  to: string;
+  label: string;
+}
+
+/** An app that's turned on, with its pages (`useApps`). */
+export interface AppEntry {
+  id: string;
+  name: string;
+  icon: IconName;
+  places: AppPlace[];
+}
+
 /**
  * Read-only data one module lets others see (Projects → which lists, pages
  * and boards belong to which project, for their sidebars). Looked up with
@@ -232,6 +246,8 @@ export interface CortexModule {
   embeds?: EmbedDef[];
   /** Things other modules can ask this one to do (see `ActionDef`). */
   actions?: ActionDef[];
+  /** The app's own pages, so search and links in notes can go straight to one. Plain data: paths from the site's root. */
+  places?: AppPlace[];
   /** Read-only data other modules can look up (see `ShareDef`). */
   shares?: ShareDef[];
   /**

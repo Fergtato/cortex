@@ -66,6 +66,12 @@ const connections: ConnectionDef[] = [
 
 export const musicModule: CortexModule = {
   id: "music",
+  places: [
+    { to: "/music/search", label: "Search" },
+    { to: "/music/genres", label: "Genres" },
+    { to: "/music/library", label: "Artists" },
+    { to: "/music/downloads", label: "Downloads" },
+  ],
   name: "Music",
   icon: "music",
   Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),

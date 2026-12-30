@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, readRecent, splitPath, useRouter, useSettings, type CortexModule, type SearchHit } from "@cortex/core";
+import { findPlaces, api, readRecent, splitPath, useRouter, useSettings, type CortexModule, type SearchHit } from "@cortex/core";
 import { Icon, useLayer, type IconName } from "hexium";
 import "./search.css";
 
@@ -101,7 +101,7 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
     // Jump to an app or a settings page.
     const go: Row[] = ql
       ? [
-          ...modules.filter((m) => m.name.toLowerCase().includes(ql)).map((m) => ({ key: `app:${m.id}`, title: m.name, snippet: "App", icon: m.icon, href: m.id === "home" ? "/" : `/${m.id}` })),
+          ...findPlaces(modules.map((m) => ({ id: m.id, name: m.name, icon: m.icon, places: m.places ?? [] })), ql).slice(0, 5).map((p) => ({ key: `app:${p.to}`, title: p.title, snippet: p.title === p.app.name ? "App" : p.app.name, icon: p.app.icon, href: p.to })),
           ...SETTINGS.filter((s) => s.label.toLowerCase().includes(ql) || "settings".startsWith(ql)).map((s) => ({ key: `set:${s.href}`, title: s.label, snippet: "Settings", icon: "sliders" as IconName, href: s.href })),
         ]
       : modules.map((m) => ({ key: `app:${m.id}`, title: m.name, snippet: "App", icon: m.icon, href: m.id === "home" ? "/" : `/${m.id}` }));

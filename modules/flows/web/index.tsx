@@ -146,6 +146,11 @@ function Provider({ children }: { children: ReactNode }) {
 
 export const flowsModule: CortexModule = {
   id: "flows",
+  places: [
+    { to: "/flows/templates", label: "Templates" },
+    { to: "/flows/runs", label: "Run history" },
+    { to: "/flows/notifications", label: "Notifications" },
+  ],
   name: "Flows",
   icon: "flow",
   Provider,

@@ -3,6 +3,25 @@
  * and DOM imports: the server imports it through `@cortex/core/server`.
  */
 
+/** `lists.logIssue`: something to fix, filed on a simple list under a section for its app. */
+export interface LogIssueInput {
+  /** The list to file it on; none (or one that's gone) makes "Cortex fixes". */
+  listId?: string;
+  kind: "Fix" | "Idea";
+  title: string;
+  details?: string;
+  /** The app's name, which becomes the section. */
+  app: string;
+  /** Where the person was: the page's name and address. */
+  page: string;
+  url: string;
+}
+export interface LogIssueResult {
+  listId: string;
+  listName: string;
+  open: () => void;
+}
+
 /** Per-user preferences, stored as one JSON blob in `user_settings`. */
 export interface UserSettings {
   /** Selected theme + overrides (see `ThemePrefs` in hexium). */

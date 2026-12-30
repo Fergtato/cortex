@@ -152,7 +152,7 @@ const render = suggestMenu<MentionTarget>({
   className: "nx-menu--mention",
   label: "Link to",
   row: (t) => ({ key: t.key, title: t.title, hint: t.hint, icon: t.kind === "new" ? "page-plus" : t.kind === "page" ? "page" : "external", group: t.kind === "app" ? "Other apps" : t.kind === "new" ? undefined : "Pages" }),
-  empty: (q) => (q ? "No matches" : "Type to find a page"),
+  empty: (q) => (q ? "Looking…" : "Type to find a page, or anything in your apps"),
 });
 
 /** Remote results arrive late: only the latest query's answer is used. */
@@ -169,7 +169,7 @@ function itemsFor(host: () => MentionHost) {
     await new Promise((r) => setTimeout(r, 160));
     if (mine !== seq) return out;
     const remote = await h.search(q).catch(() => []);
-    return mine === seq ? [...out, ...remote.slice(0, 6)] : out;
+    return mine === seq ? [...out, ...remote.slice(0, 12)] : out;
   };
 }
 

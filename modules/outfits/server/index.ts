@@ -388,6 +388,8 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
     if (!named && !tag) continue;
     hits.push({ source: "outfits", id: r.id, title: r.name, snippet: tag ? `Outfit · ${tag}` : "Outfit", href: `/outfits/o/${r.id}`, icon: "star", score: named ? (r.name.toLowerCase().startsWith(ql) ? 3 : 2) : 1 });
   }
+  const trips = (await u.selectFrom(T.trips).select(["id", "name", "start_date"]).where(textMatch("name", q)).limit(3).execute()) as { id: string; name: string; start_date: string }[];
+  for (const r of trips) hits.push({ source: "outfits", id: r.id, title: r.name, snippet: `Trip · ${r.start_date}`, href: `/outfits/t/${r.id}`, icon: "map", score: 2 });
   return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
 }
 

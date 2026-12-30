@@ -255,3 +255,12 @@ button.cn-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
 .backup-list li { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--line-100); }
 .backup-list__what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .backup-list__what strong { font-weight: 500; }
+
+/* ---------- Log an issue (admins) ---------- */
+.issue { display: flex; flex-direction: column; gap: var(--space-3); }
+.issue p { margin: 0; }
+.issue textarea { resize: vertical; }
+.issue__where { overflow-wrap: anywhere; }
+.issue__list { display: flex; align-items: center; gap: var(--space-3); }
+.issue__list select { flex: 1; min-width: 0; }
+.issue__foot { display: flex; justify-content: flex-end; gap: var(--space-2); }

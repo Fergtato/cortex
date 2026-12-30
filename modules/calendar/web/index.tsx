@@ -43,6 +43,11 @@ const backup: ModuleBackup = {
 
 export const calendarModule: CortexModule = {
   id: "calendar",
+  places: [
+    { to: "/calendar?view=month", label: "Month" },
+    { to: "/calendar?view=week", label: "Week" },
+    { to: "/calendar?view=agenda", label: "Agenda" },
+  ],
   name: "Calendar",
   icon: "calendar",
   Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),

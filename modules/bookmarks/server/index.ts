@@ -461,6 +461,7 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
     .limit(40)
     .execute()) as any[];
   const ql = q.toLowerCase();
+  const cats = (await u.selectFrom(T.categories).select(["id", "name"]).where(textMatch("name", q)).limit(3).execute()) as any[];
   const hits: SearchHit[] = rows.map((r) => {
     const inTitle = String(r.title).toLowerCase().includes(ql);
     const text = inTitle ? r.description || r.site : [r.note, r.description, r.url].find((t: string) => t && t.toLowerCase().includes(ql)) ?? r.site;
@@ -476,6 +477,7 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
       for (const x of extra) if (titles.has(x.id)) hits.push({ source: "bookmarks", id: x.id, title: titles.get(x.id), snippet: x.snippet, href: `/bookmarks?open=${x.id}`, icon: "bookmark", score: 1 });
     }
   }
+  hits.push(...cats.map((r): SearchHit => ({ source: "bookmarks", id: `collection:${r.id}`, title: r.name, snippet: "Collection", href: `/bookmarks/c/${r.id}`, icon: "folder", score: 3 })));
   return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
 }
 

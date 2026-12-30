@@ -1033,7 +1033,9 @@ const STATUS_LABEL: Record<string, string> = { watchlist: "Watchlist", watching:
 async function search(ctx: ServerContext, userId: string, q: string, limit: number): Promise<SearchHit[]> {
   const rows = (await forUser(ctx.db, userId).selectFrom(T.entries).select(["media_type", "tmdb_id", "title", "status", "release_date"]).where(textMatch("title", q)).limit(limit).execute()) as any[];
   const ql = q.toLowerCase();
-  return rows.map((r) => ({
+  const lists = (await forUser(ctx.db, userId).selectFrom(T.lists).select(["id", "name"]).where(textMatch("name", q)).limit(3).execute()) as any[];
+  const own: SearchHit[] = lists.map((l) => ({ source: "watchlist", id: `list:${l.id}`, title: l.name, snippet: "List", href: `/watchlist/lists/${l.id}`, icon: "list", score: 2 }));
+  const titles: SearchHit[] = rows.map((r) => ({
     source: "watchlist",
     id: `${r.media_type}:${num(r.tmdb_id)}`,
     title: r.title,
@@ -1042,6 +1044,7 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
     icon: r.media_type === "tv" ? "tv" : "film",
     score: String(r.title).toLowerCase().startsWith(ql) ? 3 : 2,
   }));
+  return [...own, ...titles].slice(0, limit);
 }
 
 /** Global search beyond the library: films and shows on TMDB. */

@@ -16,4 +16,5 @@ export * from "./trash";
 export * from "./linked";
 export * from "./user";
 export * from "./private";
+export * from "./apps";
 export * from "./download";

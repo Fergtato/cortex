@@ -59,6 +59,10 @@ const backup: ModuleBackup = {
 
 export const booksModule: CortexModule = {
   id: "books",
+  places: [
+    { to: "/books/shelves", label: "My library" },
+    { to: "/books/collections", label: "Collections" },
+  ],
   name: "Books",
   icon: "book",
   Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),
