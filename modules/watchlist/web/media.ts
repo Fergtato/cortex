@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@cortex/core";
-import type { IntegrationsState, SeerrState } from "../shared/integrations";
+import type { IntegrationsState, SeerrSeasons, SeerrState } from "../shared/integrations";
 import type { MediaType } from "../shared/types";
 import { useEntryMap } from "./data";
 import { dateLocale } from "hexium";
@@ -30,6 +30,7 @@ export function useRefreshIntegrations() {
 export interface SeerrStatus {
   configured: boolean;
   state?: SeerrState;
+  seasons?: SeerrSeasons;
   link?: string;
 }
 

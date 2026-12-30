@@ -2,8 +2,8 @@ import { booksApi } from "./api";
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { forUser, rowsWhere, textMatch, trash, type AppEnv, type CortexServerModule, type SearchHit, type ServerContext } from "@cortex/core/server";
-import { STATUSES, WORK_KEY, type BookDetails, type BookStatus, type BookSummary, type LibraryBook } from "../shared/types";
+import { forUser, newId, rowsWhere, textMatch, trash, type AppEnv, type CortexServerModule, type SearchHit, type ServerContext } from "@cortex/core/server";
+import { STATUSES, WORK_KEY, type BookCollection, type BookDetails, type BookStatus, type BookSummary, type LibraryBook } from "../shared/types";
 
 /*
  * Books server: the library (one row per work you track) and an Open Library
@@ -12,7 +12,7 @@ import { STATUSES, WORK_KEY, type BookDetails, type BookStatus, type BookSummary
  * fan out to it. OPEN_LIBRARY_BASE points tests at a fake.
  */
 
-const T = { library: "books_library" } as const;
+const T = { library: "books_library", collections: "books_collections", collectionBooks: "books_collection_books" } as const;
 const OL = (process.env.OPEN_LIBRARY_BASE ?? "https://openlibrary.org").replace(/\/+$/, "");
 const DAY_MS = 86_400_000;
 const num = (v: unknown) => Number(v ?? 0);
@@ -40,6 +40,34 @@ const migrations = {
         .addColumn("added_at", "text", (c) => c.notNull())
         .addColumn("updated_at", "text", (c) => c.notNull())
         .addPrimaryKeyConstraint(`${T.library}_pk`, ["user_id", "work_key"])
+        .execute();
+    },
+  },
+  "0002_collections": {
+    async up(db: Kysely<any>) {
+      await db.schema
+        .createTable(T.collections)
+        .addColumn("id", "text", (c) => c.primaryKey())
+        .addColumn("user_id", "text", (c) => c.notNull())
+        .addColumn("name", "text", (c) => c.notNull())
+        .addColumn("description", "text", (c) => c.notNull())
+        .addColumn("created_at", "text", (c) => c.notNull())
+        .addColumn("updated_at", "text", (c) => c.notNull())
+        .execute();
+      await db.schema.createIndex("books_collections_user").on(T.collections).column("user_id").execute();
+      // The book's own details too: it needn't be in the library.
+      await db.schema
+        .createTable(T.collectionBooks)
+        .addColumn("user_id", "text", (c) => c.notNull())
+        .addColumn("collection_id", "text", (c) => c.notNull())
+        .addColumn("work_key", "text", (c) => c.notNull())
+        .addColumn("title", "text", (c) => c.notNull())
+        .addColumn("authors", "text", (c) => c.notNull())
+        .addColumn("cover_id", "integer")
+        .addColumn("year", "integer")
+        .addColumn("pages", "integer")
+        .addColumn("added_at", "text", (c) => c.notNull())
+        .addPrimaryKeyConstraint(`${T.collectionBooks}_pk`, ["user_id", "collection_id", "work_key"])
         .execute();
     },
   },
@@ -119,6 +147,20 @@ const toBook = (r: any): LibraryBook => ({
   addedAt: r.added_at,
   updatedAt: r.updated_at,
 });
+
+const nullable = (v: unknown) => (v === null || v === undefined ? null : num(v));
+const toSaved = (r: any): BookSummary => ({ key: r.work_key, title: r.title, authors: JSON.parse(r.authors || "[]"), coverId: nullable(r.cover_id), year: nullable(r.year), pages: nullable(r.pages) });
+
+async function readCollections(db: Kysely<any>, userId: string): Promise<BookCollection[]> {
+  const u = forUser(db, userId);
+  const [rows, books] = await Promise.all([
+    u.selectFrom(T.collections).selectAll().orderBy("created_at").execute() as Promise<any[]>,
+    u.selectFrom(T.collectionBooks).selectAll().orderBy("added_at").execute() as Promise<any[]>,
+  ]);
+  return rows.map((r) => ({ id: r.id, name: r.name, description: r.description, createdAt: r.created_at, books: books.filter((b) => b.collection_id === r.id).map(toSaved) }));
+}
+
+const collectionBody = z.object({ name: z.string().trim().min(1, "Give it a name").max(120), description: z.string().trim().max(500) });
 
 function routes(ctx: ServerContext) {
   const app = new Hono<AppEnv>();
@@ -229,10 +271,59 @@ function routes(ctx: ServerContext) {
     return c.body(null, 204);
   });
 
+  // ---- collections
+  const own = async (c: Context<AppEnv>) => (await q(c).selectFrom(T.collections).selectAll().where("id", "=", c.req.param("id") ?? "").executeTakeFirst()) as any;
+  const missing = (c: Context) => c.json({ error: "That collection doesn't exist." }, 404);
+  app.get("/collections", async (c) => c.json({ collections: await readCollections(ctx.db, c.get("userId")) }));
+  app.post("/collections", async (c) => {
+    const b = collectionBody.partial({ description: true }).safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return bad(c, b.error.issues[0]?.message ?? "Expected { name }");
+    const row = { id: newId(), name: b.data.name, description: b.data.description ?? "", created_at: now(), updated_at: now() };
+    await q(c).insertInto(T.collections, row).execute();
+    return c.json({ id: row.id, name: row.name, description: row.description, createdAt: row.created_at, books: [] } satisfies BookCollection, 201);
+  });
+  app.patch("/collections/:id", async (c) => {
+    const b = collectionBody.partial().safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return bad(c, b.error.issues[0]?.message ?? "Expected a name or description");
+    if (!(await own(c))) return missing(c);
+    await q(c).updateTable(T.collections).set({ ...b.data, updated_at: now() }).where("id", "=", c.req.param("id")).execute();
+    return c.json({ ok: true });
+  });
+  app.delete("/collections/:id", async (c) => {
+    const row = await own(c);
+    if (!row) return missing(c);
+    const [rows, books] = await Promise.all([rowsWhere(ctx.db, c.get("userId"), T.collections, "id", [row.id]), rowsWhere(ctx.db, c.get("userId"), T.collectionBooks, "collection_id", [row.id])]);
+    trash({ module: "books", kind: "collection", title: String(row.name), rows: { [T.collections]: rows, [T.collectionBooks]: books } });
+    await q(c).deleteFrom(T.collectionBooks).where("collection_id", "=", row.id).execute();
+    await q(c).deleteFrom(T.collections).where("id", "=", row.id).execute();
+    return c.body(null, 204);
+  });
+  app.put("/collections/:id/books/:key", async (c) => {
+    const key = keyOf(c);
+    const row = await own(c);
+    if (!row) return missing(c);
+    const saved: any = await q(c).selectFrom(T.library).selectAll().where("work_key", "=", key).executeTakeFirst();
+    const d = saved ? toSaved(saved) : await details(ctx, key);
+    await q(c)
+      .insertInto(T.collectionBooks, { collection_id: row.id, work_key: key, title: d.title, authors: JSON.stringify(d.authors), cover_id: d.coverId, year: d.year, pages: d.pages, added_at: now() })
+      .onConflict((oc) => oc.columns(["user_id", "collection_id", "work_key"]).doNothing())
+      .execute();
+    return c.json({ ok: true, title: d.title });
+  });
+  app.delete("/collections/:id/books/:key", async (c) => {
+    const key = keyOf(c);
+    const row = await own(c);
+    if (!row) return missing(c);
+    const rows = (await rowsWhere(ctx.db, c.get("userId"), T.collectionBooks, "collection_id", [row.id])).filter((r: any) => r.work_key === key);
+    if (rows.length) trash({ module: "books", kind: "book", title: `${rows[0].title} (from ${row.name})`, rows: { [T.collectionBooks]: rows } });
+    await q(c).deleteFrom(T.collectionBooks).where("collection_id", "=", row.id).where("work_key", "=", key).execute();
+    return c.body(null, 204);
+  });
+
   // ---- backup (Settings → Backup)
   app.get("/backup", async (c) => {
-    const rows = (await q(c).selectFrom(T.library).selectAll().execute()).map(({ user_id: _u, ...rest }: any) => rest);
-    return c.json({ library: rows });
+    const all = async (t: string) => (await q(c).selectFrom(t).selectAll().execute()).map(({ user_id: _u, ...rest }: any) => rest);
+    return c.json({ library: await all(T.library), collections: await all(T.collections), collectionBooks: await all(T.collectionBooks) });
   });
   app.post("/backup", async (c) => {
     const b = await c.req.json().catch(() => null);
@@ -240,12 +331,32 @@ function routes(ctx: ServerContext) {
     const rows = Array.isArray(b.data.library) ? b.data.library : [];
     await ctx.db.transaction().execute(async (trx) => {
       const u = forUser(trx, c.get("userId"));
-      if (b.mode === "replace") await u.deleteFrom(T.library).execute();
+      if (b.mode === "replace") for (const t of Object.values(T)) await u.deleteFrom(t).execute();
       for (const r of rows) {
         if (!r || typeof r !== "object" || !WORK_KEY.test(String(r.work_key))) continue;
         const { user_id: _u, ...values } = r;
         await u.deleteFrom(T.library).where("work_key", "=", values.work_key).execute();
         await u.insertInto(T.library, values).execute();
+      }
+      // Ids are global, so a collection from another account's file gets a new one.
+      const ids = new Map<string, string>();
+      for (const r of Array.isArray(b.data.collections) ? b.data.collections : []) {
+        if (!r || typeof r.id !== "string" || typeof r.name !== "string") continue;
+        const mine = await u.selectFrom(T.collections).select("id").where("id", "=", r.id).executeTakeFirst();
+        const taken = !mine && (await trx.selectFrom(T.collections).select("id").where("id", "=", r.id).executeTakeFirst());
+        const id = taken ? newId() : r.id;
+        ids.set(r.id, id);
+        const values = { name: r.name.slice(0, 120), description: String(r.description ?? "").slice(0, 500), created_at: String(r.created_at ?? now()), updated_at: now() };
+        if (mine) await u.updateTable(T.collections).set(values).where("id", "=", id).execute();
+        else await u.insertInto(T.collections, { id, ...values }).execute();
+      }
+      for (const r of Array.isArray(b.data.collectionBooks) ? b.data.collectionBooks : []) {
+        const id = ids.get(r?.collection_id);
+        if (!id || !WORK_KEY.test(String(r.work_key))) continue;
+        await u
+          .insertInto(T.collectionBooks, { collection_id: id, work_key: r.work_key, title: String(r.title ?? ""), authors: String(r.authors ?? "[]"), cover_id: r.cover_id ?? null, year: r.year ?? null, pages: r.pages ?? null, added_at: String(r.added_at ?? now()) })
+          .onConflict((oc) => oc.columns(["user_id", "collection_id", "work_key"]).doNothing())
+          .execute();
       }
     });
     return c.json({ ok: true, counts: { library: rows.length } });
@@ -257,7 +368,16 @@ function routes(ctx: ServerContext) {
 /** Global search: your library by title or author. */
 async function search(ctx: ServerContext, userId: string, text: string, limit: number): Promise<SearchHit[]> {
   const rows = (await forUser(ctx.db, userId).selectFrom(T.library).select(["work_key", "title", "authors", "status"]).where((eb) => eb.or([textMatch("title", text), textMatch("authors", text)])).limit(limit).execute()) as any[];
-  return rows.map((r) => ({ source: "books", id: r.work_key, title: r.title, snippet: (JSON.parse(r.authors || "[]") as string[]).join(", "), href: `/books/w/${r.work_key}`, icon: "book" }));
+  const sets = (await forUser(ctx.db, userId).selectFrom(T.collections).select(["id", "name"]).where(textMatch("name", text)).limit(3).execute()) as any[];
+  const collections: SearchHit[] = sets.map((r) => ({ source: "books", id: `collection:${r.id}`, title: r.name, snippet: "Book collection", href: `/books/collections/${r.id}`, icon: "folder", score: 1 }));
+  return [...collections, ...rows.map((r): SearchHit => ({ source: "books", id: r.work_key, title: r.title, snippet: (JSON.parse(r.authors || "[]") as string[]).join(", "), href: `/books/w/${r.work_key}`, icon: "book" }))].slice(0, limit);
 }
 
-export const booksServer: CortexServerModule = { id: "books", migrations, routes, search, api: booksApi };
+/** Global search beyond the library: books on Open Library. */
+async function searchCatalogue(ctx: ServerContext, userId: string, text: string, limit: number): Promise<SearchHit[]> {
+  const { results } = await searchBooks(ctx, text);
+  const have = new Set(((await forUser(ctx.db, userId).selectFrom(T.library).select("work_key").execute()) as any[]).map((r) => r.work_key));
+  return results.filter((b) => !have.has(b.key)).slice(0, limit).map((b) => ({ source: "books", id: b.key, title: b.title, snippet: [b.authors.slice(0, 2).join(", "), b.year].filter(Boolean).join(" · "), href: `/books/w/${b.key}`, icon: "book" }));
+}
+
+export const booksServer: CortexServerModule = { id: "books", migrations, routes, search, searchCatalogue, api: booksApi };

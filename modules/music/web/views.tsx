@@ -3,7 +3,7 @@ import { PageFrame, useRouter, type Crumb, type ModuleViewProps } from "@cortex/
 import { Button, Icon, Input, Segmented, Sidebar } from "hexium";
 import "hexium/media.css";
 import { AlbumCard, AlbumRow, ArtistCard, ArtistRow, artistPath, Blank, Cover, Row, TrackList } from "./cards";
-import { BASE, fans, useCharts, useGenre, useGenres, useLibrary, useLibraryIndex, useMusicActions, useMusicState, useSearch } from "./data";
+import { BASE, fans, useArtistTop, useCharts, useGenre, useGenres, useLibrary, useLibraryIndex, useMusicActions, useMusicState, useSearch } from "./data";
 import { NowPlaying, play } from "./player";
 import { ArtistPage } from "./artist";
 import { AlbumPage } from "./album";
@@ -139,7 +139,10 @@ function Hero() {
   const { navigate } = useRouter();
   const index = useLibraryIndex();
   const top = charts.data?.artists[0];
-  const song = charts.data?.tracks.find((t) => t.artistId === top?.id) ?? charts.data?.tracks[0];
+  // The number one artist often has no song in the song chart: theirs then comes from their own top songs, never from someone else.
+  const charted = charts.data?.tracks.find((t) => t.artistId === top?.id && t.hasPreview);
+  const own = useArtistTop(top && !charted ? top.id : 0);
+  const song = charted ?? own.data?.find((t) => t.hasPreview);
   if (!top)
     return charts.isPending ? (
       <section className="mu-hero is-skeleton" aria-hidden>

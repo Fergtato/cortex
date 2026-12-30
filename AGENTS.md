@@ -283,7 +283,9 @@ its last commit if you need to look something up.
   `IntegrationError`). Imports and syncs write watches only through
   `server/history.ts` `planWatches` / `applyPlan`, which skip events
   already logged. Seerr: `seerrOnWatchlisted` requests a title when it is
-  added (skips requested/available) plus a request button. Jellyfin: job
+  added (skips requested/available) plus a request button, and one per season
+  (`seerrSeasons`; the body's `seasons` is refused when malformed, never read
+  as "all"). Jellyfin: job
   `watchlist.jellyfin-sync` inside `ctx.asUser`, per-person cursor. Plex:
   sign-in by PIN, no stored token, so manual import only; a scan is an
   in-memory task the page polls (never one long request: the tunnel cuts
@@ -303,6 +305,9 @@ its last commit if you need to look something up.
   palette in `UserSettings.modules.books.spinePalette`, `web/palettes.ts`,
   validated; "cover" samples covers in the browser and caches them in
   `cortex.books.coverColours`).
+  Collections (`books_collections`, `books_collection_books`,
+  `web/collections.tsx`) hold their own snapshot of each book, so a book
+  needn't be in the library to be in one.
 - **Recipes** (`modules/recipes`): queryable fields (title, favourite,
   cook_count, last_cooked) are columns, and the card is one JSON `data`
   column validated by zod in `server/index.ts`. The whole cookbook loads at
@@ -613,7 +618,10 @@ its last commit if you need to look something up.
   failed send keeps the library row and says so. Removing trashes the row
   and deletes the artist in Lidarr with `deleteFiles=false`: Cortex never
   deletes music files. Album "Request" monitors and searches a Lidarr album
-  matched by title, or adds the artist with just that release group.
+  matched by title, or adds the artist with just that release group. Lidarr can't fetch one track,
+  so a song's button (`web/song.tsx`, `requestSong`) asks for its single
+  (`findSingle`, never an album of the same name); with none, or when the
+  metadata profile leaves singles out, it offers the album and asks first.
   Titles match through `findTitle` (`shared/types.ts`), never by a shared
   beginning: a wrong match downloads the wrong record. `normName` is saved as
   `name_key`, so changing it needs a migration like `0002_name_keys`.
@@ -699,7 +707,11 @@ its last commit if you need to look something up.
   redirects to the name-based path. The palette (`apps/web/src/search/`)
   is a lazy chunk preloaded 4 s after start; keys typed before it focuses
   are buffered into it, and Enter waits for the current words' results.
-  With an empty box it shows Recent: pages opened on this device
+  A second question, `GET /api/search/catalogue`, asks modules'
+  `searchCatalogue` (TMDB, Deezer, Open Library) for things not saved yet;
+  its rows go under "More in …", after the person's own, so nothing on screen
+  moves. Settings → Apps turns it off (`UserSettings.searchCatalogues`),
+  because it sends the typed words to those sites. With an empty box it shows Recent: pages opened on this device
   (`recent.ts`; PageFrame records any page whose last crumb is a title).
 - **Shares**: `CortexModule.shares` (`ShareDef { id, useValue }`) +
   `useShared(id)`: read-only data one app lets others see, undefined while

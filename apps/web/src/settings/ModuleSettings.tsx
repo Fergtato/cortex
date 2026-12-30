@@ -84,6 +84,10 @@ export function ModuleSettings() {
             ))}
           </ul>
         </Panel>
+        <Panel span={12} label="Search">
+          <Toggle checked={settings.searchCatalogues !== false} onChange={(on) => update({ searchCatalogues: on ? undefined : false })} label="Look in film, music and book catalogues too" />
+          <p className="settings-hint">Global search sends the words you type to TMDB, Deezer and Open Library, for the apps that are on.</p>
+        </Panel>
       </Grid>
     </PageFrame>
   );

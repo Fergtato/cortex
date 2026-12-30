@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ApiError, defineOp, page, paged, ymd, type ApiCall, type ApiOperation } from "@cortex/core/server";
-import { WORK_KEY, type BookDetails, type BookSummary, type LibraryBook } from "../shared/types";
+import { WORK_KEY, type BookCollection, type BookDetails, type BookSummary, type LibraryBook } from "../shared/types";
 
 /*
  * Books for API tokens, through the module's own routes. Open Library's
@@ -33,6 +33,15 @@ async function mustBook(call: ApiCall, key: string): Promise<LibraryBook> {
   if (!b) throw new ApiError("not_found", "That book isn't in the library");
   return b;
 }
+
+const collectionsOf = async (call: ApiCall) => (await call.module<{ collections: BookCollection[] }>("GET", "/collections")).collections;
+const collectionOut = (c: BookCollection) => ({ id: c.id, name: c.name, description: c.description, books: c.books.map(summaryOut), url: `/books/collections/${c.id}` });
+async function mustCollection(call: ApiCall, id: string): Promise<BookCollection> {
+  const c = (await collectionsOf(call)).find((x) => x.id === id);
+  if (!c) throw new ApiError("not_found", "That collection doesn't exist");
+  return c;
+}
+const ID = z.string().min(1).max(60);
 
 export const booksApi: ApiOperation[] = [
   defineOp({
@@ -136,5 +145,66 @@ export const booksApi: ApiOperation[] = [
       return { deleted: true, title: b.title };
     },
     summary: (_i, o) => `Removed "${o.title}"`,
+  }),
+  defineOp({
+    id: "books.list_collections",
+    app: "books",
+    access: "read",
+    method: "GET",
+    path: "/books/collections",
+    title: "List book collections",
+    description: "Every collection with its books, in the order they were added.",
+    input: page,
+    async run(i, call) {
+      return paged((await collectionsOf(call)).map(collectionOut), i);
+    },
+  }),
+  defineOp({
+    id: "books.create_collection",
+    app: "books",
+    access: "write",
+    method: "POST",
+    path: "/books/collections",
+    title: "Make a book collection",
+    description: "Makes an empty collection. Add books with books.add_to_collection.",
+    input: z.object({ name: z.string().trim().min(1).max(120), description: z.string().trim().max(500).default("") }),
+    async run(i, call) {
+      return collectionOut(await call.module<BookCollection>("POST", "/collections", i));
+    },
+    summary: (_i, o) => `Made the collection "${o.name}"`,
+  }),
+  defineOp({
+    id: "books.add_to_collection",
+    app: "books",
+    access: "write",
+    method: "PUT",
+    path: "/books/collections/{id}/books/{key}",
+    title: "Add a book to a collection",
+    description: "Adds a book by its Open Library key. It needn't be in the library.",
+    input: z.object({ id: ID, key: KEY }),
+    async run(i, call) {
+      await mustCollection(call, i.id);
+      await call.ctx.savedConnection(() => call.module("PUT", `/collections/${i.id}/books/${i.key}`));
+      return collectionOut(await mustCollection(call, i.id));
+    },
+    summary: (_i, o) => `Added a book to "${o.name}"`,
+  }),
+  defineOp({
+    id: "books.remove_from_collection",
+    app: "books",
+    access: "delete",
+    method: "DELETE",
+    path: "/books/collections/{id}/books/{key}",
+    title: "Take a book out of a collection",
+    description: "Takes a book out of a collection, into Trash. It stays in the library if it's there.",
+    input: z.object({ id: ID, key: KEY }),
+    async run(i, call) {
+      const c = await mustCollection(call, i.id);
+      const b = c.books.find((x) => x.key === i.key);
+      if (!b) throw new ApiError("not_found", "That book isn't in the collection");
+      await call.module("DELETE", `/collections/${i.id}/books/${i.key}`);
+      return { deleted: true, title: b.title, collection: c.name };
+    },
+    summary: (_i, o) => `Took "${o.title}" out of "${o.collection}"`,
   }),
 ];

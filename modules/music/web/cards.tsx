@@ -3,6 +3,7 @@ import { useRouter } from "@cortex/core";
 import { Button, Icon } from "hexium";
 import { share, type AlbumSummary, type ArtistSummary, type LibraryArtist, type Track } from "../shared/types";
 import { BASE, duration, fans, TYPE_LABEL, useLibraryIndex, year } from "./data";
+import { RequestSong } from "./song";
 import { PlayButton } from "./player";
 
 export const artistPath = (id: number) => `${BASE}/artist/${id}`;
@@ -147,9 +148,9 @@ export function AlbumRow(props: { title: string; albums: AlbumSummary[] | undefi
 
 /**
  * Tracks as rows: number or cover, title, artist and album links, length,
- * and a preview button. `action` adds a button per row (request).
+ * a preview button, and a download button when Lidarr is connected.
  */
-export function TrackList({ tracks, numbered, showAlbum = true, showArtist = true, action }: { tracks: Track[]; numbered?: boolean; showAlbum?: boolean; showArtist?: boolean; action?: (t: Track) => ReactNode }) {
+export function TrackList({ tracks, numbered, showAlbum = true, showArtist = true }: { tracks: Track[]; numbered?: boolean; showAlbum?: boolean; showArtist?: boolean }) {
   const { navigate } = useRouter();
   const discs = new Set(tracks.map((t) => t.disc)).size > 1;
   let lastDisc = 0;
@@ -189,7 +190,7 @@ export function TrackList({ tracks, numbered, showAlbum = true, showArtist = tru
               )}
             </span>
             <span className="mu-track__time">{duration(t.duration)}</span>
-            {action && <span className="mu-track__act">{action(t)}</span>}
+            <RequestSong track={t} />
           </li>
         );
       })}

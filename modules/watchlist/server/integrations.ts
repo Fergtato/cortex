@@ -3,7 +3,7 @@ import type { Kysely } from "kysely";
 import { z } from "zod";
 import { forUser, newId, rowsWhere, trash, type AppEnv, type JobDef, type ServerContext } from "@cortex/core/server";
 import type { MediaType } from "../shared/types";
-import { JELLYFIN_INTERVALS, type IntegrationsState, type JellyfinInfo, type PlexTask, type SeerrState, type TaskProgress } from "../shared/integrations";
+import { JELLYFIN_INTERVALS, type IntegrationsState, type JellyfinInfo, type PlexTask, type SeerrSeasons, SeerrState, type TaskProgress } from "../shared/integrations";
 import { applyPlan, planWatches, type HistoryDeps, type WatchPlan } from "./history";
 import { jellyfinBase, jellyfinPlayed, jellyfinTest, type JellyfinCreds } from "./jellyfin";
 import { IntegrationError } from "./net";
@@ -116,19 +116,21 @@ async function seerrCreds(ctx: ServerContext, uid: string): Promise<(SeerrCreds 
   return { url: row.base_url, apiKey, ...parse(row.settings, SEERR_DEFAULTS) };
 }
 
+type SeerrTitle = { state: SeerrState; seasons: SeerrSeasons };
+
 // Status reads are cached briefly so posters and peeks don't hammer Seerr.
-const seerrCache = new Map<string, { at: number; state: SeerrState }>();
+const seerrCache = new Map<string, { at: number; value: SeerrTitle }>();
 const SEERR_TTL = 60_000;
 const seerrKey = (uid: string, type: MediaType, id: number) => `${uid}:${type}:${id}`;
 
-async function cachedSeerrStatus(ctx: ServerContext, uid: string, c: SeerrCreds, type: MediaType, id: number, fresh = false): Promise<SeerrState> {
+async function cachedSeerrStatus(ctx: ServerContext, uid: string, c: SeerrCreds, type: MediaType, id: number, fresh = false): Promise<SeerrTitle> {
   const k = seerrKey(uid, type, id);
   const hit = seerrCache.get(k);
-  if (!fresh && hit && Date.now() - hit.at < SEERR_TTL) return hit.state;
-  const state = await seerrStatus(ctx, c, type, id);
-  seerrCache.set(k, { at: Date.now(), state });
+  if (!fresh && hit && Date.now() - hit.at < SEERR_TTL) return hit.value;
+  const value = await seerrStatus(ctx, c, type, id);
+  seerrCache.set(k, { at: Date.now(), value });
   if (seerrCache.size > 5000) seerrCache.delete(seerrCache.keys().next().value!);
-  return state;
+  return value;
 }
 
 /**
@@ -142,7 +144,7 @@ export async function seerrOnWatchlisted(ctx: ServerContext, uid: string, type: 
     if (!c?.autoRequest || (await isDemoUser(ctx, uid))) return;
     // The owner's own network rules: an API token's stricter ones would block a LAN Seerr.
     await ctx.savedConnection(async () => {
-      const state = await cachedSeerrStatus(ctx, uid, c, type, id, true);
+      const { state } = await cachedSeerrStatus(ctx, uid, c, type, id, true);
       if (state !== "none") return;
       await seerrRequest(ctx, c, type, id, c.tvSeasons);
     });
@@ -362,8 +364,8 @@ export function integrationRoutes(ctx: ServerContext, deps: HistoryDeps) {
       const { type, id } = titleParams(c);
       const creds = await seerrCreds(ctx, c.get("userId"));
       if (!creds) return c.json({ configured: false });
-      const state = await cachedSeerrStatus(ctx, c.get("userId"), creds, type, id, c.req.query("fresh") === "1");
-      return c.json({ configured: true, state, link: `${creds.url}/${type}/${id}` });
+      const title = await cachedSeerrStatus(ctx, c.get("userId"), creds, type, id, c.req.query("fresh") === "1");
+      return c.json({ configured: true, ...title, link: `${creds.url}/${type}/${id}` });
     }),
   );
 
@@ -372,13 +374,15 @@ export function integrationRoutes(ctx: ServerContext, deps: HistoryDeps) {
       const blocked = noDemo(c);
       if (blocked) return blocked;
       const { type, id } = titleParams(c);
-      const b = z.object({ seasons: z.enum(["all", "first"]).optional() }).safeParse(await c.req.json().catch(() => ({})));
+      const b = z.object({ seasons: z.union([z.enum(["all", "first"]), z.number().int().min(1).max(200)]).optional() }).safeParse(await c.req.json().catch(() => ({})));
+      // Asking for one season must never turn into asking for all of them.
+      if (!b.success) return bad(c, "Expected { seasons: all, first or a season number }");
       const uid = c.get("userId");
       const creds = await seerrCreds(ctx, uid);
       if (!creds) return bad(c, "Connect Seerr in Settings → Watchlist first.");
-      await seerrRequest(ctx, creds, type, id, (b.success && b.data.seasons) || creds.tvSeasons);
-      const state = await cachedSeerrStatus(ctx, uid, creds, type, id, true).catch(() => "pending" as SeerrState);
-      return c.json({ configured: true, state, link: `${creds.url}/${type}/${id}` });
+      await seerrRequest(ctx, creds, type, id, b.data.seasons ?? creds.tvSeasons);
+      const title = await cachedSeerrStatus(ctx, uid, creds, type, id, true).catch((): SeerrTitle => ({ state: "pending", seasons: typeof b.data.seasons === "number" ? { [b.data.seasons]: "pending" } : {} }));
+      return c.json({ configured: true, ...title, link: `${creds.url}/${type}/${id}` });
     }),
   );
 

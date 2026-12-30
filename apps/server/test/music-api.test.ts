@@ -19,6 +19,8 @@ const A = "owner@example.test";
 const B = "other@example.test";
 const MBID = "11111111-2222-4333-8444-555555555555";
 const RG = "66666666-7777-4888-8999-000000000000";
+const SINGLE = "77777777-8888-4999-8aaa-111111111111";
+let singles = false;
 let s: TestServer;
 let fake: Server;
 let fakeBase: string;
@@ -48,11 +50,12 @@ before(async () => {
     if (p === "/dz/album/11") return send(200, { id: 11, title: "Firstborn", record_type: "album", release_date: "2022-01-01", artist: { id: 1, name: "Test Band" }, tracks: { data: [] }, genres: { data: [] }, duration: 0 });
     // MusicBrainz
     if (p === "/mb/url") return send(200, { relations: [{ "target-type": "artist", artist: { id: MBID } }] });
-    if (p === "/mb/release-group") return send(200, { "release-groups": [{ id: RG, title: "First", "primary-type": "Album" }] });
+    if (p === "/mb/release-group") return send(200, { "release-groups": [{ id: RG, title: "First", "primary-type": "Album" }, { id: SINGLE, title: "Opener", "primary-type": "Single" }] });
     // Lidarr
     if (p === "/lidarr/api/v1/system/status") return send(200, { appName: "Lidarr", version: "2.9.0" });
     if (p === "/lidarr/api/v1/qualityprofile") return send(200, [{ id: 1, name: "Any" }]);
     if (p === "/lidarr/api/v1/metadataprofile") return send(200, [{ id: 1, name: "Standard" }]);
+    if (p === "/lidarr/api/v1/metadataprofile/1") return send(200, { id: 1, primaryAlbumTypes: [{ albumType: { name: "Single" }, allowed: singles }] });
     if (p === "/lidarr/api/v1/rootfolder") return send(200, [{ path: "/music" }]);
     if (p === "/lidarr/api/v1/artist/lookup") return send(200, [{ foreignArtistId: MBID, artistName: "Test Band" }]);
     if (p === "/lidarr/api/v1/artist" && rq.method === "GET") return send(200, lidarrArtists);
@@ -121,6 +124,21 @@ test("search, read and add an artist to Lidarr, request an album, remove", async
   const gone = seen.find((x) => x.method === "DELETE");
   assert.match(gone!.path, /deleteFiles=false/);
   assert.equal((await call("GET", "/music/library")).json.items.length, 0);
+});
+
+test("one song: its single is requested, never the album without asking", async () => {
+  const ask = (title: string) => req(s.base, "POST", "/api/music/library/request-song", { cookie, body: { artistDeezerId: 1, artistName: "Test Band", title } });
+  const adds = () => seen.filter((x) => x.method === "POST" && x.path === "/lidarr/api/v1/artist");
+  const before = adds().length;
+  const none = await ask("First");
+  assert.equal(none.status, 200, none.text);
+  assert.equal(none.json.result, "album-only", "an album of the same name isn't the song");
+  assert.match((await ask("Opener")).json.reason, /metadata profile/);
+  assert.equal(adds().length, before, "nothing sent yet");
+  singles = true;
+  const r = await ask("Opener (feat. Someone)");
+  assert.deepEqual(r.json, { result: "requested", title: "Opener" });
+  assert.deepEqual(adds().at(-1)!.body.addOptions.albumsToMonitor, [SINGLE]);
 });
 
 test("a token's own addresses are still refused on private networks", async () => {

@@ -67,3 +67,48 @@ export function SeerrRequest({ type, id, size = "md" }: { type: MediaType; id: n
     </span>
   );
 }
+
+/** One season's download button or state, on the show's season list. Nothing without Seerr. */
+export function SeerrSeason({ id, season }: { id: number; season: number }) {
+  const status = useSeerrStatus("tv", id);
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const s = status.data;
+  if (!s?.configured || !s.state || s.state === "blocked") return null;
+  // A show Seerr has in full may not list its seasons one by one.
+  const state = s.seasons?.[season] ?? (s.state === "available" ? "available" : "none");
+  if (!REQUESTABLE.includes(state))
+    return (
+      <span className="wl-seerr__state" data-state={state} title={`Season ${season} on Seerr: ${SEERR_LABELS[state]}`}>
+        <span className="wl-seerr__dot" aria-hidden />
+        {SEASON_LABELS[state] ?? SEERR_LABELS[state]}
+      </span>
+    );
+  const request = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await api<SeerrStatus>(`/watchlist/integrations/seerr/request/tv/${id}`, { method: "POST", json: { seasons: season } });
+      qc.setQueriesData({ queryKey: ["watchlist", "seerr", "tv", id] }, next);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Button size="sm" variant="ghost" icon="download" onClick={request} disabled={busy} aria-label={`Request season ${season} on Seerr`} title={error ?? `Request season ${season} on Seerr`}>
+        {busy ? "Requesting…" : error ? "Try again" : "Request"}
+      </Button>
+      {error && (
+        <span className="wl-seerr__err" role="alert">
+          {error}
+        </span>
+      )}
+    </>
+  );
+}
+
+const SEASON_LABELS: Partial<Record<SeerrState, string>> = { pending: "Awaiting approval", processing: "On its way", partial: "Partly available" };

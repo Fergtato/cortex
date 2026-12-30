@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, readRecent, splitPath, useRouter, type CortexModule, type SearchHit } from "@cortex/core";
+import { api, readRecent, splitPath, useRouter, useSettings, type CortexModule, type SearchHit } from "@cortex/core";
 import { Icon, useLayer, type IconName } from "hexium";
 import "./search.css";
 
@@ -71,6 +71,19 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
     placeholderData: (prev) => prev,
   });
 
+  // Films, music and books nobody has saved yet. A slower second question, so the person's own things never wait for it.
+  const { settings } = useSettings();
+  const catalogues = settings.searchCatalogues !== false;
+  const slow = useDebounced(q.trim(), 450);
+  const apps = modules.map((m) => m.id).join(",");
+  const more = useQuery({
+    queryKey: ["search", "catalogue", slow, apps],
+    queryFn: () => api<{ hits: SearchHit[] }>(`/search/catalogue?q=${encodeURIComponent(slow)}&apps=${apps}`).then((r) => r.hits),
+    enabled: catalogues && slow.length >= 3,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
   // Recently opened pages (this device), shown while the box is empty.
   const [recent] = useState(() => readRecent());
   const groups = useMemo<Group[]>(() => {
@@ -104,8 +117,16 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
           });
       }
     }
+    // After everything of the person's own, so rows already on screen don't move.
+    if (catalogues && slow === q.trim() && more.data) {
+      const shown = new Set(out.flatMap((g) => g.rows.map((r) => r.href)));
+      for (const m of modules) {
+        const hits = more.data.filter((h) => h.source === m.id && !shown.has(h.href));
+        if (hits.length) out.push({ id: `more:${m.id}`, label: `More in ${m.name}`, rows: hits.map((h) => ({ key: `more:${h.source}:${h.id}`, title: h.title, snippet: h.snippet, icon: (h.icon as IconName) ?? m.icon, href: h.href })) });
+      }
+    }
     return out;
-  }, [q, term, remote.data, modules, recent]);
+  }, [q, term, remote.data, modules, recent, catalogues, slow, more.data]);
 
   const flat = groups.flatMap((g) => g.rows);
   useEffect(() => setActive(0), [q, remote.data]);
@@ -129,7 +150,8 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
       open(flat[0]);
     }
   });
-  const nothing = term.length >= 2 && !searching && remote.isSuccess && flat.length === 0;
+  const looking = catalogues && q.trim().length >= 3 && (more.isFetching || slow !== q.trim());
+  const nothing = term.length >= 2 && !searching && !looking && remote.isSuccess && flat.length === 0;
   let i = -1;
 
   useLayer(true);
@@ -206,6 +228,7 @@ export default function SearchPalette({ modules, takeTyped, onClose }: { modules
               })}
             </section>
           ))}
+          {looking && !searching && <p className="gs__empty">Looking in catalogues…</p>}
           {nothing && <p className="gs__empty">Nothing matches "{term}".</p>}
           {remote.isError && <p className="gs__empty">Search failed. Check the connection and try again.</p>}
           {q.trim().length === 1 && <p className="gs__empty">Keep typing to search inside apps.</p>}

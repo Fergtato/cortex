@@ -42,6 +42,16 @@ export interface LibraryBook extends BookSummary {
   updatedAt: string;
 }
 
+/** A set of books of the person's own making; they needn't be in the library. */
+export interface BookCollection {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  /** In the order they were added. */
+  books: BookSummary[];
+}
+
 export const WORK_KEY = /^OL\d{1,12}W$/;
 
 /** Cover image from Open Library's cover service (loaded by the browser). */

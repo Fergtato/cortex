@@ -780,3 +780,11 @@ button.wl-tcard__title:hover { text-decoration: underline; text-underline-offset
   .wl-rating { font-size: 12px; }
   .wl-card__title, .wl-hero__facts { font-size: 15px; }
 }
+
+/* A season's buttons: beside its name, or in a row of their own under it on phones when Seerr adds one. */
+.wl-season__acts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 639px) {
+  .wl-season__head:has(.wl-seerr__state, .wl-season__acts > * + *) { flex-wrap: wrap; }
+  .wl-season__head:has(.wl-seerr__state, .wl-season__acts > * + *) .wl-season__toggle { flex-basis: 100%; }
+  .wl-season__head:has(.wl-seerr__state, .wl-season__acts > * + *) .wl-season__acts { width: 100%; justify-content: space-between; padding-left: 62px; }
+}

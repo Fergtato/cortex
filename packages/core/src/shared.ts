@@ -25,6 +25,8 @@ export interface UserSettings {
   /** Module ids the person has switched off. */
   disabledModules: string[];
   /** Clock times: follow the locale, or force 12- or 24-hour. */
+  /** Global search also looks in film, music and book catalogues (default on). */
+  searchCatalogues?: boolean;
   timeFormat?: "auto" | "12" | "24";
   /** IANA time zone, for "today" in API calls (Settings → API). The server falls back to its own. */
   timeZone?: string;

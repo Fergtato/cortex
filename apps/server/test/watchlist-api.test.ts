@@ -2,6 +2,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { seerrSeasons } from "../../../modules/watchlist/server/seerr";
 import { insertToken } from "./db";
 import { createUser, req, signUp, startServer, type TestServer } from "./harness";
 
@@ -164,6 +165,31 @@ test("filing a title asks the owner's saved Seerr, despite the token's network r
   for (let i = 0; i < 40 && !seerrRequests.length; i++) await new Promise((r) => setTimeout(r, 50));
   assert.equal(seerrRequests.length, 1);
   assert.equal(seerrRequests[0].mediaId, 550);
+});
+
+test("one season can be requested on Seerr, and nothing vaguer", async () => {
+  seerrRequests.length = 0;
+  const ask = (body: unknown) => req(s.base, "POST", "/api/watchlist/integrations/seerr/request/tv/1399", { cookie, body });
+  const r = await ask({ seasons: 2 });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(seerrRequests[0].seasons, [2]);
+  assert.equal((await ask({ seasons: 0 })).status, 400, "a bad season isn't taken as all of them");
+  assert.equal(seerrRequests.length, 1);
+});
+
+test("season states come from Seerr's library first, then its newest request", () => {
+  const raw = {
+    mediaInfo: {
+      seasons: [{ seasonNumber: 1, status: 5 }, { seasonNumber: 2, status: 4 }, { seasonNumber: 3, status: 1 }],
+      requests: [
+        { createdAt: "2026-02-01", status: 1, seasons: [{ seasonNumber: 3, status: 1 }] },
+        { createdAt: "2026-01-01", status: 3, seasons: [{ seasonNumber: 3, status: 1 }, { seasonNumber: 4, status: 1 }] },
+        { createdAt: "2026-03-01", status: 2, is4k: true, seasons: [{ seasonNumber: 5, status: 2 }] },
+      ],
+    },
+  };
+  assert.deepEqual(seerrSeasons(raw), { 1: "available", 2: "partial", 3: "pending", 4: "declined" });
+  assert.deepEqual(seerrSeasons({}), {});
 });
 
 test("another person's library; deleting needs the tick", async () => {

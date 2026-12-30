@@ -252,3 +252,14 @@ export function findTitle<T extends { title: string; type: string; secondaryType
     best(list.filter((x) => isEditionOf(normName(x.title), want) || isEditionOf(want, normName(x.title))))
   );
 }
+
+/** What came of asking for one song. "album-only" means it has no single Lidarr can fetch; `reason` says why. */
+export type SongRequest = { result: "requested"; title: string } | { result: "album-only"; reason: string };
+
+/** The single a song came out on. Only a true single under the song's own name: an album that shares the name would download the lot. */
+export function findSingle<T extends { title: string; type: string; secondaryTypes: string[] }>(list: T[], song: string): T | undefined {
+  // "Song (feat. Someone)" is released as "Song"
+  const bare = song.replace(/\s*[([](?:feat|ft|with)\.?\s[^)\]]*[)\]]/gi, "").trim() || song;
+  const singles = list.filter((x) => x.type.toLowerCase() === "single" && !x.secondaryTypes.length);
+  return singles.find((x) => flat(x.title) === flat(song)) ?? singles.find((x) => flat(x.title) === flat(bare)) ?? singles.find((x) => normName(x.title) === normName(bare));
+}

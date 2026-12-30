@@ -4,7 +4,7 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import type { AppEnv, InstanceInfo, ServerContext } from "@cortex/core/server";
+import type { AppEnv, InstanceInfo, ServerContext, SearchHit } from "@cortex/core/server";
 import { countUsers, createAuth, migrateAuth } from "./auth";
 import { config } from "./config";
 import { aiRouter, createAiService } from "./ai";
@@ -198,25 +198,35 @@ app.route("/api/demo", demoRouter(ctx));
 
 // Global search (Ctrl+K): every module's `search` hook at once. A module that
 // fails or is slow is left out rather than holding up the rest.
+async function askAll(ms: number, asks: { id: string; run: () => Promise<SearchHit[]> }[], per: number) {
+  const lists = await Promise.all(
+    asks.map(({ id, run }) =>
+      Promise.race([
+        run().catch((err) => {
+          console.error(`[search] ${id}:`, (err as Error)?.message ?? err);
+          return [];
+        }),
+        new Promise<SearchHit[]>((r) => setTimeout(() => r([]), ms)),
+      ]).then((hits) => hits.slice(0, per)),
+    ),
+  );
+  return lists.flat();
+}
 app.get("/api/search", async (c) => {
   const q = (c.req.query("q") ?? "").trim().slice(0, 100);
   if (q.length < 2) return c.json({ hits: [] });
   const uid = c.get("userId");
-  const per = 8;
-  const timeout = <T>(p: Promise<T>, ms: number, fallback: T) => Promise.race([p, new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
-  const lists = await Promise.all(
-    SERVER_MODULES.filter((m) => m.search).map((m) =>
-      timeout(
-        m.search!(ctx, uid, q, per).catch((err) => {
-          console.error(`[search] ${m.id}:`, err);
-          return [];
-        }),
-        2500,
-        [],
-      ).then((hits) => hits.slice(0, per)),
-    ),
-  );
-  return c.json({ hits: lists.flat() });
+  return c.json({ hits: await askAll(2500, SERVER_MODULES.filter((m) => m.search).map((m) => ({ id: m.id, run: () => m.search!(ctx, uid, q, 8) })), 8) });
+});
+// Titles nobody has saved yet, from the apps' public catalogues. Apart from the
+// search above so its answers never wait for another site. `apps` lists the
+// apps that are on.
+app.get("/api/search/catalogue", async (c) => {
+  const q = (c.req.query("q") ?? "").trim().slice(0, 100);
+  if (q.length < 3) return c.json({ hits: [] });
+  const uid = c.get("userId");
+  const apps = new Set((c.req.query("apps") ?? "").split(","));
+  return c.json({ hits: await askAll(8000, SERVER_MODULES.filter((m) => m.searchCatalogue && apps.has(m.id)).map((m) => ({ id: m.id, run: () => m.searchCatalogue!(ctx, uid, q, 6) })), 6) });
 });
 for (const mod of SERVER_MODULES) {
   if (mod.routes) app.route(`/api/${mod.id}`, mod.routes(ctx));

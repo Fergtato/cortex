@@ -1,6 +1,6 @@
 import type { ServerContext } from "@cortex/core/server";
 import type { MediaType } from "../shared/types";
-import type { SeerrState } from "../shared/integrations";
+import type { SeerrSeasons, SeerrState } from "../shared/integrations";
 import { call, errorText, IntegrationError, jsonOf, normaliseUrl } from "./net";
 
 /*
@@ -60,20 +60,40 @@ export function seerrState(raw: any): SeerrState {
   return "none";
 }
 
-export async function seerrStatus(ctx: ServerContext, c: SeerrCreds, type: MediaType, id: number): Promise<SeerrState> {
+/** Each season's state: what Seerr has for it, else the newest request that names it. */
+export function seerrSeasons(raw: any): SeerrSeasons {
+  const out: SeerrSeasons = {};
+  const requests = ((raw?.mediaInfo?.requests ?? []) as any[]).filter((r) => !r?.is4k).sort((a, b) => String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")));
+  for (const r of requests)
+    for (const s of (r.seasons ?? []) as any[]) {
+      const st = Number(r.status) === 3 ? 3 : Number(s.status ?? r.status);
+      out[Number(s.seasonNumber)] = st === 3 ? "declined" : st === 4 ? "failed" : st === 5 ? "available" : st === 1 ? "pending" : "processing";
+    }
+  for (const s of (raw?.mediaInfo?.seasons ?? []) as any[]) {
+    const st = Number(s.status);
+    if (st === 5) out[Number(s.seasonNumber)] = "available";
+    else if (st === 4) out[Number(s.seasonNumber)] = "partial";
+    else if (st === 3 && !out[Number(s.seasonNumber)]) out[Number(s.seasonNumber)] = "processing";
+  }
+  return out;
+}
+
+export async function seerrStatus(ctx: ServerContext, c: SeerrCreds, type: MediaType, id: number): Promise<{ state: SeerrState; seasons: SeerrSeasons }> {
   try {
-    return seerrState(await get(ctx, c, `/${type}/${id}`));
+    const raw = await get(ctx, c, `/${type}/${id}`);
+    return { state: seerrState(raw), seasons: seerrSeasons(raw) };
   } catch (e) {
     // Seerr answers 404 for titles TMDB has but it hasn't cached yet: nothing requested.
-    if (e instanceof IntegrationError && e.status === 404) return "none";
+    if (e instanceof IntegrationError && e.status === 404) return { state: "none", seasons: {} };
     throw e;
   }
 }
 
-/** Requests a title. TV asks for every season or the first one. Already requested counts as done. */
-export async function seerrRequest(ctx: ServerContext, c: SeerrCreds, type: MediaType, id: number, tvSeasons: "all" | "first"): Promise<void> {
+/** Requests a title. TV asks for every season, the first one, or one by number. Already requested counts as done. */
+export async function seerrRequest(ctx: ServerContext, c: SeerrCreds, type: MediaType, id: number, tvSeasons: "all" | "first" | number): Promise<void> {
   const body: Record<string, unknown> = { mediaType: type, mediaId: id, is4k: false };
-  if (type === "tv") {
+  if (type === "tv" && typeof tvSeasons === "number") body.seasons = [tvSeasons];
+  else if (type === "tv") {
     // Explicit season numbers work on every Seerr version ("all" only on newer ones).
     const tv = await get(ctx, c, `/tv/${id}`);
     const seasons = ((tv?.seasons ?? []) as any[]).map((s) => Number(s.seasonNumber)).filter((n) => n > 0).sort((a, b) => a - b);
