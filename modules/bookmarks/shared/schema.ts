@@ -66,6 +66,11 @@ export const bulkPatch = z.object({
   removeCategoryIds: z.array(ID).max(100).optional(),
 });
 
+/** Links dumped in the inbox, saved at once and read afterwards. */
+export const inboxImport = z.object({
+  links: z.array(z.object({ url: URL_SCHEMA, title: z.string().trim().max(500).optional(), tags: TAGS.optional() })).min(1).max(1000),
+});
+
 export const copyRequest = z.object({ mode: z.enum(COPY_MODES) });
 
 export const categoryCreate = z.object({

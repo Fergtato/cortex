@@ -19,8 +19,8 @@ export const KIND_LABELS: Record<Kind, { one: string; many: string }> = {
   product: { one: "Product", many: "Products" },
 };
 
-/** Where an item sits: the main library, the read-later pile, or put away. */
-export const STATUSES = ["saved", "later", "archived"] as const;
+/** Where an item sits: the inbox (waiting to be sorted), the main library, the read-later pile, or put away. */
+export const STATUSES = ["inbox", "saved", "later", "archived"] as const;
 export type Status = (typeof STATUSES)[number];
 
 /**
@@ -78,6 +78,8 @@ export interface Bookmark {
   tags: string[];
   categoryIds: string[];
   copy: LocalCopy | null;
+  /** Imported, and its page is still to be read (title and picture to come). */
+  reading: boolean;
   createdAt: string;
   updatedAt: string;
 }

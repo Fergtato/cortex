@@ -104,6 +104,7 @@ const shares: ShareDef[] = [{ id: "bookmarks.items", useValue: useSummaries }];
 export const bookmarksModule: CortexModule = {
   id: "bookmarks",
   places: [
+    { to: "/bookmarks/inbox", label: "Inbox" },
     { to: "/bookmarks/later", label: "Read later" },
     { to: "/bookmarks/favourites", label: "Favourites" },
     { to: "/bookmarks/archive", label: "Archive" },

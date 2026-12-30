@@ -508,6 +508,14 @@ its last commit if you need to look something up.
   (https, `tiktokcdn` hosts only); older TikToks update on "Read the link
   again". `server/html.ts` parses, extracts the article and serialises an allowlist.
   Saved pages render only through `web/sanitize.ts` (DOMParser allowlist).
+  The inbox is `status` "inbox": out of All bookmarks until sorted, still in
+  search and in any collection it has. `/inbox/import` saves up to 1000 links
+  unread (`read_state` "waiting"); `server/reader.ts` reads them three at a
+  time inside `ctx.publicOnly`, resumed at boot and by the `copies` job.
+  Links already saved are left alone. `shared/links.ts` finds links in text
+  and exports (browser HTML, CSV, JSON) in the browser; TikTok's JSON gives
+  only the favourites. `web/inbox.tsx` is the one-by-one page (keys: 1-9, /,
+  T, R, Enter, S, L, Del, left arrow).
   Local copies: the DB is the queue (`copy_status`, `server/copies.ts`), one
   per person inside `ctx.asUser`, two videos server-wide, resumed at boot.
   yt-dlp (`server/ytdlp.ts`): `execFile`, no shell, fixed args,

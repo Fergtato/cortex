@@ -13,7 +13,7 @@ import { useActions, useIndex, usePrefs } from "./data";
 
 const looksLikeUrl = (s: string) => /^https?:\/\/\S+\.\S+/i.test(s.trim());
 
-export function AddDialog({ initialUrl = "", initialCategory, popup, onClose, onSaved, onOpen }: { initialUrl?: string; initialCategory?: string; popup?: boolean; onClose: () => void; onSaved: (item: Bookmark, existing: boolean) => void; onOpen: (id: string) => void }) {
+export function AddDialog({ initialUrl = "", initialCategory, toInbox, popup, onClose, onSaved, onOpen }: { initialUrl?: string; initialCategory?: string; toInbox?: boolean; popup?: boolean; onClose: () => void; onSaved: (item: Bookmark, existing: boolean) => void; onOpen: (id: string) => void }) {
   const idx = useIndex();
   const act = useActions();
   const { prefs } = usePrefs();
@@ -25,7 +25,9 @@ export function AddDialog({ initialUrl = "", initialCategory, popup, onClose, on
   const [tags, setTags] = useState<string[]>([]);
   const [cats, setCats] = useState<string[]>(initialCategory ? [initialCategory] : []);
   const [later, setLater] = useState(false);
+  const [inbox, setInbox] = useState(!!toInbox);
   const [copy, setCopy] = useState(prefs.autoCopy);
+  const status = inbox ? "inbox" : later ? "later" : undefined;
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const asked = useRef("");
@@ -64,7 +66,7 @@ export function AddDialog({ initialUrl = "", initialCategory, popup, onClose, on
     setSaving(true);
     setError("");
     try {
-      const r = await act.create({ url: u, title: title.trim() || undefined, tags, categoryIds: cats, status: later ? "later" : undefined, copy });
+      const r = await act.create({ url: u, title: title.trim() || undefined, tags, categoryIds: cats, status, copy });
       setSaved(true);
       onSaved(r.item, r.existing);
       if (popup && window.opener) window.setTimeout(() => window.close(), 900);
@@ -80,7 +82,7 @@ export function AddDialog({ initialUrl = "", initialCategory, popup, onClose, on
     if (!ref) return;
     setSaving(true);
     try {
-      const r = await act.create({ image: ref, title: "", tags, categoryIds: cats, status: later ? "later" : undefined });
+      const r = await act.create({ image: ref, title: "", tags, categoryIds: cats, status });
       onSaved(r.item, false);
     } catch (e) {
       setError((e as Error).message);
@@ -182,7 +184,8 @@ export function AddDialog({ initialUrl = "", initialCategory, popup, onClose, on
             <TagInput value={tags} onChange={setTags} known={idx.tags.map(([t]) => t)} />
           </div>
           <div className="bm-add__toggles">
-            <Toggle checked={later} onChange={setLater} label="Read later" />
+            <Toggle checked={inbox} onChange={(on) => (setInbox(on), on && setLater(false))} label="Sort later" />
+            <Toggle checked={later} onChange={(on) => (setLater(on), on && setInbox(false))} label="Read later" />
             <Toggle checked={copy} onChange={setCopy} label="Save a copy" />
           </div>
         </div>

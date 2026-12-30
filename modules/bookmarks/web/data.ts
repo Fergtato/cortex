@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, useModulePrefs, useOnRestored } from "@cortex/core";
+import type { FoundLink } from "../shared/links";
 import type { Bookmark, Capabilities, Category, CopyMode, DownloadPace, DownloadPlan, PinterestBoard, PinterestState, StorageUse, Unfurled } from "../shared/types";
 
 /* Bookmarks data: TanStack queries under ["bookmarks", …]. The whole library loads at once; filters run here. */
@@ -26,6 +27,7 @@ export function useLibrary() {
     // a scheduled batch runs for minutes, so it polls gently (the library can be thousands of items)
     refetchInterval: (q) => {
       const n = inFlight(q.state.data);
+      if (q.state.data?.items.some((i) => i.reading)) return q.state.data.items.length > 2000 ? 10_000 : 4000;
       return n === 0 ? false : n > 3 ? 20_000 : 1500;
     },
   });
@@ -92,6 +94,20 @@ export function useActions() {
       replace(r.item);
       return r;
     },
+    /** Puts links in the inbox, a thousand at a time. */
+    importLinks: async (links: FoundLink[]) => {
+      const total = { added: 0, existing: 0 };
+      try {
+        for (let i = 0; i < links.length; i += 1000) {
+          const r = await run(() => api<{ added: number; existing: number }>(`${B}/inbox/import`, { method: "POST", json: { links: links.slice(i, i + 1000) } }));
+          total.added += r.added;
+          total.existing += r.existing;
+        }
+      } finally {
+        await refresh();
+      }
+      return total;
+    },
     patch: async (id: string, patch: ItemPatch) => {
       setItems((items) => items.map((i) => (i.id === id ? { ...i, ...patch } : i)));
       try {
@@ -102,7 +118,7 @@ export function useActions() {
       }
     },
     bulk: async (b: Bulk) => {
-      await run(() => api(`${B}/items/bulk`, { method: "POST", json: b }));
+      for (let i = 0; i < b.ids.length; i += 500) await run(() => api(`${B}/items/bulk`, { method: "POST", json: { ...b, ids: b.ids.slice(i, i + 500) } }));
       await refresh();
     },
     remove: async (ids: string[]) => {

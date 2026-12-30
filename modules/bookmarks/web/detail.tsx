@@ -104,7 +104,7 @@ function Gallery({ title, photos }: { title: string; photos: string[] }) {
   );
 }
 
-function Media({ item }: { item: Bookmark }) {
+export function Media({ item }: { item: Bookmark }) {
   const [play, setPlay] = useState(false);
   const video = item.copy?.status === "done" && item.copy.mode === "video" ? storedSrc(item.copy.file) : undefined;
   const fullImage = item.copy?.status === "done" && item.copy.mode === "image" ? storedSrc(item.copy.file) : undefined;
@@ -294,6 +294,7 @@ function Info({ item, onClose }: { item: Bookmark; onClose: () => void }) {
               value={item.status}
               onChange={(v) => wrap(act.patch(item.id, { status: v as Status }))}
               options={[
+                ...(item.status === "inbox" ? [{ value: "inbox", label: "Inbox" }] : []),
                 { value: "saved", label: "Saved" },
                 { value: "later", label: "Read later" },
                 { value: "archived", label: "Archived" },
@@ -303,7 +304,7 @@ function Info({ item, onClose }: { item: Bookmark; onClose: () => void }) {
         )}
         {!item.url && (
           <div className="bm-detail__actions">
-            <Segmented size="sm" aria-label="Where it sits" value={item.status} onChange={(v) => wrap(act.patch(item.id, { status: v as Status }))} options={[{ value: "saved", label: "Saved" }, { value: "later", label: "Later" }, { value: "archived", label: "Archived" }]} />
+            <Segmented size="sm" aria-label="Where it sits" value={item.status} onChange={(v) => wrap(act.patch(item.id, { status: v as Status }))} options={[...(item.status === "inbox" ? [{ value: "inbox", label: "Inbox" }] : []), { value: "saved", label: "Saved" }, { value: "later", label: "Later" }, { value: "archived", label: "Archived" }]} />
           </div>
         )}
         {error && <p className="bm-error" role="alert">{error}</p>}
