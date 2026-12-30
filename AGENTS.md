@@ -834,6 +834,19 @@ its last commit if you need to look something up.
 - **Backup.** Every module with data declares `CortexModule.backup`
   (`useBackup`, `fromV0`, `describe`). The shell's Settings → Backup builds
   one v2 file across modules and imports v0/v2 files.
+- **Saved backups** (`apps/server/src/backups.ts`, Settings → Backup): copies
+  of one person's rows from every table with a `user_id`, on a schedule or by
+  hand, in `DATA_DIR/backups`. A new table is included by itself; one that
+  holds a secret, a queue or a log goes in `EXCLUDED` (a test checks for
+  secret-looking columns). Files are signed for this server and person,
+  because restored rows skip the modules' checks.
+- **Hide from AI** (`apps/server/src/private.ts`): `runOperation` refuses
+  hidden ids and cuts them out of every answer, so API operations get it for
+  free. A module with things inside things declares `hiddenWith`. An operation
+  that deletes a group must check `call.hidden` first. On the web:
+  `useHideFromAi(app, id)`.
+- **Exports**: `downloadFile` and `fileName` from core; `lists.markdown` and
+  `notes.markdown` give one thing as Markdown to another app.
 - **npm.** Install with `npm install --cache /tmp/cortex-npm-cache`. Pin exact
   versions that are at least two weeks old (`--before=<date>`).
 

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Icon, type IconName } from "hexium";
+import { Button, Icon, usePhone, type IconName } from "hexium";
 import { Popover } from "./Popover";
 import { Icon as CatalogueIcon, IconPicker } from "@cortex/icons";
-import { useDialog, useRouter } from "@cortex/core";
+import { downloadFile, fileName, useDialog, useHideFromAi, useRouter } from "@cortex/core";
+import { simpleCsv, simpleJson, simpleMarkdown } from "../lib/exportSimple";
 import { useStoreContext } from "../context";
 import { BASE } from "../routes";
 import { isSimple, type AnyList } from "../types";
@@ -78,6 +79,19 @@ export function ListActions({ list, children, menu = [] }: { list: AnyList; chil
   const [picking, setPicking] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
 
+  const phone = usePhone();
+  const priv = useHideFromAi("lists", list.id);
+
+  const save = async (kind: "md" | "csv" | "json") => {
+    if (!isSimple(list)) return exportDatabase(list, kind);
+    try {
+      const text = await (kind === "md" ? simpleMarkdown(list) : kind === "csv" ? simpleCsv(list) : simpleJson(list));
+      downloadFile(fileName(list.name, kind), text, kind === "md" ? "text/markdown" : kind === "csv" ? "text/csv" : "application/json");
+    } catch {
+      await dialog.confirm("The list couldn't be exported. Try again.", { confirmLabel: "OK" });
+    }
+  };
+
   const remove = async () => {
     if (await dialog.confirm(`Delete "${list.name || "Untitled"}" and everything in it?`, { confirmLabel: "Delete", danger: true })) {
       store.deleteDatabase(list.id);
@@ -85,11 +99,18 @@ export function ListActions({ list, children, menu = [] }: { list: AnyList; chil
     }
   };
 
+  const exports: MenuEntry[] = [
+    { label: "Export as Markdown", icon: "download", run: () => save("md") },
+    { label: "Export as CSV", icon: "download", run: () => save("csv") },
+    { label: "Export as JSON", icon: "download", run: () => save("json") },
+  ];
+  const more: MenuEntry[] = [...menu, ...(priv.ready ? [{ label: priv.label, icon: (priv.hidden ? "eye" : "eye-off") as IconName, run: priv.toggle }] : [])];
+
   return (
     <span className="ls-head-actions">
       {children}
       <span className="icon-picker-anchor ls-top-picker" ref={anchor}>
-        <Button size="sm" variant="ghost" icon="smile" aria-label="Change icon" title="Change icon" onClick={() => setPicking(true)} />
+        {!phone && <Button size="sm" variant="ghost" icon="smile" aria-label="Change icon" title="Change icon" onClick={() => setPicking(true)} />}
         {picking && (
           <IconPicker
             current={list.icon}
@@ -100,19 +121,15 @@ export function ListActions({ list, children, menu = [] }: { list: AnyList; chil
           />
         )}
       </span>
-      {!isSimple(list) && (
-        <IconMenu
-          icon="download"
-          label="Export"
-          items={[
-            { label: "Export as CSV", run: () => exportDatabase(list, "csv") },
-            { label: "Export as JSON", run: () => exportDatabase(list, "json") },
-            { label: "Export as Markdown", run: () => exportDatabase(list, "md") },
-          ]}
-        />
+      {phone ? (
+        <IconMenu icon="more" label="More" items={[...more, { label: "Change icon", icon: "smile", run: () => setPicking(true) }, ...exports, { label: "Delete list", icon: "trash", danger: true, run: remove }]} />
+      ) : (
+        <>
+          <IconMenu icon="download" label="Export" items={exports} />
+          {more.length > 0 && <IconMenu icon="more" label="More" items={more} />}
+          <Button size="sm" variant="ghost" icon="trash" aria-label="Delete list" title="Delete list" onClick={() => void remove()} />
+        </>
       )}
-      {menu.length > 0 && <IconMenu icon="more" label="More" items={menu} />}
-      <Button size="sm" variant="ghost" icon="trash" aria-label="Delete list" title="Delete list" onClick={() => void remove()} />
     </span>
   );
 }

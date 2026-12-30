@@ -106,6 +106,7 @@ function TokenList({ state, loading, error }: { state?: TokensState; loading: bo
                 <h3 className="api-h">MCP (Muse, Claude and other agents)</h3>
                 <CopyField text={`${base}/api/mcp`} label="MCP address" />
                 <p className="settings-muted">In Muse, enter the token in the secure credential prompt, never in chat.</p>
+                <p className="settings-muted">To keep a page, list, project or event away from every token, choose Hide from AI in its own menu.</p>
               </section>
               <section>
                 <h3 className="api-h">OpenClaw</h3>

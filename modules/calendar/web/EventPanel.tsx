@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { DateInput, Button, Icon, Toggle } from "hexium";
-import { useDialog } from "@cortex/core";
+import { useDialog, useHideFromAi } from "@cortex/core";
 import { describeRule, formatRule, parseRule, weekOfMonth, DAY_NAMES, ORD, type Rule } from "../shared/rrule";
 import { addDaysW, addMinutes, isDate, minutesBetween } from "../shared/time";
 import type { Calendar, EditScope } from "../shared/types";
@@ -102,6 +102,7 @@ export function EventPanel({ draft, calendars, onClose }: { draft: Draft; calend
   const actions = useCalendarActions();
   const occ = draft.occ;
   const local = calendars.filter((c) => c.kind === "local");
+  const priv = useHideFromAi("calendar", occ ? (occ.seriesId ?? occ.eventId) : null);
   const cal = occ ? calendars.find((c) => c.id === occ.calendarId) : undefined;
   const readOnly = !!occ?.readOnly;
   const [title, setTitle] = useState(occ?.title ?? "");
@@ -304,7 +305,13 @@ export function EventPanel({ draft, calendars, onClose }: { draft: Draft; calend
           {error && <p className="cal-error">{error}</p>}
         </div>
         <footer className="cal-panel__foot">
-          <span className="cal-hint">{longDate(sDay)}</span>
+          {priv.ready ? (
+            <Button size="sm" variant="ghost" icon="eye-off" aria-pressed={priv.hidden} title={occ?.recurring ? `${priv.label} (every repeat)` : priv.label} onClick={() => void priv.toggle()}>
+              {priv.hidden ? "Hidden from AI" : "Hide from AI"}
+            </Button>
+          ) : (
+            <span className="cal-hint">{longDate(sDay)}</span>
+          )}
           <span className="cal-panel__btns">
             {occ && !readOnly && (
               <Button size="sm" variant="danger" icon="trash" onClick={() => void remove()}>

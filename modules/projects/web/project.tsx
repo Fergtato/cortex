@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { PageFrame, pickImage, storeImageFile, StoredImg, useAction, useDialog, useEmbed, useRouter, useShared, type SimpleListSummary } from "@cortex/core";
+import { downloadFile, fileName, useHideFromAi, PageFrame, pickImage, storeImageFile, StoredImg, useAction, useDialog, useEmbed, useRouter, useShared, type SimpleListSummary } from "@cortex/core";
 import { Button, DateField, EmptyState, Icon, Menu, MenuItem, MenuSeparator } from "hexium";
-import { type Project } from "../shared/types";
+import { stageLabel, type Project } from "../shared/types";
 import { BASE, longDate, useProjectActions, useProjects, type ProjectPatch } from "./data";
 import { CategoryMenu, CategoryTag, colourVar, StageTrack, TagInput } from "./parts";
 import { References } from "./refs";
@@ -38,6 +38,9 @@ export function ProjectPage({ id }: { id: string }) {
   const removeList = useAction<{ id: string }, void>("lists.remove");
   const removePage = useAction<{ id: string }, void>("notes.removePage");
   const removeBoard = useAction<{ id: string }, void>("canvas.remove");
+  const priv = useHideFromAi("projects", p?.id ?? null);
+  const listMd = useAction<{ id: string; level?: number }, string>("lists.markdown");
+  const pageMd = useAction<{ id: string; level?: number }, string>("notes.markdown");
   const [menu, setMenu] = useState<HTMLElement | null>(null);
 
   if (!s.loaded) return <PageFrame crumbs={[{ label: "Projects", to: BASE }, "Project"]} />;
@@ -52,6 +55,23 @@ export function ProjectPage({ id }: { id: string }) {
 
   const save = (patch: ProjectPatch) => act.update(p.id, patch).catch((e) => dialog.confirm(e instanceof Error && e.message ? e.message : "That change didn't save.", { confirmLabel: "OK" }));
   const linked = p.listIds.length + p.pageIds.length + (p.boardId ? 1 : 0);
+
+  const exportProject = async () => {
+    const facts = [`Stage: ${stageLabel(p.stage)}`, p.deadline && `Deadline: ${p.deadline}`, p.tags.length && `Tags: ${p.tags.join(", ")}`].filter(Boolean);
+    try {
+      const parts = [
+        `# ${p.name}`,
+        facts.join("\n"),
+        p.description.trim(),
+        p.refs.length ? `## References\n\n${p.refs.map((r) => `- ${r.title || r.url}${r.title && r.url ? `: ${r.url}` : ""}`).join("\n")}` : "",
+        ...(await Promise.all(p.listIds.map((id) => listMd?.({ id, level: 2 }) ?? ""))),
+        ...(await Promise.all(p.pageIds.map((id) => pageMd?.({ id, level: 2 }) ?? ""))),
+      ];
+      downloadFile(fileName(p.name, "md"), `${parts.map((x) => x.trim()).filter(Boolean).join("\n\n")}\n`, "text/markdown");
+    } catch {
+      await dialog.confirm("The project couldn't be exported. Try again.", { confirmLabel: "OK" });
+    }
+  };
 
   const remove = async () => {
     let also = false;
@@ -82,6 +102,14 @@ export function ProjectPage({ id }: { id: string }) {
             <MenuItem icon="kanban" onClick={() => (setMenu(null), navigate(`${BASE}?view=board`))}>
               Show on the board
             </MenuItem>
+            <MenuItem icon="download" onClick={() => (setMenu(null), void exportProject())}>
+              Export as Markdown
+            </MenuItem>
+            {priv.ready && (
+              <MenuItem icon={priv.hidden ? "eye" : "eye-off"} onClick={() => (setMenu(null), void priv.toggle())}>
+                {priv.hidden ? "Show to AI" : "Hide from AI, with its lists and pages"}
+              </MenuItem>
+            )}
             <MenuSeparator />
             <MenuItem icon="trash" danger onClick={() => (setMenu(null), void remove())}>
               Delete project

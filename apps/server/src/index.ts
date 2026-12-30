@@ -12,6 +12,8 @@ import { connectionsRouter, decryptToken, encryptToken, openUpstream, proxyRoute
 import { createDb } from "./db";
 import { filesRouter, saveUserFile } from "./files";
 import { imageRoutes } from "./images";
+import { backupsRouter, startBackups } from "./backups";
+import { privateRouter } from "./private";
 import { startJobs } from "./jobs";
 import { createAutomationCatalog, createEventBus } from "./automation";
 import { migrate } from "./migrate";
@@ -195,6 +197,8 @@ app.route("/api/connections", connectionsRouter(ctx));
 app.route("/api/proxy", proxyRouter(ctx));
 app.route("/api/ai", aiRouter(ctx, aiTransport));
 app.route("/api/demo", demoRouter(ctx));
+app.route("/api/private", privateRouter(ctx, SERVER_MODULES));
+app.route("/api/backups", backupsRouter(ctx));
 
 // Global search (Ctrl+K): every module's `search` hook at once. A module that
 // fails or is slow is left out rather than holding up the rest.
@@ -258,6 +262,7 @@ pruneActivity(db).catch(() => {});
 const stopModules = SERVER_MODULES.map((m) => m.start?.(ctx)).filter((f): f is () => void => typeof f === "function");
 startTrashPurge(db);
 startDemoReset(ctx);
+startBackups(ctx);
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`[cortex] listening on :${info.port} (${dialect}, data in ${config.dataDir})`);
 });

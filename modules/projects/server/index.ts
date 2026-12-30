@@ -339,4 +339,16 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
 }
 
-export const projectsServer: CortexServerModule = { id: "projects", migrations, routes, agenda, search, api: projectsApi };
+export const projectsServer: CortexServerModule = {
+  id: "projects",
+  migrations,
+  routes,
+  agenda,
+  search,
+  api: projectsApi,
+  // A project keeps its lists, pages and board private with it.
+  hiddenWith: async (ctx, userId, hidden) => {
+    const rows = await forUser(ctx.db, userId).selectFrom(T.projects).selectAll().execute();
+    return rows.map(toProject).filter((p) => hidden.has(p.id)).flatMap((p) => [...p.listIds, ...p.pageIds, ...(p.boardId ? [p.boardId] : [])]);
+  },
+};

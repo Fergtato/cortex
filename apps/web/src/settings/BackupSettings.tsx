@@ -9,6 +9,7 @@ import { uses12Hour, buildBackupFile,
   type SupabaseSource, } from "@cortex/core";
 import { dateLocale, Badge, Button, Grid, Input, Meter, Panel, Segmented } from "hexium";
 import { MODULES } from "../modules";
+import { SavedBackups } from "./SavedBackups";
 
 const BACKUP_MODULES = MODULES.filter((m): m is CortexModule & { backup: NonNullable<CortexModule["backup"]> } => !!m.backup);
 
@@ -112,14 +113,15 @@ export function BackupSettings() {
     <PageFrame
       crumbs={["Settings", "Backup"]}
       title="Backup"
-      subtitle="One file with everything in every app. Import a Cortex v2 backup, or a backup from Cortex v0."
+      subtitle="Saved backups let you go back in time. Download everything makes one file that any Cortex can import."
       actions={
         <Button variant="secondary" size="sm" icon="arrow-down" disabled={!ready} onClick={exportAll}>
-          Download backup
+          Download everything
         </Button>
       }
     >
       <Grid>
+        <SavedBackups />
         {hooks.map(({ m, h }) => (
           <Panel key={m.id} span={Math.max(3, Math.floor(12 / hooks.length))} label={m.name}>
             <p className="backup-summary">{h.ready ? h.summary : "Loading…"}</p>

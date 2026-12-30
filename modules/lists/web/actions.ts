@@ -4,6 +4,7 @@ import { api, useDialog, type ActionDef, type AddItemsInput, type AddItemsResult
 import { isoDay, type Label, type ListItem } from "../shared/types";
 import { quickItem } from "./quickItem";
 import { NavContext, StoreContext } from "./context";
+import { listMarkdown } from "./lib/exportSimple";
 import { isSimple } from "./types";
 
 /*
@@ -93,7 +94,20 @@ function useRemove() {
   );
 }
 
+/** `lists.markdown`: a list as Markdown (Projects' export). Empty when it's gone. */
+function useMarkdown() {
+  const store = useContext(StoreContext);
+  return useCallback(
+    async (input: { id: string; level?: number }): Promise<string> => {
+      const list = store?.getList(input.id);
+      return list ? listMarkdown(list, input.level) : "";
+    },
+    [store],
+  );
+}
+
 export const LISTS_ACTIONS: ActionDef[] = [
+  { id: "lists.markdown", useRun: useMarkdown },
   { id: "lists.addItems", useRun: useAddItems },
   { id: "lists.create", useRun: useCreate },
   { id: "lists.remove", useRun: useRemove },

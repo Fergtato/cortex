@@ -1,6 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useProjectGroups, ProjectGroupHead, uses12Hour, PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
-import { dateLocale, Button, InlineRename, Sidebar } from "hexium";
+import { pageHtml, pageMarkdown } from "./lib/exportPage";
+import { AiOff, downloadFile, fileName, useHideFromAi, useProjectGroups, ProjectGroupHead, uses12Hour, PageFrame, StoredImg, useDialog, useRouter, type ModuleViewProps } from "@cortex/core";
+import { dateLocale, Button, InlineRename, Sidebar, OverflowMenu, usePhone } from "hexium";
 import "./notes.css";
 import "./editor.css";
 import { useStoreContext } from "./context";
@@ -446,6 +447,21 @@ function PageView({ page }: { page: Page }) {
 
   const showToolbar = useToolbarPref();
   const [stats, setStats] = useState<{ words: number; chars: number } | null>(null);
+  const dialog = useDialog();
+  const phone = usePhone();
+  const priv = useHideFromAi("notes", page.id);
+  const exportPage = async () => {
+    const kind = await dialog.choose("Export this page as", [
+      { label: "Markdown", value: "md" },
+      { label: "HTML, with its pictures", value: "html" },
+    ]);
+    if (!kind) return;
+    try {
+      downloadFile(fileName(page.title, kind), await (kind === "md" ? pageMarkdown(page) : pageHtml(page)), kind === "md" ? "text/markdown" : "text/html");
+    } catch {
+      await dialog.confirm("The page couldn't be exported. Try again.", { confirmLabel: "OK" });
+    }
+  };
   const setCover = async () => {
     const src = await pickImage();
     if (src) store.updatePage(page.id, { cover: src });
@@ -457,7 +473,7 @@ function PageView({ page }: { page: Page }) {
       actions={
         <span className="notes-top-actions">
           <span className="icon-picker-anchor notes-top-picker">
-            <Button size="sm" variant="ghost" icon="smile" aria-label={page.icon ? "Change icon" : "Add icon"} title={page.icon ? "Change icon" : "Add icon"} onClick={() => setIconPickerOpen(true)} />
+            {!phone && <Button size="sm" variant="ghost" icon="smile" aria-label={page.icon ? "Change icon" : "Add icon"} title={page.icon ? "Change icon" : "Add icon"} onClick={() => setIconPickerOpen(true)} />}
             {iconPickerOpen && (
               <IconPicker
                 current={page.icon}
@@ -468,35 +484,54 @@ function PageView({ page }: { page: Page }) {
               />
             )}
           </span>
-          <Button size="sm" variant="ghost" icon="type" aria-label="Formatting toolbar" title={showToolbar ? "Hide formatting toolbar" : "Show formatting toolbar"} aria-pressed={showToolbar} onClick={() => setToolbarPref(!showToolbar)} />
-          <Button size="sm" variant="ghost" icon="image" aria-label={page.cover ? "Change cover" : "Add cover"} title={page.cover ? "Change cover" : "Add cover"} onClick={setCover} />
-          <Button
-            size="sm"
-            variant="ghost"
-            icon="widen"
-            aria-label="Full width"
-            title={page.fullWidth ? "Narrow width" : "Full width"}
-            aria-pressed={!!page.fullWidth}
-            onClick={() => store.updatePage(page.id, { fullWidth: !page.fullWidth })}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            icon="star"
-            aria-label="Favourite"
-            title={page.favourite ? "Remove from favourites" : "Add to favourites"}
-            aria-pressed={!!page.favourite}
-            onClick={() => store.updatePage(page.id, { favourite: !page.favourite })}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            icon="template"
-            aria-label="Template"
-            title={page.template ? "Stop using as a template" : "Use as a template"}
-            aria-pressed={!!page.template}
-            onClick={() => store.updatePage(page.id, { template: !page.template })}
-          />
+          {phone ? (
+            <OverflowMenu
+              label="Page options"
+              items={[
+                { label: page.favourite ? "Remove from favourites" : "Add to favourites", icon: "star", onSelect: () => store.updatePage(page.id, { favourite: !page.favourite }) },
+                { label: page.icon ? "Change icon" : "Add icon", icon: "smile", onSelect: () => setIconPickerOpen(true) },
+                { label: page.cover ? "Change cover" : "Add cover", icon: "image", onSelect: () => void setCover() },
+                { label: showToolbar ? "Hide formatting toolbar" : "Show formatting toolbar", icon: "type", onSelect: () => setToolbarPref(!showToolbar) },
+                { label: page.template ? "Stop using as a template" : "Use as a template", icon: "template", onSelect: () => store.updatePage(page.id, { template: !page.template }) },
+                { label: "Export", icon: "download", onSelect: () => void exportPage() },
+                ...(priv.ready ? [{ label: priv.label, icon: (priv.hidden ? "eye" : "eye-off") as "eye", onSelect: () => void priv.toggle() }] : []),
+              ]}
+            />
+          ) : (
+            <>
+              <Button size="sm" variant="ghost" icon="type" aria-label="Formatting toolbar" title={showToolbar ? "Hide formatting toolbar" : "Show formatting toolbar"} aria-pressed={showToolbar} onClick={() => setToolbarPref(!showToolbar)} />
+              <Button size="sm" variant="ghost" icon="image" aria-label={page.cover ? "Change cover" : "Add cover"} title={page.cover ? "Change cover" : "Add cover"} onClick={setCover} />
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="widen"
+                aria-label="Full width"
+                title={page.fullWidth ? "Narrow width" : "Full width"}
+                aria-pressed={!!page.fullWidth}
+                onClick={() => store.updatePage(page.id, { fullWidth: !page.fullWidth })}
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="star"
+                aria-label="Favourite"
+                title={page.favourite ? "Remove from favourites" : "Add to favourites"}
+                aria-pressed={!!page.favourite}
+                onClick={() => store.updatePage(page.id, { favourite: !page.favourite })}
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="template"
+                aria-label="Template"
+                title={page.template ? "Stop using as a template" : "Use as a template"}
+                aria-pressed={!!page.template}
+                onClick={() => store.updatePage(page.id, { template: !page.template })}
+              />
+              <Button size="sm" variant="ghost" icon="download" aria-label="Export" title="Export this page" onClick={() => void exportPage()} />
+              {priv.ready && <Button size="sm" variant="ghost" icon="eye-off" aria-label="Hide from AI" title={priv.label} aria-pressed={priv.hidden} onClick={() => void priv.toggle()} />}
+            </>
+          )}
         </span>
       }
     >
@@ -553,6 +588,7 @@ function PageView({ page }: { page: Page }) {
         </div>
 
         <ErrorBoundary>
+          <AiOff.Provider value={priv.hidden}>
           <Editor
             page={page}
             subpages={store.childrenOf(page.id)}
@@ -567,6 +603,7 @@ function PageView({ page }: { page: Page }) {
             onOpenPage={openPage}
             onStats={setStats}
           />
+          </AiOff.Provider>
         </ErrorBoundary>
         <LinkedFrom page={page} onOpen={openPage} />
       </div>

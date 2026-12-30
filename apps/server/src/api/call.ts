@@ -62,13 +62,14 @@ export function safeModulePath(path: string): boolean {
   return true;
 }
 
-export function makeCall(ctx: ServerContext, mod: CortexServerModule | undefined, userId: string, zone: string, today: string, allowedApps: string[]): ApiCall {
+export function makeCall(ctx: ServerContext, mod: CortexServerModule | undefined, userId: string, zone: string, today: string, allowedApps: string[], hidden: ReadonlySet<string>): ApiCall {
   return {
     ctx,
     userId,
     zone,
     today,
     allowedApps,
+    hidden,
     async module<T>(method: string, path: string, body?: unknown): Promise<T> {
       if (!mod?.routes) throw new ApiError("error", "This app has no routes");
       if (!safeModulePath(path)) throw new ApiError("invalid", "That id isn't valid");

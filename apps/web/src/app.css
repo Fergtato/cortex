@@ -246,3 +246,12 @@ button.cn-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -
   .theme-card__btns .cx-btn, .accent-swatch--theme span { font-size: 13px; }
   .settings-errors code, .settings-muted code { font-size: 16px; }
 }
+
+/* ---------- Settings → Backup: saved backups ---------- */
+.backup-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.backup-row__label { font: var(--text-body); }
+.backup-keep { width: auto; }
+.backup-list { list-style: none; margin: 0; padding: 0; }
+.backup-list li { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--line-100); }
+.backup-list__what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.backup-list__what strong { font-weight: 500; }

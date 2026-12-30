@@ -3,6 +3,7 @@ import { ApiError, trash, zonedToday, type ApiOperation, type CortexServerModule
 import { logActivity } from "./activity";
 import { makeCall } from "./call";
 import { allowed, readableApps, type Registry } from "./registry";
+import { hiddenIds, names, scrub } from "../private";
 import type { TokenRow } from "./tokens";
 
 /*
@@ -68,15 +69,19 @@ export async function runOperation(env: RunEnv, op: ApiOperation, raw: unknown):
         parsed.error.issues.map((i: z.core.$ZodIssue) => ({ path: i.path as (string | number)[], message: i.message })),
       );
     }
+    const hidden = await hiddenIds(ctx, env.modules, token.userId);
+    if (hidden.size && names(parsed.data, hidden)) throw new ApiError("not_found", "That doesn't exist");
     const zone = await personZone(ctx, token.userId);
     const mod = env.modules.find((m) => m.id === op.app);
-    const call = makeCall(ctx, mod, token.userId, zone, zonedToday(zone), readableApps(token));
+    const call = makeCall(ctx, mod, token.userId, zone, zonedToday(zone), readableApps(token), hidden);
     if (op.versions) {
       const v = await op.versions(parsed.data, call);
       if (v && Object.values(v.rows).some((r) => r.length)) trash({ module: op.app, kind: "version", title: `Earlier version of ${v.title}`, rows: v.rows });
     }
     body = await op.run(parsed.data, call);
     if (body === undefined) body = { ok: true };
+    if (hidden.size) body = scrub(body, hidden);
+    if (body === undefined) throw new ApiError("not_found", "That doesn't exist");
     try {
       summary = op.summary ? op.summary(parsed.data, body) : op.title;
     } catch {}
