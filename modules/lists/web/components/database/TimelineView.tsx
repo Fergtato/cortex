@@ -1,5 +1,6 @@
 import type { Database, DatabaseRow, PropertyDef } from "../../types";
 import type { Store } from "../../store";
+import { useAddRow } from "./AddRow";
 import { dateLocale } from "hexium";
 
 interface Props {
@@ -35,6 +36,7 @@ function fmt(ms: number): string {
 }
 
 export function TimelineView({ db, store, rows, lockSchema, minimal }: Props) {
+  const newRow = useAddRow(db, store);
   const dateProp = db.properties.find((p) => p.type === "date");
 
   if (!dateProp) {
@@ -117,10 +119,11 @@ export function TimelineView({ db, store, rows, lockSchema, minimal }: Props) {
       )}
 
       {!minimal && (
-        <button className="add-row-btn" onClick={() => store.addRow(db.id)}>
+        <button className="add-row-btn" onClick={() => newRow.add()}>
           + new item
         </button>
       )}
+      {newRow.sheet}
     </div>
   );
 }

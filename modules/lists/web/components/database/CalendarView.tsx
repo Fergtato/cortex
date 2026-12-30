@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Database, DatabaseRow, DatabaseView } from "../../types";
 import type { Store } from "../../store";
+import { useAddRow } from "./AddRow";
 import { dateLocale } from "hexium";
 
 interface Props {
@@ -24,6 +25,7 @@ function iso(d: Date): string {
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 export function CalendarView({ db, store, rows, view, lockSchema, minimal }: Props) {
+  const newRow = useAddRow(db, store);
   const today = new Date();
   const [cursor, setCursor] = useState<{ y: number; m: number }>({
     y: today.getFullYear(),
@@ -143,7 +145,7 @@ export function CalendarView({ db, store, rows, view, lockSchema, minimal }: Pro
                   <button
                     className="calendar-add"
                     title={`New item on ${key}`}
-                    onClick={() => store.addRow(db.id, { [dateProp.id]: key })}
+                    onClick={() => newRow.add({ [dateProp.id]: key })}
                   >
                     +
                   </button>
@@ -160,6 +162,7 @@ export function CalendarView({ db, store, rows, view, lockSchema, minimal }: Pro
           );
         })}
       </div>
+      {newRow.sheet}
     </div>
   );
 

@@ -1,22 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Icon } from "hexium";
 import { quickAdd } from "../../shared/quickadd";
 import type { Label, ListItem } from "../../shared/types";
 import { ItemCheck, ItemMeta, TokenChips } from "./parts";
+import type { DropZone, Nest } from "./rowDrag";
 import { usePickHandlers, type Picker } from "./selection";
-
-export type DropZone = "before" | "after";
 
 export interface RowDnd {
   dragging: boolean;
   zone: DropZone | null;
   /** Dropping here nests the dragged item under this row ("in") or lifts it out of its parent ("out"). */
-  nest?: "in" | "out" | null;
-  onDragStart: (e: DragEvent) => void;
-  onDragEnd: () => void;
-  onDragOver: (e: DragEvent) => void;
-  onDragLeave: () => void;
-  onDrop: (e: DragEvent) => void;
+  nest: Nest;
+  /** Pressing the grip starts a drag. */
+  onGrip: (e: PointerEvent<HTMLElement>) => void;
 }
 
 /**
@@ -122,14 +118,9 @@ export function ItemRow({
         `ls-item${depth ? " ls-item--sub" : ""}${item.done ? " is-done" : ""}${selected ? " is-selected" : ""}${picked ? " is-picked" : ""}${picker?.active ? " is-picking" : ""}` +
         `${dnd?.dragging ? " is-dragging" : ""}${dnd?.zone ? ` drop-${dnd.zone}` : ""}${dnd?.nest ? ` drop-nest-${dnd.nest}` : ""}`
       }
-      draggable={!!dnd && !picker?.active}
+      data-item={item.id}
       aria-selected={picker?.active ? picked : undefined}
       {...pickProps}
-      onDragStart={dnd?.onDragStart}
-      onDragEnd={dnd?.onDragEnd}
-      onDragOver={dnd?.onDragOver}
-      onDragLeave={dnd?.onDragLeave}
-      onDrop={dnd?.onDrop}
     >
       {picker?.active ? (
         <span className={`ls-item__pick${picked ? " is-on" : ""}`} aria-hidden>
@@ -137,7 +128,7 @@ export function ItemRow({
         </span>
       ) : (
         dnd && (
-          <span className="ls-item__grip" aria-hidden>
+          <span className="ls-item__grip" aria-hidden title="Drag to move" onPointerDown={dnd.onGrip} onTouchStart={(e) => e.stopPropagation()}>
             <Icon name="grip" size={14} />
           </span>
         )
@@ -158,9 +149,6 @@ export function ItemRow({
               else commit();
             }}
             onKeyDown={onKeyDown}
-            // Text inputs inside a draggable row: keep selection drags as text.
-            draggable={false}
-            onDragStart={(e) => e.preventDefault()}
           />
         ) : (
           <button type="button" className="ls-item__title ls-item__title--static" onClick={onOpen}>
@@ -178,10 +166,4 @@ export function ItemRow({
       </button>
     </li>
   );
-}
-
-/** Before/after from where the pointer is over a row. */
-export function zoneOf(e: DragEvent): DropZone {
-  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  return e.clientY - r.top < r.height / 2 ? "before" : "after";
 }

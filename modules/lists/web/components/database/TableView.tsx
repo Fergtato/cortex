@@ -10,6 +10,7 @@ import {
 import type { Store } from "../../store";
 import { useDialog } from "@cortex/core";
 import { Icon } from "hexium";
+import { useAddRow } from "./AddRow";
 import { Cell } from "./Cell";
 import { computedCellValue } from "../../lib/formula";
 import { AGG_OPS, aggregate } from "./aggregate";
@@ -46,6 +47,8 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
   // A row added from the keyboard and left untouched is removed when the
   // cursor leaves it, so tabbing past the end by accident leaves no blank row.
   const fresh = useRef<{ id: string; cells: string | null } | null>(null);
+
+  const newRow = useAddRow(db, store, (id) => setPending({ row: id }));
 
   const [menuFor, setMenuFor] = useState<{ id: string; el: HTMLElement } | null>(null);
   const hidden = new Set(view.hiddenPropIds ?? []);
@@ -448,11 +451,12 @@ export function TableView({ db, store, rows, view, lockSchema, minimal }: Props)
         )}
       </table>
       {!minimal && (
-        <button className="add-row-btn" title="New row (Enter on the last row)" onClick={() => setPending({ row: store.addRow(db.id) })}>
+        <button className="add-row-btn" title="New row (Enter on the last row)" onClick={() => newRow.add()}>
           <Icon name="plus" size={13} />
           New row
         </button>
       )}
+      {newRow.sheet}
       {menuFor && menuProp && <ColumnMenu db={db} view={view} store={store} prop={menuProp} anchor={menuFor.el} onClose={() => setMenuFor(null)} />}
     </div>
   );

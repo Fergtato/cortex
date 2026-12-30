@@ -7,6 +7,7 @@ import type {
   SelectOption,
 } from "../../types";
 import type { Store } from "../../store";
+import { useAddRow } from "./AddRow";
 
 interface Props {
   db: Database;
@@ -22,6 +23,7 @@ interface Props {
 const UNGROUPED = "__none__";
 
 export function KanbanView({ db, store, rows, view, lockSchema, minimal }: Props) {
+  const newRow = useAddRow(db, store);
   const [dragRowId, setDragRowId] = useState<string | null>(null);
   const [overCol, setOverCol] = useState<string | null>(null);
 
@@ -159,7 +161,7 @@ export function KanbanView({ db, store, rows, view, lockSchema, minimal }: Props
                 <button
                   className="kanban-add"
                   onClick={() =>
-                    store.addRow(db.id, {
+                    newRow.add({
                       [groupProp.id]: col.id === UNGROUPED ? null : col.id,
                     })
                   }
@@ -172,6 +174,7 @@ export function KanbanView({ db, store, rows, view, lockSchema, minimal }: Props
           );
         })}
       </div>
+      {newRow.sheet}
     </div>
   );
 }

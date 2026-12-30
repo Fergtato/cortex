@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "hexium";
 import { newId } from "@cortex/core";
-import { quickAdd, type QuickToken } from "../../shared/quickadd";
+import { quickAdd, sectionHint, type QuickToken } from "../../shared/quickadd";
 import { describeDay, describeRepeat, type Label, type ListItem, type Priority } from "../../shared/types";
-import { useItemActions, useLabelActions, useLabels, type NewItem } from "./api";
+import { useItemActions, useLabelActions, useLabels, useSections, type NewItem } from "./api";
 
 /* Small pieces shared by the list page, smart views, the embed and widgets. */
 
@@ -117,7 +117,7 @@ export function ItemMeta({
   return <div className="ls-meta">{parts}</div>;
 }
 
-const TOKEN_ICON: Record<QuickToken["kind"], "calendar" | "clock" | "repeat" | "tag" | "flag" | "pin"> = {
+const TOKEN_ICON: Record<QuickToken["kind"], "calendar" | "clock" | "repeat" | "tag" | "flag" | "pin" | "list"> = {
   date: "calendar",
   time: "clock",
   duration: "clock",
@@ -125,12 +125,14 @@ const TOKEN_ICON: Record<QuickToken["kind"], "calendar" | "clock" | "repeat" | "
   label: "tag",
   priority: "flag",
   location: "pin",
+  section: "list",
 };
 
 /**
  * The add-item field. Typing "Milk tomorrow #shop !! @Tesco" shows each
  * recognised part as a chip (click one to keep it as plain text); Enter adds
- * the item with those fields. Unknown labels are created.
+ * the item with those fields. Unknown labels are created. "/" offers the
+ * list's sections and files the item in the one named.
  */
 export function QuickAdd({
   listId,
@@ -166,7 +168,26 @@ export function QuickAdd({
   const labels = useLabels().data ?? [];
   const labelActions = useLabelActions();
   const items = useItemActions();
-  const parsed = useMemo(() => quickAdd(text, today, ignore), [text, today, ignore]);
+  const sections = useSections(listId).data;
+  const names = useMemo(() => (sections ?? []).map((s) => s.name), [sections]);
+  const parsed = useMemo(() => quickAdd(text, today, ignore, { sections: names }), [text, today, ignore, names]);
+  const [caret, setCaret] = useState(0);
+  const [at, setAt] = useState(0);
+  const [closed, setClosed] = useState(false);
+  const found = closed || parsed.section ? null : sectionHint(text, caret, names);
+  const hint = found && { ...found, names: found.names.slice(0, 8) };
+
+  function pickSection(name: string) {
+    if (!hint) return;
+    const next = `${text.slice(0, hint.start)}/${name} `;
+    setText(next + text.slice(hint.end).trimStart());
+    setCaret(next.length);
+    setAt(0);
+    requestAnimationFrame(() => {
+      ref.current?.focus();
+      ref.current?.setSelectionRange(next.length, next.length);
+    });
+  }
 
   async function submit() {
     const p = parsed;
@@ -178,12 +199,13 @@ export function QuickAdd({
     }
     setText("");
     setIgnore(new Set());
+    const named = p.section && sections?.find((s) => s.name.trim() === p.section);
     const item = await items.create({
       id: newId(),
       ...defaults,
       listId,
-      sectionId,
-      parentId: asSub && nestTarget ? nestTarget.id : parentId,
+      sectionId: named ? named.id : sectionId,
+      parentId: named ? null : asSub && nestTarget ? nestTarget.id : parentId,
       title: p.title,
       ...(p.dueDate ? { dueDate: p.dueDate } : {}),
       ...(p.dueTime ? { dueTime: p.dueTime } : {}),
@@ -196,7 +218,12 @@ export function QuickAdd({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Tab" && nestTarget && !parentId) {
+    if (hint && !e.nativeEvent.isComposing && ["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(e.key) && !e.shiftKey) {
+      e.preventDefault();
+      if (e.key === "Escape") setClosed(true);
+      else if (e.key === "Enter" || e.key === "Tab") pickSection(hint.names[at] ?? hint.names[0]);
+      else setAt((at + (e.key === "ArrowDown" ? 1 : hint.names.length - 1)) % hint.names.length);
+    } else if (e.key === "Tab" && nestTarget && !parentId) {
       e.preventDefault();
       setAsSub(!e.shiftKey && !asSub ? true : false);
     } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
@@ -222,13 +249,29 @@ export function QuickAdd({
           disabled={!listId}
           autoFocus={autoFocus}
           aria-label={placeholder}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setCaret(e.target.selectionStart ?? e.target.value.length);
+            setAt(0);
+            setClosed(false);
+          }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
           onKeyDown={onKeyDown}
           onBlur={() => {
             if (!text) onCancel?.();
           }}
         />
       </div>
+      {hint && (
+        <div className="ls-quick__chips" role="group" aria-label="Sections" aria-live="polite">
+          {hint.names.map((n, i) => (
+            <button key={n} type="button" className={`ls-chip${i === at ? " is-on" : ""}`} aria-current={i === at || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSection(n)}>
+              <Icon name="list" size={12} />
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
       {asSub && nestTarget && (
         <div className="ls-quick__chips">
           <button type="button" className="ls-chip" title="Add as a normal item" onMouseDown={(e) => e.preventDefault()} onClick={() => setAsSub(false)}>
@@ -303,6 +346,8 @@ function chipText(t: QuickToken, p: ReturnType<typeof quickAdd>, today: string):
       return ["", "Low", "Medium", "High"][p.priority] + " priority";
     case "location":
       return p.location;
+    case "section":
+      return p.section ?? t.text;
     case "label":
       return t.text;
   }

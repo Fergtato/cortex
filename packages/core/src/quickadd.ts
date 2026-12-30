@@ -40,7 +40,7 @@ export type Priority = 0 | 1 | 2 | 3;
  * also reads time ranges like "1-2pm" and durations like "for 90 min").
  */
 
-export type TokenKind = "date" | "time" | "duration" | "repeat" | "label" | "priority" | "location";
+export type TokenKind = "date" | "time" | "duration" | "repeat" | "label" | "priority" | "location" | "section";
 
 export interface QuickToken {
   kind: TokenKind;
@@ -65,6 +65,8 @@ export interface QuickResult {
   /** Label names, as typed (without #). */
   labels: string[];
   location: string;
+  /** The section named by "/Dairy", spelled as in `opts.sections`. */
+  section: string | null;
   tokens: QuickToken[];
 }
 
@@ -338,14 +340,44 @@ const RULES: Rule[] = [
 export interface QuickOptions {
   /** Also read time ranges and durations (Calendar). */
   events?: boolean;
+  /** Names "/…" can match (a list's sections). Any other "/" stays text. */
+  sections?: readonly string[];
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** "/Dairy": known names only, the longest first, before dates so a section called "Today" works. */
+function sectionRule(names: readonly string[]): Rule[] {
+  const known = [...new Set(names.map((n) => n.trim()).filter(Boolean))].sort((a, b) => b.length - a.length);
+  if (!known.length) return [];
+  return [
+    {
+      kind: "section",
+      re: new RegExp(`${B}/(${known.map(escapeRe).join("|")})${E}`, "gi"),
+      apply: (m, r) => {
+        r.section = known.find((n) => n.toLowerCase() === m[1].toLowerCase()) ?? null;
+        return r.section !== null;
+      },
+    },
+  ];
+}
+
+/** Sections to offer while "/…" is being typed at the caret, and the text a choice replaces. */
+export function sectionHint(text: string, caret: number, sections: readonly string[]): { names: string[]; start: number; end: number } | null {
+  const m = /(?:^|\s)(\/(?:[^\s/][^/]*)?)$/.exec(text.slice(0, caret));
+  if (!m) return null;
+  const q = m[1].slice(1).toLowerCase();
+  const named = sections.filter((n) => n.trim());
+  const names = [...named.filter((n) => n.toLowerCase().startsWith(q)), ...named.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().includes(q))];
+  return names.length ? { names, start: caret - m[1].length, end: caret } : null;
 }
 
 export function quickAdd(text: string, today: string, ignore: ReadonlySet<string> = new Set(), opts: QuickOptions = {}): QuickResult {
-  const r: QuickResult = { title: "", dueDate: null, dueTime: null, endTime: null, duration: null, repeat: null, priority: 0, labels: [], location: "", tokens: [] };
+  const r: QuickResult = { title: "", dueDate: null, dueTime: null, endTime: null, duration: null, repeat: null, priority: 0, labels: [], location: "", section: null, tokens: [] };
   const taken: [number, number][] = [];
   const free = (a: number, b: number) => taken.every(([x, y]) => b <= x || a >= y);
 
-  for (const rule of opts.events ? [...EVENT_RULES, ...RULES] : RULES) {
+  for (const rule of [...sectionRule(opts.sections ?? []), ...(opts.events ? EVENT_RULES : []), ...RULES]) {
     rule.re.lastIndex = 0;
     let m: RegExpExecArray | null;
     while ((m = rule.re.exec(text))) {

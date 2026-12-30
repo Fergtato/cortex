@@ -398,7 +398,11 @@ its last commit if you need to look something up.
   (`components/database/ColumnMenu.tsx`), portalled to `<body>` so the
   table can't clip it; hidden columns are per view (`hiddenPropIds`).
   Quick-add words also apply when editing a title (`useQuickEdit`);
-  dragging an item right of the tick box nests it. Multi-select (`simple/selection.tsx`): Ctrl/⌘ and Shift clicks, a long
+  dragging an item right of the tick box nests it. Rows drag by their grip
+  with pointer events (`simple/rowDrag.ts`), so touch works; never make a row
+  `draggable`, because its title input then can't place a caret or select
+  text. "/" in the add field offers the list's sections (`sectionHint`,
+  `quickAdd`'s `sections` option). Multi-select (`simple/selection.tsx`): Ctrl/⌘ and Shift clicks, a long
   press, or the top bar's Select button; the bar sends one `POST
   /lists/items/bulk` (`service.bulkItems`, one transaction). Lists offers the
   `lists.addItems` action (`web/actions.ts`): it asks which simple list,
@@ -408,7 +412,9 @@ its last commit if you need to look something up.
   Floating menus go through `components/Popover.tsx`; inputs that handle
   their own Escape set `data-own-escape`. Table keyboard: Tab/Enter move
   between cells and past the end add a row (an untouched keyboard row is
-  removed on leave); empty cells sort last. Image cells and gallery covers
+  removed on leave); empty cells sort last. "New row" goes through
+  `useAddRow` (`components/database/AddRow.tsx`): on phones it opens a sheet
+  with every field, since the new row would sit behind the keyboard. Image cells and gallery covers
   use `ImagePicker` (upload, link, search via `/lists/images`, Openverse
   through `ctx.outbound`, `OPENVERSE_API_BASE` for a fake; keep the
   licence credit).
