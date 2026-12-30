@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { PageFrame, storeImageFile, StoredImg, useAction, useDialog, useEmbed, useRouter, useShared } from "@cortex/core";
+import { PageFrame, pickImage, storeImageFile, StoredImg, useAction, useDialog, useEmbed, useRouter, useShared } from "@cortex/core";
 import { Button, DateField, EmptyState, Icon, Menu, MenuItem, MenuSeparator } from "hexium";
 import { type Project } from "../shared/types";
 import { BASE, longDate, useProjectActions, useProjects, type ProjectPatch } from "./data";
@@ -116,8 +116,6 @@ export function ProjectPage({ id }: { id: string }) {
 /* ---------------------------------------------------------------- hero */
 
 function Hero({ project: p, onChange }: { project: Project; onChange: (hero: string) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const dialog = useDialog();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const take = async (file: File | undefined) => {
@@ -133,23 +131,15 @@ function Hero({ project: p, onChange }: { project: Project; onChange: (hero: str
       setBusy(false);
     }
   };
-  const fromLink = async () => {
-    const url = (await dialog.prompt("Picture link (https)", ""))?.trim();
-    if (!url) return;
-    if (!/^https:\/\/\S+$/i.test(url)) return setError("Picture links start with https://");
-    setError("");
-    onChange(url);
+  const choose = async () => {
+    const ref = await pickImage({ maxDim: 2400 });
+    if (ref) onChange(ref);
   };
-  const picker = <input ref={input} type="file" accept="image/*" hidden onChange={(e) => (void take(e.target.files?.[0]), (e.target.value = ""))} />;
   if (!p.hero)
     return (
       <div className="pj-hero-add">
-        {picker}
-        <Button size="sm" variant="ghost" icon="image" disabled={busy} onClick={() => input.current?.click()}>
+        <Button size="sm" variant="ghost" icon="image" disabled={busy} onClick={() => void choose()}>
           {busy ? "Uploading…" : "Add a cover picture"}
-        </Button>
-        <Button size="sm" variant="ghost" icon="link" onClick={() => void fromLink()}>
-          Use a link
         </Button>
         {error && <span className="pj-error">{error}</span>}
       </div>
@@ -163,14 +153,10 @@ function Hero({ project: p, onChange }: { project: Project; onChange: (hero: str
         void take(e.dataTransfer.files?.[0]);
       }}
     >
-      {picker}
       <StoredImg src={p.hero} alt="" />
       <div className="pj-banner__tools">
-        <Button size="sm" variant="secondary" icon="image" disabled={busy} onClick={() => input.current?.click()}>
+        <Button size="sm" variant="secondary" icon="image" disabled={busy} onClick={() => void choose()}>
           {busy ? "Uploading…" : "Change"}
-        </Button>
-        <Button size="sm" variant="secondary" icon="link" onClick={() => void fromLink()}>
-          Link
         </Button>
         <Button size="sm" variant="secondary" icon="x" aria-label="Remove the cover picture" onClick={() => onChange("")} />
       </div>

@@ -1,0 +1,86 @@
+/* The image chooser (ImageChooser.tsx), in the picker's dialog or a popover. */
+.img-pick__inner { display: flex; flex-direction: column; }
+.img-pick__tabs { display: flex; align-items: center; gap: 2px; padding: var(--space-1); border-bottom: 1px solid var(--line-100); }
+.img-pick__tab {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-300);
+  font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+  transition: color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out);
+}
+.img-pick__tab:hover { color: var(--ink-100); }
+.img-pick__tab.is-on { color: var(--ink-100); background: color-mix(in oklab, var(--ink-100) 9%, transparent); }
+.img-pick__tab:focus-visible, .img-pick__remove:focus-visible, .img-pick__tile:focus-visible, .img-pick__drop:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.img-pick__remove {
+  margin-left: auto; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-300); cursor: pointer;
+}
+.img-pick__remove:hover { color: var(--negative); background: color-mix(in oklab, var(--ink-100) 8%, transparent); }
+.img-pick__body { padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+
+.img-pick__drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; min-height: 132px; padding: var(--space-4);
+  border: 1px dashed var(--line-300); border-radius: var(--radius-md); background: var(--bg-200);
+  color: var(--ink-200); font: inherit; cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out);
+}
+.img-pick__drop:hover, .img-pick__drop.is-over { border-color: var(--ink-300); background: var(--bg-300); color: var(--ink-100); }
+.img-pick__drop:disabled { cursor: progress; }
+.img-pick__drop-title { font-size: 13px; font-weight: 500; color: var(--ink-100); }
+.img-pick__hint { margin: 0; font-size: 12px; color: var(--ink-300); }
+.img-pick__hint--block { flex-basis: 100%; }
+
+.img-pick__form { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.img-pick__input { flex: 1; min-width: 0; height: 32px; font-size: 13px; }
+.img-pick__go {
+  flex: none; min-width: 56px; height: 32px; padding: 0 var(--space-3); display: grid; place-items: center;
+  border: 0; border-radius: var(--radius-sm); background: var(--ink-100); color: var(--bg-100);
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.img-pick__go:disabled { opacity: 0.4; cursor: default; }
+
+.img-pick__search { display: flex; flex-direction: column; gap: var(--space-2); }
+/* The scroll box and the grid are two elements: a grid with a height limit squeezes its rows (Firefox, Safari), so tiles overlapped. */
+.img-pick__results { max-height: min(420px, 50dvh); overflow-y: auto; overscroll-behavior: contain; margin: 0 calc(var(--space-1) * -1); padding: 2px var(--space-1); }
+.img-pick__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.img-pick__tile {
+  position: relative; aspect-ratio: 4 / 3; padding: 0; overflow: hidden;
+  border: 0; border-radius: var(--radius-sm); background: var(--bg-400); cursor: pointer;
+}
+.img-pick__tile img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-1); }
+.img-pick__tile:hover img { transform: scale(1.04); }
+.img-pick__tile:disabled { cursor: progress; }
+.img-pick__tile:disabled:not(.is-saving) img { opacity: 0.5; }
+.img-pick__tile.is-saving img { opacity: 0.35; }
+.img-pick__more {
+  grid-column: 1 / -1; height: 30px; border: 1px solid var(--line-200); border-radius: var(--radius-sm);
+  background: none; color: var(--ink-200); font: inherit; font-size: 12px; cursor: pointer;
+}
+.img-pick__more:hover { color: var(--ink-100); border-color: var(--line-300); }
+.img-pick__empty { display: grid; place-items: center; min-height: 120px; color: var(--ink-300); font-size: 12px; border-radius: var(--radius-md); background: var(--bg-200); }
+.img-pick__credit { margin: 0; min-height: 32px; font-size: 11px; line-height: 16px; color: var(--ink-300); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.img-pick__credit-title { color: var(--ink-200); }
+.img-pick__credit a { color: var(--ink-200); text-decoration: underline; text-underline-offset: 2px; }
+.img-pick__credit a:hover { color: var(--ink-100); }
+.img-pick__error { margin: 0; font-size: 12px; color: var(--negative); }
+
+.img-pick__spin {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid color-mix(in oklab, var(--ink-100) 25%, transparent); border-top-color: var(--ink-100);
+  animation: img-spin 0.7s linear infinite;
+}
+.img-pick__go .img-pick__spin { border-color: color-mix(in oklab, var(--bg-100) 30%, transparent); border-top-color: var(--bg-100); }
+.img-pick__spin--tile { position: absolute; inset: 0; margin: auto; }
+@keyframes img-spin { to { transform: rotate(360deg); } }
+.img-pick__input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.img-pick__filters { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.img-pick__filters > * { min-width: 0; width: 100%; }
+
+@media (max-width: 639px) {
+  .img-pick__tab { height: 44px; font-size: 15px; }
+  .img-pick__remove { width: 44px; height: 44px; }
+  .img-pick__input, .img-pick__go { height: 44px; font-size: 16px; }
+  .img-pick__hint, .img-pick__empty, .img-pick__error, .img-pick__more { font-size: 15px; }
+  .img-pick__more { height: 44px; }
+  .img-pick__credit { font-size: 12px; }
+}

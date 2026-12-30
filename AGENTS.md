@@ -132,6 +132,16 @@ its last commit if you need to look something up.
   `navigator.clipboard`.
 - **Uploads are same-origin.** `/api/files/:id` sends a sandbox CSP and
   `nosniff`, and serves only images, video and PDF inline. Keep it that way.
+- **Choosing a picture is the same everywhere.** Call `pickImage()` /
+  `pickImages()` from `@cortex/core`: upload, link (a page link takes the
+  page's picture) or search, always ending as a `cortex-file:` ref. Never add
+  a bare file input for a picture. The dialog is a lazy chunk
+  (`packages/core/src/images`, shown by `apps/web/src/ImagePicking.tsx`).
+  `/api/images` (`apps/server/src/images.ts`) searches Openverse and
+  Wikimedia Commons through `ctx.outbound`; a result is kept by id, never by
+  an address from the client. `OPENVERSE_API_BASE` / `WIKIMEDIA_API_BASE` for
+  fakes; keep the licence credits. Don't put `max-height` on the results grid
+  itself: Firefox squeezes its rows and tiles overlap.
 - **Public hosting is the threat model.** Cortex runs on the open internet
   behind a Cloudflare Tunnel (docs/self-hosting.md), with a shared demo
   login. `apps/server/src/security.ts` holds the request-wide rules:
@@ -300,8 +310,7 @@ its last commit if you need to look something up.
   `parseIngredient` / `formatQty` (scaling) and `schedule()`, the timeline:
   a step starts when the cook is free and its `after` step is done, and a
   `handsOff` step frees the cook as soon as it starts. The hero is a
-  `cortex-file:` photo (uploads keep 3200px for sharp banners; `POST
-  /photo` takes an image or page link) or empty (one generic placeholder; old `art:` values
+  `cortex-file:` photo (`pickImage` at 3200px for sharp banners) or empty (one generic placeholder; old `art:` values
   mean the same). Photos are cropped only by CSS, centred on `heroFocus`.
   Link import (`server/import.ts`) reads schema.org JSON-LD only, through
   `ctx.outbound`, and saves the photo with `ctx.files.save`. It returns a
@@ -415,9 +424,7 @@ its last commit if you need to look something up.
   removed on leave); empty cells sort last. "New row" goes through
   `useAddRow` (`components/database/AddRow.tsx`): on phones it opens a sheet
   with every field, since the new row would sit behind the keyboard. Image cells and gallery covers
-  use `ImagePicker` (upload, link, search via `/lists/images`, Openverse
-  through `ctx.outbound`, `OPENVERSE_API_BASE` for a fake; keep the
-  licence credit).
+  show core's image chooser in a popover (`ImagePicker`).
 - **Calendar** (`modules/calendar`): `calendar_calendars` (local, or
   `subscription` with a URL) and `calendar_events`. Times are wall
   strings (`YYYY-MM-DD` all-day, else `YYYY-MM-DDTHH:MM`) plus `tz`:

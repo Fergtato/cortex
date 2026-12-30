@@ -10,6 +10,7 @@ import "hexium/phone.css";
 import { AuthGate } from "./AuthGate";
 import { ModuleProviders } from "./modules";
 import { Shell } from "./Shell";
+import { ImagePicking } from "./ImagePicking";
 import { ThemeApplier } from "./ThemeApplier";
 
 const queryClient = new QueryClient({
@@ -28,6 +29,7 @@ createRoot(document.getElementById("root")!).render(
             <ThemeApplier />
             <ModuleProviders>
               <Shell />
+              <ImagePicking />
             </ModuleProviders>
           </AuthGate>
         </DialogProvider>

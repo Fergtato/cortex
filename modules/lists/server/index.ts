@@ -6,7 +6,6 @@ import type { AppEnv, CortexServerModule, ServerContext } from "@cortex/core/ser
 import { DAY, ID, itemBulk, itemCreate, itemMove, itemPatch, labelCreate, labelPatch, sectionCreate, sectionPatch } from "../shared/schema";
 import type { ListItem, SmartView } from "../shared/types";
 import { ListsError, listsService, T } from "./service";
-import { imageRoutes } from "./images";
 import { itemEvents, listsActions, listsTriggers, type ItemEvent } from "./automation";
 
 /*
@@ -238,7 +237,6 @@ function routes(ctx: ServerContext) {
   });
 
   /* pictures for image columns and covers (link, search) */
-  app.route("/images", imageRoutes(ctx));
 
   /* backup */
   app.get("/backup", async (c) => c.json(await svc(c).exportAll()));

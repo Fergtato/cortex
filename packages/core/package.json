@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./server": "./src/server/index.ts",
-    "./quickadd": "./src/quickadd.ts"
+    "./quickadd": "./src/quickadd.ts",
+    "./images": "./src/images/ImageChooser.tsx",
+    "./images/host": "./src/images/ImagePickerHost.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."

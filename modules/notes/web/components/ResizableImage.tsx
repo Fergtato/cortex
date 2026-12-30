@@ -1,7 +1,7 @@
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { StoredImg, storeImageFile } from "@cortex/core";
+import { StoredImg, pickImage, storeImageFile } from "@cortex/core";
 import { EIcon, type EIconName } from "./editor/icons";
 import { MediaPlaceholder, normalizeUrl } from "./editor/MediaPlaceholder";
 
@@ -45,6 +45,10 @@ function ImageView({ node, updateAttributes, deleteNode, selected, editor }: Nod
             const u = normalizeUrl(raw);
             if (!u) return "Use an http or https link";
             updateAttributes({ src: u.href });
+          }}
+          onSearch={async () => {
+            const ref = await pickImage({ tab: "search" });
+            if (ref) updateAttributes({ src: ref });
           }}
           onRemove={deleteNode}
         />

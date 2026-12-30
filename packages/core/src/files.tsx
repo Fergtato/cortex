@@ -60,24 +60,36 @@ export async function storeImageFile(file: File, opts: ImageOptions = {}): Promi
   return uploadFile(blob, file.name || "image");
 }
 
-/** Opens a file picker and resolves to the stored image ref, or null if cancelled / failed. */
-export function pickImage(opts: ImageOptions = {}): Promise<string | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return resolve(null);
-      try {
-        resolve(await storeImageFile(file, opts));
-      } catch (err) {
-        console.error("[cortex] image upload failed:", err);
-        resolve(null);
-      }
-    };
-    input.click();
-  });
+export interface PickImageOptions extends ImageOptions {
+  /** Which way to open on (default "upload"). */
+  tab?: "upload" | "link" | "search";
+  /** Let several files be uploaded at once. */
+  multiple?: boolean;
+  /** File types the Upload tab takes (default images). */
+  accept?: string;
+  /** Hands over uploaded files as they are, for a caller that stores them itself. Nothing is resolved then. */
+  onFiles?: (files: File[]) => void;
+}
+
+type Picker = (opts: PickImageOptions) => Promise<string[]>;
+let picker: Picker | null = null;
+
+/** The shell provides the dialog `pickImage()` opens; returns a cleanup. */
+export function provideImagePicker(p: Picker): () => void {
+  picker = p;
+  return () => {
+    if (picker === p) picker = null;
+  };
+}
+
+/** Asks for pictures (upload, link or search) and resolves to their stored refs; empty when cancelled. */
+export function pickImages(opts: PickImageOptions = {}): Promise<string[]> {
+  return picker ? picker(opts) : Promise.resolve([]);
+}
+
+/** Asks for one picture; null when cancelled. */
+export async function pickImage(opts: PickImageOptions = {}): Promise<string | null> {
+  return (await pickImages({ ...opts, multiple: false }))[0] ?? null;
 }
 
 /** Resizes to at most `maxDim` on the long edge. GIF/SVG and small images pass through untouched. */

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiError, newId, PageFrame, storedSrc, storeImageFile, uploadFile, useDialog, useModulePrefs, useRouter } from "@cortex/core";
+import { ApiError, newId, PageFrame, pickImages, storedSrc, storeImageFile, uploadFile, useDialog, useModulePrefs, useRouter } from "@cortex/core";
 import { Button, Icon, OverflowMenu, usePhone } from "hexium";
 import "./canvas.css";
 import { isAttached, type Board, type BoardData, type Edge, type Item, type ShapeKind } from "../shared/types";
@@ -474,13 +474,10 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
     [addFiles, addText, addImageSrc],
   );
 
-  const pickImage = () => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*,video/*";
-    input.multiple = true;
-    input.onchange = () => input.files && void addFiles([...input.files], viewCentre());
-    input.click();
+  const chooseImages = async () => {
+    const at = viewCentre();
+    // Files go the board's own way (videos and several at once); links and search results come back stored.
+    for (const ref of await pickImages({ multiple: true, accept: "image/*,video/*", onFiles: (files) => void addFiles(files, at) })) await addImage(ref, at);
   };
 
   const pickIcon = useCallback(
@@ -838,7 +835,7 @@ function Editor({ board, reload }: { board: Board; reload: () => Promise<void> }
           onDropData={onDropData}
           defaults={styleDefaults}
         />
-        <Toolbar tool={tool} setTool={setTool} shapeKind={shapeKind} setShapeKind={setShapeKind} onImage={pickImage} onEmbed={embed} onIcon={() => setIconPick((x) => (x ? null : "new"))} iconOpen={!!iconPick} />
+        <Toolbar tool={tool} setTool={setTool} shapeKind={shapeKind} setShapeKind={setShapeKind} onImage={() => void chooseImages()} onEmbed={embed} onIcon={() => setIconPick((x) => (x ? null : "new"))} iconOpen={!!iconPick} />
         {iconPick && (
           <Suspense fallback={null}>
             <IconChooser onPick={pickIcon} onClose={() => setIconPick(null)} />

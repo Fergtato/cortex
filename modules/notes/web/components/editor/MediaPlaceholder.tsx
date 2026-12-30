@@ -17,12 +17,14 @@ export interface MediaPlaceholderProps {
   onFile?: (file: File) => Promise<string | void>;
   /** Use a link; return an error message when it isn't usable. */
   onLink?: (url: string) => string | void;
+  /** Opens the image search; shown as a third choice. */
+  onSearch?: () => void;
   linkPlaceholder?: string;
   linkNote?: string;
   onRemove: () => void;
 }
 
-export function MediaPlaceholder({ icon, label, accept, uploadLabel = "Upload", onFile, onLink, linkPlaceholder = "Paste a link", linkNote, onRemove }: MediaPlaceholderProps) {
+export function MediaPlaceholder({ icon, label, accept, uploadLabel = "Upload", onFile, onLink, onSearch, linkPlaceholder = "Paste a link", linkNote, onRemove }: MediaPlaceholderProps) {
   const [tab, setTab] = useState<"upload" | "link">(onFile ? "upload" : "link");
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -84,6 +86,11 @@ export function MediaPlaceholder({ icon, label, accept, uploadLabel = "Upload", 
             <button type="button" role="tab" aria-selected={tab === "link"} className="nx-seg__btn" onClick={() => (setTab("link"), setError(""))}>
               Link
             </button>
+            {onSearch && (
+              <button type="button" className="nx-seg__btn" onClick={onSearch}>
+                Search
+              </button>
+            )}
           </span>
         )}
         <button type="button" className="nx-icon-btn nx-media-empty__remove" title="Remove block" aria-label="Remove block" onClick={onRemove}>
