@@ -47,6 +47,7 @@ const EXEMPT = [
   [".editor-content, .notes-toolbar, .nx-handle, .nx-bubble, .slash-menu, .nx-suggest", "Notes editor internals"],
   [".fl-canvas, .fl-advanced", "advanced Flows editor"],
   ["p a, li a, .prose a", "link in running text"],
+  [".ls-item__grip + .ls-check", "a list's tick box: 36 wide and 46 tall, so it doesn't cover the grip or the title"],
   [".ph-bar__btn, .ph-cap__count, .ph-tile__badge", "the floating bar's own labels (Hexium)"],
   ["[class*=chips--scroll] *, .cn-cats *", "sideways chip row"],
 ];

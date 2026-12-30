@@ -303,5 +303,4 @@
   .ls-meta, .ls-tag, .ls-chip, .ls-empty--small, .ls-hint, .ls-detail__parent, .ls-weekday, .ls-new__hint { font-size: 13px; }
   .ls-section__name.ls-section__name { font-size: 16px; }
   .ls-section__toggle { width: 44px; height: 44px; margin: -13px; }
-  .ls-check { min-width: 44px; margin-right: -8px; }
 }
