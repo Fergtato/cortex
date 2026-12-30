@@ -245,5 +245,11 @@
 /* Phones: iOS-sized text and 44pt hit areas. */
 @media (max-width: 639px) {
   .fin-select--inline { min-height: 44px; }
-  .fin-empty, .fin-table td, .fin-table td span { font-size: 15px; }
+  .fin-empty, .fin-table td, .fin-table td span { font-size: 16px; }
+}
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
+  .fin-small, .fin-notes, .fin-transfer, .fin-catbars__amount, .fin-over, .fin-rules code, .fin-xfer__payee, .fin-role, .fin-hint, .fin-rec__meta,
+  .fin-rec__per { font-size: 13px; }
 }

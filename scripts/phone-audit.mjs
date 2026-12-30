@@ -47,6 +47,8 @@ const EXEMPT = [
   [".editor-content, .notes-toolbar, .nx-handle, .nx-bubble, .slash-menu, .nx-suggest", "Notes editor internals"],
   [".fl-canvas, .fl-advanced", "advanced Flows editor"],
   ["p a, li a, .prose a", "link in running text"],
+  [".ls-item__grip + .ls-check", "a list's tick box: 36 wide and 46 tall, so it doesn't cover the grip or the title"],
+  [".ph-bar__btn, .ph-cap__count, .ph-tile__badge", "the floating bar's own labels (Hexium)"],
   ["[class*=chips--scroll] *, .cn-cats *", "sideways chip row"],
 ];
 
@@ -82,6 +84,8 @@ const routes = given.length ? given : [...START, ...(await deepRoutes().catch(()
 const pages = [];
 for (const route of routes) {
   await page.goto(B + route, { waitUntil: "networkidle" }).catch(() => {});
+  // An empty or missing page has nothing small on it, so it would pass.
+  if (!(await page.waitForSelector(".cx-shell", { timeout: 5000 }).catch(() => null))) throw new Error(`${route} didn't show Cortex. Is the server serving the web app (WEB_DIST)?`);
   if (LARGE) await page.addStyleTag({ content: LARGE_CSS });
   await page.waitForTimeout(1200);
   const name = route.replace(/\//g, "_").replace(/^_/, "") || "home";
@@ -123,7 +127,7 @@ for (const route of routes) {
       if (!own) continue;
       const s = getComputedStyle(e); const px = parseFloat(s.fontSize);
       const running = own.length > 40 || /^(P|LI|TD|BLOCKQUOTE)$/.test(e.tagName);
-      if (px < 12 || (running && px < 15)) keep(e, smallText, { el: sel(e), px, text: own.slice(0, 30) });
+      if (px < 13 || (running && px < 15)) keep(e, smallText, { el: sel(e), px, text: own.slice(0, 30) });
     }
     // controls hidden at rest that a :hover rule reveals (outside @media (hover: hover))
     const hoverOnly = [];

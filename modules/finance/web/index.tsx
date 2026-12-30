@@ -66,6 +66,14 @@ const backup: ModuleBackup = {
 
 export const financeModule: CortexModule = {
   id: "finance",
+  places: [
+    { to: "/finance/transactions", label: "Transactions" },
+    { to: "/finance/accounts", label: "Accounts" },
+    { to: "/finance/budgets", label: "Budgets" },
+    { to: "/finance/recurring", label: "Recurring" },
+    { to: "/finance/ious", label: "IOUs" },
+    { to: "/finance/categories", label: "Categories and rules" },
+  ],
   name: "Finance",
   icon: "wallet",
   Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),

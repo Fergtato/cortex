@@ -230,7 +230,7 @@ export function LibraryPage() {
         <div className="wl-shelfbar">
           <Segmented
             size="sm"
-            aria-label="Status"
+            fold="always" aria-label="Status"
             options={(["watching", "watchlist", "completed", "dropped"] as TrackStatus[])
               .filter((s) => s !== "dropped" || counts(s) > 0 || status === "dropped")
               .map((s) => ({ value: s, label: <>{STATUS_LABELS[s]} <span className="wl-seg-count">{counts(s)}</span></> }))}
@@ -239,7 +239,7 @@ export function LibraryPage() {
           />
           <Segmented
             size="sm"
-            aria-label="Shelf type"
+            fold="always" aria-label="Shelf type"
             options={[
               { value: "movie", label: "Movies" },
               { value: "tv", label: "TV" },

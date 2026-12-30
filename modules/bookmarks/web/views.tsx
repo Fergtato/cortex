@@ -5,20 +5,23 @@ import { SELECT_COLORS } from "@cortex/icons/colors";
 import { Button, Icon, Input, Segmented } from "hexium";
 import "./bookmarks.css";
 import { KIND_LABELS, KINDS, searchText, type Bookmark, type Category, type Kind } from "../shared/types";
+import { findLinks } from "../shared/links";
 import { AddDialog } from "./add";
 import { bytes, CatIcon, colorVar, CollectionPicker, KIND_ICON, MenuButton, Modal, Popover, treeOf } from "./components";
 import { DetailModal } from "./detail";
 import { Card, DRAG_TYPE, Masonry, Row, useProgressive } from "./grid";
 import { BASE, useActions, useIndex, usePrefs, useStorage } from "./data";
+import { ImportDialog, InboxPage, InboxTabs } from "./inbox";
 import { ReaderPage } from "./reader";
 import { closeGoesBack, markDetail } from "./detailHistory";
 
 /* Bookmarks: sidebar (library, collections, tags) and the pages under /bookmarks. */
 
-type Scope = { type: "all" | "later" | "favourites" | "archive" } | { type: "category"; id: string };
+type Scope = { type: "all" | "inbox" | "later" | "favourites" | "archive" } | { type: "category"; id: string };
 
-const NAV: { id: string; label: string; icon: "bookmark" | "clock" | "heart" | "archive" }[] = [
+const NAV: { id: string; label: string; icon: "bookmark" | "inbox" | "clock" | "heart" | "archive" }[] = [
   { id: "/", label: "All bookmarks", icon: "bookmark" },
+  { id: "/inbox", label: "Inbox", icon: "inbox" },
   { id: "/later", label: "Read later", icon: "clock" },
   { id: "/favourites", label: "Favourites", icon: "heart" },
   { id: "/archive", label: "Archive", icon: "archive" },
@@ -27,7 +30,9 @@ const NAV: { id: string; label: string; icon: "bookmark" | "clock" | "heart" | "
 function inScope(i: Bookmark, scope: Scope, catIds: Set<string> | null): boolean {
   switch (scope.type) {
     case "all":
-      return i.status !== "archived";
+      return i.status !== "archived" && i.status !== "inbox";
+    case "inbox":
+      return i.status === "inbox";
     case "later":
       return i.status === "later";
     case "favourites":
@@ -60,7 +65,7 @@ export function BookmarksSidebar({ subpath }: ModuleViewProps) {
     const fam = familyOf(id, idx.categories);
     return live.filter((i) => i.categoryIds.some((c) => fam.has(c))).length;
   };
-  const navCount: Record<string, number> = { "/": live.length, "/later": idx.items.filter((i) => i.status === "later").length, "/favourites": idx.items.filter((i) => i.favourite).length, "/archive": idx.items.filter((i) => i.status === "archived").length };
+  const navCount: Record<string, number> = { "/": live.filter((i) => i.status !== "inbox").length, "/inbox": idx.items.filter((i) => i.status === "inbox").length, "/later": idx.items.filter((i) => i.status === "later").length, "/favourites": idx.items.filter((i) => i.favourite).length, "/archive": idx.items.filter((i) => i.status === "archived").length };
   const go = (to: string) => navigate(to === "/" ? BASE : `${BASE}${to}`);
   const group = (key: string, label: string, onAdd?: () => void, addLabel?: string) => (
     <div className="bm-side__group">
@@ -102,7 +107,7 @@ export function BookmarksSidebar({ subpath }: ModuleViewProps) {
         <ul className="cx-side__list">
           {NAV.map((n) => (
             <li key={n.id}>
-              <button type="button" className="cx-nav" aria-current={(n.id === "/" ? subpath === "/" && !tag : subpath === n.id) ? "page" : undefined} onClick={() => go(n.id)}>
+              <button type="button" className="cx-nav" aria-current={(n.id === "/" ? subpath === "/" && !tag : n.id === "/inbox" ? subpath.startsWith(n.id) : subpath === n.id) ? "page" : undefined} onClick={() => go(n.id)}>
                 <Icon name={n.icon} size={16} />
                 <span className="cx-nav__label">{n.label}</span>
                 {idx.loaded && <span className="cx-nav__count">{navCount[n.id]}</span>}
@@ -215,6 +220,8 @@ export function BookmarksPage({ subpath }: ModuleViewProps) {
   if (subpath.startsWith("/r/")) return <ReaderPage id={subpath.split("/")[2] ?? ""} />;
   if (subpath.startsWith("/tags")) return <TagsPage />;
   if (subpath.startsWith("/c/")) return <LibraryPage scope={{ type: "category", id: subpath.split("/")[2] ?? "" }} />;
+  if (subpath.startsWith("/inbox/all")) return <LibraryPage scope={{ type: "inbox" }} />;
+  if (subpath.startsWith("/inbox")) return <InboxPage />;
   if (subpath.startsWith("/later")) return <LibraryPage scope={{ type: "later" }} />;
   if (subpath.startsWith("/favourites")) return <LibraryPage scope={{ type: "favourites" }} />;
   if (subpath.startsWith("/archive")) return <LibraryPage scope={{ type: "archive" }} />;
@@ -258,6 +265,7 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
   const [selectMode, setSelectMode] = useState(false);
   const lastPick = useRef<string | null>(null);
   const [add, setAdd] = useState<{ url: string } | null>(adding ? { url: params.get("url") ?? params.get("text")?.match(/https?:\/\/\S+/)?.[0] ?? "" } : null);
+  const [dump, setDump] = useState<string | null>(null);
   const [dropping, setDropping] = useState(false);
   const [editCat, setEditCat] = useState<Category | null>(null);
   const [notice, setNotice] = useState("");
@@ -316,7 +324,7 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
       try {
         for (const f of pics) {
           const ref = await storeImageFile(f, { maxDim: 3200 });
-          await act.create({ image: ref, title: f.name.replace(/\.[a-z0-9]+$/i, ""), categoryIds: scope.type === "category" ? [scope.id] : [] });
+          await act.create({ image: ref, title: f.name.replace(/\.[a-z0-9]+$/i, ""), categoryIds: scope.type === "category" ? [scope.id] : [], status: scope.type === "inbox" ? "inbox" : undefined });
         }
         setNotice("");
       } catch (e) {
@@ -327,7 +335,7 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
   );
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      if (editable(e.target) || add || open) return;
+      if (editable(e.target) || add || dump !== null || open) return;
       const files = Array.from(e.clipboardData?.files ?? []);
       if (files.length) {
         e.preventDefault();
@@ -339,11 +347,15 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
       if (url) {
         e.preventDefault();
         setAdd({ url });
+      } else if (findLinks(t).links.length) {
+        // several links, or a message with one in it: into the inbox
+        e.preventDefault();
+        setDump(t);
       }
     };
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
-  }, [add, open, savePictures]);
+  }, [add, dump, open, savePictures]);
 
   const external = (e: DragEvent) => !e.dataTransfer.types.includes(DRAG_TYPE) && (e.dataTransfer.types.includes("Files") || e.dataTransfer.types.includes("text/uri-list"));
   const dropHandlers = {
@@ -404,7 +416,7 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (editable(e.target) || open || add) return;
+      if (editable(e.target) || open || add || dump !== null) return;
       if (e.key === "Escape" && selecting) {
         setSelected(new Set());
         setSelectMode(false);
@@ -416,17 +428,24 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, add, selecting, order]);
+  }, [open, add, dump, selecting, order]);
 
   const title = scope.type === "category" ? (cat?.name ?? "Collection") : NAV.find((n) => n.id === (scope.type === "all" ? "/" : `/${scope.type}`))?.label ?? "Bookmarks";
   const crumbs = scope.type === "all" ? ["Bookmarks"] : scope.type === "category" && cat?.parentId && idx.catById.get(cat.parentId) ? ["Bookmarks", { label: idx.catById.get(cat.parentId)!.name, to: `${BASE}/c/${cat.parentId}` }, title] : ["Bookmarks", title];
   const kids = scope.type === "category" ? idx.categories.filter((c) => c.parentId === scope.id).sort((a, b) => a.position - b.position) : [];
+
+  const toSort = scope.type === "all" ? idx.items.filter((i) => i.status === "inbox").length : 0;
 
   return (
     <PageFrame
       crumbs={crumbs}
       actions={
         <>
+          {scope.type === "inbox" && (
+            <Button size="sm" icon="download" onClick={() => setDump("")}>
+              Add links
+            </Button>
+          )}
           {scope.type === "category" && cat && <Button size="sm" variant="ghost" icon="pencil" aria-label="Edit collection" title="Edit collection" onClick={() => setEditCat(cat)} />}
           <Button size="sm" variant="primary" icon="plus" onClick={() => setAdd({ url: "" })}>
             Save
@@ -444,6 +463,12 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
             )}
             <h1>{title}</h1>
             {idx.loaded && <span className="bm-head__count">{filtered ? `${visible.length} of ${scoped.length}` : scoped.length}</span>}
+            {scope.type === "inbox" && <InboxTabs value="all" />}
+            {toSort > 0 && (
+              <Button size="sm" icon="inbox" className="bm-head__inbox" onClick={() => navigate(`${BASE}/inbox`)}>
+                {toSort.toLocaleString()} to sort
+              </Button>
+            )}
           </div>
           {kids.length > 0 && (
             <div className="bm-subcols">
@@ -558,10 +583,12 @@ function LibraryPage({ scope, adding }: { scope: Scope; adding?: boolean }) {
         setSelectMode(false);
       }} scope={scope} />}
       {open && <DetailModal id={open} order={order} onClose={closeDetail} onGo={(id) => setParam({ open: id })} />}
+      {dump !== null && <ImportDialog initial={dump} onClose={() => setDump(null)} onDone={() => navigate(`${BASE}/inbox`)} />}
       {add && (
         <AddDialog
           initialUrl={add.url}
           initialCategory={scope.type === "category" ? scope.id : undefined}
+          toInbox={scope.type === "inbox"}
           popup={params.get("popup") === "1"}
           onClose={() => {
             setAdd(null);
@@ -614,7 +641,8 @@ function EmptyScope({ scope, total, onAdd }: { scope: Scope; total: number; onAd
     );
   }
   const copy: Record<Scope["type"], string> = {
-    all: "Everything's archived.",
+    all: "Nothing here yet: everything's archived or waiting in your inbox.",
+    inbox: "Nothing to sort.",
     later: "Nothing to read later. Mark a bookmark Read later to keep it here.",
     favourites: "No favourites yet. Tap the heart on a bookmark.",
     archive: "Nothing archived.",
@@ -622,7 +650,7 @@ function EmptyScope({ scope, total, onAdd }: { scope: Scope; total: number; onAd
   };
   return (
     <div className="bm-empty">
-      <Icon name={scope.type === "later" ? "clock" : scope.type === "favourites" ? "heart" : scope.type === "archive" ? "archive" : "folder"} size={22} />
+      <Icon name={scope.type === "inbox" ? "inbox" : scope.type === "later" ? "clock" : scope.type === "favourites" ? "heart" : scope.type === "archive" ? "archive" : "folder"} size={22} />
       <p>{copy[scope.type]}</p>
       {scope.type === "category" && (
         <Button size="sm" icon="plus" onClick={onAdd}>
@@ -711,6 +739,15 @@ function BulkBar({ ids, all, onSelectAll, onDone, scope }: { ids: string[]; all:
       <Button size="sm" variant="ghost" icon="clock" disabled={!n} onClick={() => void run(act.bulk({ ids, status: "later" }))}>
         Later
       </Button>
+      {scope.type === "inbox" ? (
+        <Button size="sm" variant="ghost" icon="check" disabled={!n} onClick={() => void run(act.bulk({ ids, status: "saved" }).then(onDone))}>
+          Sorted
+        </Button>
+      ) : (
+        <Button size="sm" variant="ghost" icon="inbox" disabled={!n} title="Move to the inbox, to sort one by one" onClick={() => void run(act.bulk({ ids, status: "inbox" }).then(onDone))}>
+          Inbox
+        </Button>
+      )}
       <Button size="sm" variant="ghost" icon="archive" disabled={!n} onClick={() => void run(act.bulk({ ids, status: archived ? "saved" : "archived" }).then(scope.type !== "archive" || archived ? onDone : undefined))}>
         {archived ? "Unarchive" : "Archive"}
       </Button>

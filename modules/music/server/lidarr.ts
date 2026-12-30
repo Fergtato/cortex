@@ -111,6 +111,13 @@ export async function options(ctx: ServerContext, c: Creds): Promise<LidarrOptio
   };
 }
 
+/** Whether a metadata profile lists singles; Lidarr's standard one doesn't, and then it never shows or fetches them. */
+export async function allowsSingles(ctx: ServerContext, c: Creds, profileId: number): Promise<boolean> {
+  const p = await call<any>(ctx, c, "GET", `/metadataprofile/${profileId}`);
+  const single = (Array.isArray(p?.primaryAlbumTypes) ? p.primaryAlbumTypes : []).find((t: any) => String(t?.albumType?.name).toLowerCase() === "single");
+  return single ? !!single.allowed : true;
+}
+
 const https = (u: unknown): string | null => (typeof u === "string" && /^https:\/\/\S+$/.test(u) && u.length < 1000 ? u : null);
 const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const image = (imgs: any, ...types: string[]) => {

@@ -18,10 +18,12 @@ interface Props {
   active: string;
   onOpen: (id: string) => void;
   onSettings: () => void;
+  /** Admins only: note something to fix on the page behind. */
+  onLogIssue?: () => void;
 }
 
 /** Every app as a tile, a field to find one, then Settings. A sheet on the phone. */
-export function AppDrawer({ open, onClose, apps, active, onOpen, onSettings }: Props) {
+export function AppDrawer({ open, onClose, apps, active, onOpen, onSettings, onLogIssue }: Props) {
   const [q, setQ] = useState("");
   const shown = filterApps(apps, q);
   const close = () => {
@@ -56,6 +58,12 @@ export function AppDrawer({ open, onClose, apps, active, onOpen, onSettings }: P
           <Icon name="sliders" size={20} />
           Settings
         </button>
+        {onLogIssue && (
+          <button type="button" className="ph-drawer__settings" onClick={go(onLogIssue)}>
+            <Icon name="flag" size={20} />
+            Log an issue
+          </button>
+        )}
       </div>
     </Modal>
   );

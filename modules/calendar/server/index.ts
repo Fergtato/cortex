@@ -259,6 +259,11 @@ async function agenda(ctx: ServerContext, userId: string, range: AgendaRange): P
 
 export const calendarServer: CortexServerModule = {
   id: "calendar",
+  // A repeating event's changed days are rows of their own.
+  hiddenWith: async (ctx, userId, hidden) => {
+    const rows = (await ctx.db.selectFrom(T.events).select(["id", "parent_id"]).where("user_id", "=", userId).where("parent_id", "is not", null).execute()) as { id: string; parent_id: string }[];
+    return rows.filter((r) => hidden.has(r.parent_id)).map((r) => r.id);
+  },
   api: calendarApi,
   migrations,
   routes,

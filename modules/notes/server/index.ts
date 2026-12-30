@@ -1,4 +1,5 @@
 import { entityRoutes, entityTable, forUser, snippetOf, textMatch, type CortexServerModule } from "@cortex/core/server";
+import { allPages } from "./pages";
 import type { SearchHit } from "@cortex/core/server";
 import { addAiRoutes } from "./ai";
 import { notesActions } from "./automation";
@@ -9,6 +10,8 @@ import { notesApi } from "./api";
  * Lists module, which copied `notes_databases` (left in place, unread).
  */
 export const notesServer: CortexServerModule = {
+  // Pages inside a hidden page.
+  hiddenWith: async (ctx, userId, hidden) => (await allPages(ctx.db, userId)).filter((p) => p.parentId && hidden.has(p.parentId)).map((p) => p.id),
   id: "notes",
   automationActions: notesActions,
   api: notesApi,

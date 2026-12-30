@@ -33,6 +33,7 @@ const widgets: WidgetDef[] = [
 
 interface BooksBackup {
   library?: unknown[];
+  collections?: unknown[];
 }
 
 const backup: ModuleBackup = {
@@ -49,11 +50,19 @@ const backup: ModuleBackup = {
       },
     };
   },
-  describe: (data) => `${(data as BooksBackup)?.library?.length ?? 0} books`,
+  describe: (data) => {
+    const d = data as BooksBackup;
+    const sets = d?.collections?.length ?? 0;
+    return `${d?.library?.length ?? 0} books${sets ? `, ${sets} ${sets === 1 ? "collection" : "collections"}` : ""}`;
+  },
 };
 
 export const booksModule: CortexModule = {
   id: "books",
+  places: [
+    { to: "/books/shelves", label: "My library" },
+    { to: "/books/collections", label: "Collections" },
+  ],
   name: "Books",
   icon: "book",
   Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),

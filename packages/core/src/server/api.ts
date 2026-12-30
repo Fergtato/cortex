@@ -37,6 +37,8 @@ export interface ApiCall {
   zone: string;
   /** App ids this token can read (search uses it). */
   allowedApps: string[];
+  /** Ids the owner hides from AI. Answers are cut for you; check it before deleting or moving a group that may hold one. */
+  hidden: ReadonlySet<string>;
   /** Calls this module's own routes in-process as the token's owner (role "user"). Throws ApiError on 4xx/5xx. */
   module<T = unknown>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T>;
 }

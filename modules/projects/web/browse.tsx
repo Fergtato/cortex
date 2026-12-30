@@ -49,7 +49,7 @@ export function ProjectsPage() {
           <div className="pj-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="pj-card pj-card--skeleton" />)}</div>
         ) : s.projects.length === 0 ? (
           <EmptyState icon="package" title="No projects yet" actions={<Button variant="primary" icon="plus" onClick={() => setCreating(true)}>New project</Button>}>
-            Start one for anything you're making: a shed, an app, a set of prints. Each project keeps its to-do list, shopping list, notes and board together.
+            Start one for anything you're making: a shed, an app, a set of prints. Each project keeps its lists, notes and board together.
           </EmptyState>
         ) : f.view === "board" ? (
           <BoardView projects={shown} />

@@ -2,11 +2,11 @@ import { lazy, Suspense, useMemo, type ComponentType, type ReactNode } from "rea
 import { useQueryClient } from "@tanstack/react-query";
 import { api, PageFrame, type CortexModule, type ModuleBackup, type ModuleViewProps, type ProjectGroup, type ActionDef, type ShareDef, type WidgetDef, type WidgetProps } from "@cortex/core";
 import { KEY, useProjectsQuery } from "./data";
-import { useStartListAction } from "./startList";
+import { usePlaceList, useStartListAction } from "./startList";
 
 /*
  * Projects: things you're making, each with a stage, a deadline, references,
- * and its own to-do list, shopping list, pages and board (kept in Lists,
+ * and its own lists, pages and board (kept in Lists,
  * Notes and Canvas, which show them under Projects through the
  * `projects.groups` share). Views and widgets are lazy so Home stays light.
  */
@@ -51,17 +51,18 @@ function useGroups(): ProjectGroup[] | undefined {
         id: p.id,
         name: p.name,
         colour: (p.categoryId && colour.get(p.categoryId)) || "",
-        listIds: [p.todoListId, p.shoppingListId].filter(Boolean),
+        listIds: p.listIds,
         pageIds: p.pageIds,
         boardIds: p.boardId ? [p.boardId] : [],
-        todoListId: p.todoListId,
-        shoppingListId: p.shoppingListId,
       }));
   }, [data]);
 }
 
 const shares: ShareDef[] = [{ id: "projects.groups", useValue: useGroups }];
-const actions: ActionDef[] = [{ id: "projects.startList", useRun: useStartListAction }];
+const actions: ActionDef[] = [
+  { id: "projects.startList", useRun: useStartListAction },
+  { id: "projects.placeList", useRun: usePlaceList },
+];
 
 interface ProjectsBackup {
   projects?: unknown[];

@@ -1,5 +1,6 @@
 import type { SuggestionKeyDownProps, SuggestionProps } from "@tiptap/suggestion";
 import { iconSvg, type EIconName } from "./icons";
+import { menuBox, visibleArea } from "./menuBox";
 
 /*
  * The popup behind "/" and "[[" / "@": plain DOM on <body> (outside
@@ -84,18 +85,12 @@ export function suggestMenu<T>(opts: MenuOptions<T>) {
       if (!el || !current) return;
       const rect = current.clientRect?.();
       if (!rect) return;
-      const gap = 6;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const below = vh - rect.bottom - gap - 8;
-      const above = rect.top - gap - 8;
-      const placeAbove = below < 220 && above > below;
-      el.style.maxHeight = `${Math.max(140, Math.min(380, placeAbove ? above : below))}px`;
-      const h = el.offsetHeight;
-      const w = el.offsetWidth;
-      el.style.left = `${Math.max(8, Math.min(rect.left - 4, vw - w - 8))}px`;
-      el.style.top = `${placeAbove ? rect.top - gap - h : rect.bottom + gap}px`;
-      el.dataset.side = placeAbove ? "top" : "bottom";
+      el.style.maxHeight = "";
+      const box = menuBox(rect, { width: el.offsetWidth, height: el.offsetHeight }, visibleArea());
+      el.style.maxHeight = `${box.maxHeight}px`;
+      el.style.left = `${box.left}px`;
+      el.style.top = `${box.top}px`;
+      el.dataset.side = box.side;
     };
 
     const choose = (i: number) => {
@@ -127,9 +122,14 @@ export function suggestMenu<T>(opts: MenuOptions<T>) {
         }
       });
       document.body.appendChild(el);
+      // The keyboard opening, or iOS scrolling the page under it, moves both the line and the room around it.
+      window.visualViewport?.addEventListener("resize", position);
+      window.visualViewport?.addEventListener("scroll", position);
     };
 
     const unmount = () => {
+      window.visualViewport?.removeEventListener("resize", position);
+      window.visualViewport?.removeEventListener("scroll", position);
       el?.remove();
       el = null;
       list = null;

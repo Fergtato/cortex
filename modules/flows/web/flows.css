@@ -425,6 +425,14 @@
 
 /* Phones: iOS-sized text and 44pt hit areas. */
 @media (max-width: 639px) {
-  .fl-flow__sentence, .fl-tpl > span:not(.fl-chain):not(.cx-badge) { font-size: 15px; }
-  .fl-flow__meta span { font-size: 12px; }
+  .fl-flow__sentence, .fl-tpl > span:not(.fl-chain):not(.cx-badge) { font-size: 16px; }
+  .fl-flow__meta span { font-size: 13px; }
+}
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
+  .fl-flow__reason, .fl-flow__meta, .fl-save, .fl-sec__label, .fl-card__title span, .fl-card__btn, .fl-card__error, .fl-values summary,
+  .fl-field__label, .fl-field__hint, .fl-help, .fl-help--meta, .fl-chip, .fl-day, .fl-hook__url, .fl-pick__group, .fl-pick__desc, .fl-pick__badge,
+  .fl-kv dt, .fl-kv dd, .fl-pre, .fl-run__main span, .fl-run__dur, .fl-run__when, .fl-step__ms, .fl-note__body .fl-muted, .fl-port__label,
+  .fl-zoom__pct, .fl-w__all { font-size: 13px; }
 }

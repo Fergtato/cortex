@@ -4,10 +4,11 @@ import type { Kysely } from "kysely";
 import { z } from "zod";
 import { forUser, snippetOf, textMatch, type AppEnv, type CortexServerModule, type SearchHit, type ServerContext } from "@cortex/core/server";
 import { DOWNLOAD_PACES, KIND_LABELS, urlKey, type Bookmark, type Capabilities } from "../shared/types";
-import { bulkPatch, categoryCreate, categoryPatch, copyRequest, ID, itemCreate, itemPatch, tagRename, URL_SCHEMA } from "../shared/schema";
+import { bulkPatch, categoryCreate, categoryPatch, copyRequest, ID, inboxImport, itemCreate, itemPatch, tagRename, URL_SCHEMA } from "../shared/schema";
 import { createCopier, type Copier } from "./copies";
 import * as dl from "./downloads";
 import * as pin from "./pinterest";
+import { createReader, type Reader } from "./reader";
 import * as svc from "./service";
 import { T } from "./service";
 import { BlockedError } from "./unfurl";
@@ -199,7 +200,24 @@ const migrations = {
       }
     },
   },
+  "0006_inbox": {
+    async up(db: Kysely<any>) {
+      // "waiting": imported into the inbox, its page still to be read
+      await db.schema.alterTable(T.items).addColumn("read_state", "text").execute();
+      await db.schema.createIndex("bookmarks_items_read_idx").on(T.items).columns(["read_state"]).execute();
+    },
+  },
 };
+
+/* One reader of imported links per server, like the copier below. */
+let reader: Reader | null = null;
+function getReader(ctx: ServerContext): Reader {
+  if (!reader) {
+    reader = createReader(ctx);
+    void reader.resume().catch((e) => console.error("[bookmarks] resume reading:", e));
+  }
+  return reader;
+}
 
 /* One copier per server; created with the routes (ctx is ready then). */
 let copier: Copier | null = null;
@@ -234,6 +252,7 @@ async function namesOf(db: Kysely<any>, uid: string, ids: string[]): Promise<str
 function routes(ctx: ServerContext) {
   const app = new Hono<AppEnv>();
   const cp = getCopier(ctx);
+  const rd = getReader(ctx);
   const uid = (c: Context<AppEnv>) => c.get("userId");
   const bad = (c: Context, msg: string) => c.json({ error: msg }, 400);
   /** The parsed body, or a 400 (thrown as Invalid) with the first problem. */
@@ -284,6 +303,15 @@ function routes(ctx: ServerContext) {
       }
     }
     return c.json({ item: out, existing }, existing ? 200 : 201);
+  });
+
+  /** A dump of links from anywhere: in the inbox at once, read in the background. */
+  app.post("/inbox/import", async (c) => {
+    const b = await body(c, inboxImport);
+    if (c.get("isDemo") && b.links.length > 50) return bad(c, "The demo account can import 50 links at a time.");
+    const r = await svc.importLinks(ctx.db, uid(c), b.links);
+    rd.kick(uid(c));
+    return c.json(r, 201);
   });
 
   app.get("/items/:id", async (c) => c.json(await svc.getItem(ctx.db, uid(c), idParam(c))));
@@ -461,6 +489,7 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
     .limit(40)
     .execute()) as any[];
   const ql = q.toLowerCase();
+  const cats = (await u.selectFrom(T.categories).select(["id", "name"]).where(textMatch("name", q)).limit(3).execute()) as any[];
   const hits: SearchHit[] = rows.map((r) => {
     const inTitle = String(r.title).toLowerCase().includes(ql);
     const text = inTitle ? r.description || r.site : [r.note, r.description, r.url].find((t: string) => t && t.toLowerCase().includes(ql)) ?? r.site;
@@ -476,6 +505,7 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
       for (const x of extra) if (titles.has(x.id)) hits.push({ source: "bookmarks", id: x.id, title: titles.get(x.id), snippet: x.snippet, href: `/bookmarks?open=${x.id}`, icon: "bookmark", score: 1 });
     }
   }
+  hits.push(...cats.map((r): SearchHit => ({ source: "bookmarks", id: `collection:${r.id}`, title: r.name, snippet: "Collection", href: `/bookmarks/c/${r.id}`, icon: "folder", score: 3 })));
   return hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, limit);
 }
 
@@ -507,11 +537,12 @@ export const bookmarksServer: CortexServerModule = {
       },
     },
     {
-      // a safety net: anything still queued (say a kick was lost) gets picked up
+      // a safety net: copies still queued and links still unread (say a kick was lost) get picked up
       id: "copies",
       everyMinutes: 5,
       run: async (ctx) => {
         const cp = getCopier(ctx);
+        await getReader(ctx).resume();
         const users = (await ctx.db.selectFrom(T.items).select("user_id").distinct().where("copy_status", "=", "queued").execute()) as any[];
         for (const u of users) cp.kick(u.user_id);
       },
@@ -542,6 +573,7 @@ export const bookmarksServer: CortexServerModule = {
         { key: "tags", label: "Tags", type: "text", placeholder: "comma separated" },
         { key: "collection", label: "Collection", type: "text", placeholder: "Made if it doesn't exist" },
         { key: "later", label: "Read later", type: "boolean" },
+        { key: "inbox", label: "Put it in the inbox to sort later", type: "boolean" },
       ],
       outputs: [
         { key: "id", label: "Bookmark id", type: "text" },
@@ -553,7 +585,7 @@ export const bookmarksServer: CortexServerModule = {
         if (!url.success) throw new Error("The link must start with https://");
         const tags = String(input.tags ?? "").split(",");
         const cat = await svc.categoryByName(ctx.db, userId, String(input.collection ?? ""));
-        const create = itemCreate.parse({ url: url.data, tags, categoryIds: cat ? [cat] : [], status: input.later === true || input.later === "true" ? "later" : undefined });
+        const create = itemCreate.parse({ url: url.data, tags, categoryIds: cat ? [cat] : [], status: input.later === true || input.later === "true" ? "later" : input.inbox === true || input.inbox === "true" ? "inbox" : undefined });
         const { item, existing } = await svc.createItem(ctx, userId, create);
         if (!existing) emitSaved(ctx, userId, item, await namesOf(ctx.db, userId, item.categoryIds));
         return { id: item.id, title: item.title, kind: item.kind };

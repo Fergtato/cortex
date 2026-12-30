@@ -3,7 +3,8 @@ import { PageFrame, useDialog, useRouter, type Crumb, type ModuleViewProps } fro
 import { DateInput, Badge, Button, Grid, Icon, Input, Panel, Segmented, Sidebar, Stat } from "hexium";
 import "./books.css";
 import { coverUrl, readShare, STATUS_LABELS, STATUSES, type BookStatus, type BookSummary, type LibraryBook } from "../shared/types";
-import { localToday, useBookActions, useDetails, useLibrary, useLibraryMap, useSearch, useTrending } from "./data";
+import { localToday, useBookActions, useCollections, useDetails, useLibrary, useLibraryMap, useSearch, useTrending } from "./data";
+import { CollectionButton, CollectionPage, collectionPath, CollectionsPage, useNewCollection } from "./collections";
 import { Shelves } from "./shelves";
 
 export const BASE = "/books";
@@ -12,6 +13,7 @@ const NAV = [
   { id: "/", label: "Home", icon: "home" as const },
   { id: "/search", label: "Search", icon: "search" as const },
   { id: "/shelves", label: "My library", icon: "book" as const },
+  { id: "/collections", label: "Collections", icon: "folder" as const },
 ];
 
 const STATUS_ICON = { want: "bell", reading: "clock", read: "check", dropped: "x" } as const;
@@ -20,8 +22,10 @@ const iconFor = (s: BookStatus) => STATUS_ICON[s];
 export function BooksSidebar({ subpath }: ModuleViewProps) {
   const { navigate, search } = useRouter();
   const books = useLibrary().data ?? [];
+  const collections = useCollections().data ?? [];
+  const create = useNewCollection();
   const status = new URLSearchParams(search).get("status");
-  const active = subpath === "/library" && status ? `/library?status=${status}` : (NAV.find((n) => n.id !== "/" && subpath.startsWith(n.id))?.id ?? (subpath.startsWith("/w/") ? "" : "/"));
+  const active = /^\/collections\/./.test(subpath) ? subpath : subpath === "/library" && status ? `/library?status=${status}` : (NAV.find((n) => n.id !== "/" && subpath.startsWith(n.id))?.id ?? (subpath.startsWith("/w/") ? "" : "/"));
   const count = (s: BookStatus) => books.filter((b) => b.status === s).length;
   return (
     <Sidebar
@@ -32,6 +36,12 @@ export function BooksSidebar({ subpath }: ModuleViewProps) {
           label: "Library",
           items: STATUSES.filter((s) => s !== "dropped" || count(s) > 0).map((s) => ({ id: `/library?status=${s}`, label: STATUS_LABELS[s], count: count(s) })),
         },
+        {
+          label: "Collections",
+          add: "New collection",
+          onAdd: () => void create().then((c) => c && navigate(collectionPath(c.id))),
+          items: collections.map((c) => ({ id: `/collections/${c.id}`, label: c.name, count: c.books.length })),
+        },
       ]}
       active={active}
       onSelect={(id) => navigate(id === "/" ? BASE : BASE + id)}
@@ -41,6 +51,8 @@ export function BooksSidebar({ subpath }: ModuleViewProps) {
 
 export function BooksPage({ subpath }: ModuleViewProps) {
   if (subpath.startsWith("/w/")) return <BookPage id={subpath.split("/")[2]} />;
+  if (/^\/collections\/./.test(subpath)) return <CollectionPage id={subpath.split("/")[2]} />;
+  if (subpath.startsWith("/collections")) return <CollectionsPage />;
   if (subpath.startsWith("/search")) return <SearchPage />;
   if (subpath.startsWith("/library")) return <LibraryPage />;
   if (subpath.startsWith("/shelves")) return <Shelves />;
@@ -265,7 +277,7 @@ function LibraryPage() {
       actions={
         <Segmented
           size="sm"
-          aria-label="Sort"
+          fold="always" aria-label="Sort"
           value={sort}
           onChange={(v) => setSort(v as typeof sort)}
           options={[
@@ -321,6 +333,7 @@ function BookPage({ id }: { id: string }) {
               }}
               options={[{ value: "none", label: "Not saved" }, ...STATUSES.filter((s) => s !== "dropped" || entry).map((s) => ({ value: s, label: STATUS_LABELS[s] }))]}
             />
+            <CollectionButton book={book} />
           </div>
           {entry && <Tracking b={entry} />}
           {desc && <p className="bk-detail__desc">{desc}</p>}

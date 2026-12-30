@@ -72,3 +72,39 @@ test("removing needs the tick and goes to Trash; others can't see it", async () 
   assert.ok(trash.some((t: any) => t.title === "The Long Walk"));
   assert.equal((await call("GET", "/books/works/nope")).status, 400);
 });
+
+test("collections: a book needn't be in the library; deleting one can be undone; others can't see it", async () => {
+  await call("DELETE", "/books/library/OL123W");
+  const c = await call("POST", "/books/collections", { name: "Holiday reading" });
+  assert.equal(c.status, 200, c.text);
+  const add = await call("PUT", `/books/collections/${c.json.id}/books/OL123W`);
+  assert.equal(add.status, 200, add.text);
+  assert.equal((await call("PUT", `/books/collections/${c.json.id}/books/OL123W`)).json.books.length, 1, "adding twice keeps one");
+  assert.deepEqual(add.json.books[0].authors, ["Ada Writer"]);
+  const mine = async () => (await req(s.base, "GET", "/api/books/collections", { cookie })).json.collections;
+  const backup = (await req(s.base, "GET", "/api/books/backup", { cookie })).json;
+
+  const b = insertToken(s.dataDir, B, { scopes: { books: "write" }, allow_delete: 1 }).token;
+  assert.equal((await call("GET", "/books/collections", undefined, b)).json.items.length, 0);
+  assert.equal((await call("PUT", `/books/collections/${c.json.id}/books/OL123W`, undefined, b)).status, 404);
+
+  const gone = await req(s.base, "DELETE", `/api/books/collections/${c.json.id}`, { cookie });
+  assert.equal(gone.status, 204);
+  assert.equal((await mine()).length, 0);
+  const t = ((await req(s.base, "GET", "/api/trash", { cookie })).json.items as any[]).find((x) => x.title === "Holiday reading");
+  assert.equal((await req(s.base, "POST", `/api/trash/${t.id}/restore`, { cookie })).status, 200);
+  assert.equal((await mine())[0].books.length, 1, "Undo brings its books back too");
+
+  const back = await req(s.base, "POST", "/api/books/backup", { cookie, body: { mode: "replace", data: backup } });
+  assert.equal(back.status, 200, back.text);
+  assert.equal((await mine())[0].books[0].title, "The Long Walk", "a backup carries collections");
+});
+
+test("global search: the library first, and what isn't in it from the catalogue", async () => {
+  const more = (apps: string) => req(s.base, "GET", `/api/search/catalogue?q=long+walk&apps=${apps}`, { cookie });
+  assert.deepEqual((await more("books")).json.hits.map((h: any) => [h.title, h.href]), [["The Long Walk", "/books/w/OL123W"]]);
+  assert.equal((await more("lists")).json.hits.length, 0, "only apps that are on are asked");
+  await call("PUT", "/books/library/OL123W", {});
+  assert.equal((await more("books")).json.hits.length, 0, "already saved");
+  assert.ok((await req(s.base, "GET", "/api/search?q=long+walk", { cookie })).json.hits.some((h: any) => h.source === "books"));
+});

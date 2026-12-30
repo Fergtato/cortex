@@ -681,7 +681,7 @@ button.wl-tcard__title:hover { text-decoration: underline; text-underline-offset
   .wl-personpage { grid-template-columns: 1fr; }
   .wl-personpage__photo { width: 160px; }
   .wl-credits li { grid-template-columns: 40px minmax(0, 1fr) auto; row-gap: 0; padding: var(--space-1) 0; }
-  .wl-credits__role { grid-column: 2 / 4; grid-row: 2; font-size: 12px; }
+  .wl-credits__role { grid-column: 2 / 4; grid-row: 2; font-size: 13px; }
   .wl-credits__type, .wl-credits__rating { display: none; }
 }
 
@@ -731,7 +731,6 @@ button.wl-tcard__title:hover { text-decoration: underline; text-underline-offset
   .wl-detail__poster { width: 132px; }
   .wl-detail__title { font-size: 28px; line-height: 34px; }
   .wl-rate { margin-left: 0; }
-  .wl-actions .cx-seg, .wl-shelfbar .cx-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .wl-peek__body { grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-3); padding: 0 var(--space-4); margin-top: -56px; }
   .wl-peek__poster { width: 96px; }
   .wl-peek__title { font-size: 20px; line-height: 26px; }
@@ -760,9 +759,6 @@ button.wl-tcard__title:hover { text-decoration: underline; text-underline-offset
 /* Phones: the title page's status switch wraps into equal cells instead of
    running off the edge (the sliding thumb can't follow a second row). */
 @media (max-width: 639px) {
-  .wl-status.cx-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); flex: 1 1 100%; width: 100%; overflow: visible; }
-  .wl-status .cx-seg__thumb { display: none; }
-  .wl-status.cx-seg button[aria-pressed="true"] { background: var(--bg-000); border-color: var(--line-300); }
 }
 
 /* Touch: controls that appear on hover elsewhere are shown at rest (no hover on touch screens). */
@@ -777,6 +773,26 @@ button.wl-tcard__title:hover { text-decoration: underline; text-underline-offset
   .wl-card__btn::before, .wl-hero__dot::before, .wl-tcard__title::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
   /* The dots clip their progress fill; on phones let the hit area reach past the 3px bar. */
   .wl-hero__dot { overflow: visible; }
-  .wl-rating { font-size: 12px; }
-  .wl-card__title, .wl-hero__facts { font-size: 15px; }
+  .wl-rating { font-size: 13px; }
+  .wl-card__title, .wl-hero__facts { font-size: 16px; }
+}
+
+/* A season's buttons: beside its name, or in a row of their own under it on phones when Seerr adds one. */
+.wl-season__acts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 639px) {
+  .wl-season__head:has(.wl-seerr__state, .wl-season__acts > * + *) { flex-wrap: wrap; }
+  .wl-season__head:has(.wl-seerr__state, .wl-season__acts > * + *) .wl-season__toggle { flex-basis: 100%; }
+  .wl-season__head:has(.wl-seerr__state, .wl-season__acts > * + *) .wl-season__acts { width: 100%; justify-content: space-between; padding-left: 62px; }
+}
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
+  .wl-small, .wl-select, .wl-poster__fallback, .wl-stream, .wl-stream--sm, .wl-chip, .wl-peek__genres, .wl-player__item, .wl-person-chip__role,
+  .wl-ep__overview, .wl-personpage__stat { font-size: 13px; }
+  .wl-select.wl-select { min-height: 44px; font-size: 16px; }
+  .wl-shelfbar { gap: var(--space-2); }
+  .wl-blank p { font-size: 15px; line-height: 21px; }
+  .wl-sizes { padding: 0; }
+  .wl-sizes button { width: 44px; height: 44px; }
+  .wl-sizes svg { width: 20px; height: 20px; }
 }

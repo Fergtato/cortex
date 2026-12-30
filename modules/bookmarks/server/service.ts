@@ -1,8 +1,8 @@
 import type { Kysely } from "kysely";
 import { forUser, newId, rowsWhere, trash, type ServerContext } from "@cortex/core/server";
 import type { z } from "zod";
-import { copyModes, hostOf, normTag, urlKey, type Bookmark, type Category, type CopyMode, type GalleryPhoto, type Kind, type LocalCopy, type Status, type Unfurled } from "../shared/types";
-import type { bulkPatch, categoryCreate, categoryPatch, itemCreate, itemPatch } from "../shared/schema";
+import { copyModes, hostOf, normTag, STATUSES, urlKey, type Bookmark, type Category, type CopyMode, type GalleryPhoto, type Kind, type LocalCopy, type Status, type Unfurled } from "../shared/types";
+import type { bulkPatch, categoryCreate, categoryPatch, inboxImport, itemCreate, itemPatch } from "../shared/schema";
 import { EXT } from "./images";
 import { fetchImage, siteName, unfurl, type UnfurlResult } from "./unfurl";
 
@@ -75,6 +75,7 @@ function toItem(r: any, tags: string[], categoryIds: string[]): Bookmark {
     tags,
     categoryIds,
     copy: toCopy(r),
+    reading: r.read_state === "waiting",
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -302,6 +303,39 @@ export async function createItem(ctx: ServerContext, uid: string, input: CreateI
   return { item: await getItem(db, uid, id), existing: false };
 }
 
+/**
+ * Puts many links in the inbox without reading them (reader.ts does that
+ * after). Ones already in the library are left exactly as they are.
+ */
+export async function importLinks(db: Kysely<any>, uid: string, links: z.output<typeof inboxImport>["links"]): Promise<{ added: number; existing: number }> {
+  const byKey = new Map<string, (typeof links)[number]>();
+  for (const l of links) if (!byKey.has(urlKey(l.url))) byKey.set(urlKey(l.url), l);
+  const keys = [...byKey.keys()];
+  const start = Date.now();
+  let added = 0;
+  await db.transaction().execute(async (trx) => {
+    const u = forUser(trx, uid);
+    const have = new Set<string>();
+    for (let i = 0; i < keys.length; i += 400) for (const r of (await u.selectFrom(T.items).select("url_key").where("url_key", "in", keys.slice(i, i + 400)).execute()) as any[]) have.add(r.url_key);
+    const tags: { item_id: string; tag: string }[] = [];
+    const rows = keys
+      .filter((k) => !have.has(k))
+      .map((url_key, i) => {
+        const l = byKey.get(url_key)!;
+        const id = newId();
+        const host = hostOf(l.url);
+        // a millisecond apart, so the inbox keeps the order they came in
+        const at = new Date(start + i).toISOString();
+        for (const tag of l.tags ?? []) tags.push({ item_id: id, tag });
+        return { id, url: l.url, url_key, title: l.title ?? "", description: "", kind: "website", site: siteName(host).slice(0, 120), host, author: "", note: "", favourite: 0, status: "inbox", read_state: "waiting", created_at: at, updated_at: at };
+      });
+    for (let i = 0; i < rows.length; i += 50) await u.insertInto(T.items, rows.slice(i, i + 50)).execute();
+    for (let i = 0; i < tags.length; i += 400) await u.insertInto(T.itemTags, tags.slice(i, i + 400)).execute();
+    added = rows.length;
+  });
+  return { added, existing: links.length - added };
+}
+
 async function unfurlForSave(ctx: ServerContext, uid: string, url: string): Promise<UnfurlResult> {
   const hit = cache.get(`${uid}|${urlKey(url)}`);
   if (hit && Date.now() - hit.at < CACHE_MS && !hit.value.isImage) return hit.value;
@@ -329,7 +363,8 @@ export async function refreshItem(ctx: ServerContext, uid: string, id: string): 
   await forUser(ctx.db, uid)
     .updateTable(T.items)
     .set({
-      title: p.title.slice(0, 500) || r.title,
+      // a page that couldn't be read only gets its site's name: keep a better title
+      title: (r.title && (p.title === p.site || p.title === p.host) ? r.title : p.title.slice(0, 500)) || r.title,
       description: p.description.slice(0, 5000) || r.description,
       kind: p.kind,
       site: p.site.slice(0, 120),
@@ -609,7 +644,7 @@ export async function importAll(db: Kysely<any>, uid: string, data: any, mode: "
       const row = pick(r, ITEM_COLS);
       // a copy in flight when the backup was made never finished
       if (row.copy_status === "queued" || row.copy_status === "saving") Object.assign(row, { copy_status: "failed", copy_error: "Interrupted. Try again." });
-      row.status = ["saved", "later", "archived"].includes(String(row.status)) ? row.status : "saved";
+      row.status = isStatus(String(row.status)) ? row.status : "saved";
       row.favourite = Number(row.favourite) ? 1 : 0;
       const gallery = readGallery(row.gallery);
       row.gallery = gallery.length ? JSON.stringify(gallery) : null;
@@ -643,4 +678,4 @@ export async function importAll(db: Kysely<any>, uid: string, data: any, mode: "
 /* -------------------------------------------------------------- misc */
 
 export const isKind = (k: string): k is Kind => ["website", "article", "video", "image", "pin", "tiktok", "reel", "post", "product"].includes(k);
-export const isStatus = (s: string): s is Status => s === "saved" || s === "later" || s === "archived";
+export const isStatus = (s: string): s is Status => (STATUSES as readonly string[]).includes(s);

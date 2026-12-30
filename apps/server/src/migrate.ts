@@ -6,6 +6,8 @@ import { connectionsMigration } from "./connections";
 import { aiMigration } from "./ai";
 import { trashMigration } from "./trash";
 import { automationMigration } from "./automation";
+import { backupsMigration } from "./backups";
+import { privateMigration } from "./private";
 
 /*
  * Portable SQL only: every migration here and in modules must run on SQLite
@@ -53,6 +55,8 @@ const coreMigrations: Record<string, Migration> = {
   "0004_trash": trashMigration,
   "0005_automation": automationMigration,
   "0006_api": apiMigration,
+  "0007_private_items": privateMigration,
+  "0008_backups": backupsMigration,
 };
 
 /** Runs core migrations, then each module's (prefixed `<module>_`) in registry order. */

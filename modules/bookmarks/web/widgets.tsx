@@ -65,7 +65,7 @@ export function RecentWidget(_: WidgetProps) {
   const idx = useIndex();
   const { navigate } = useRouter();
   if (!idx.loaded) return <div className="bm-w" />;
-  const items = idx.items.filter((i) => i.status !== "archived");
+  const items = idx.items.filter((i) => i.status !== "archived" && i.status !== "inbox");
   return (
     <div className="bm-w">
       <button type="button" className="bm-w__head" onClick={() => navigate(BASE)}>

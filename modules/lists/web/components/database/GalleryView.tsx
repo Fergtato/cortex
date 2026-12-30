@@ -1,6 +1,7 @@
 import type { Database, DatabaseRow, DatabaseView, PropertyDef } from "../../types";
 import { Icon } from "hexium";
 import type { Store } from "../../store";
+import { useAddRow } from "./AddRow";
 import { Cell } from "./Cell";
 import { useRef, useState } from "react";
 import { ImagePicker } from "../ImagePicker";
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export function GalleryView({ db, store, rows, view, minimal }: Props) {
+  const newRow = useAddRow(db, store);
   const [titleProp, ...rest] = db.properties;
   // First image property becomes the card cover; the rest are listed below.
   const imageProp = db.properties.find((p) => p.type === "image");
@@ -93,11 +95,12 @@ export function GalleryView({ db, store, rows, view, minimal }: Props) {
         ))}
       </div>
       {!minimal && (
-        <button className="add-row-btn" onClick={() => store.addRow(db.id)}>
+        <button className="add-row-btn" onClick={() => newRow.add()}>
           <Icon name="plus" size={13} />
           New card
         </button>
       )}
+      {newRow.sheet}
     </div>
   );
 }

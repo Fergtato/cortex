@@ -51,7 +51,7 @@ export function Shelves() {
   return (
     <Frame crumbs={["Books", "My library"]}>
       <div className="bk-toolbar">
-        <Segmented size="sm" aria-label="Group" value={group} onChange={(v) => setGroup(v as Group)} options={[{ value: "year", label: "Year" }, { value: "author", label: "Author" }, { value: "all", label: "All" }]} />
+        <Segmented size="sm" fold="always" aria-label="Group" value={group} onChange={(v) => setGroup(v as Group)} options={[{ value: "year", label: "Year" }, { value: "author", label: "Author" }, { value: "all", label: "All" }]} />
         <Segmented size="sm" aria-label="View" value={view} onChange={(v) => setView(v as typeof view)} options={[{ value: "spines", label: "Shelves" }, { value: "covers", label: "Covers" }]} />
         {view === "spines" && (
           <Button size="sm" variant="ghost" icon="sliders" className="bk-toolbar__end" title="Spine colours (Settings)" onClick={() => navigate("/settings/books/library")}>

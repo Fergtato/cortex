@@ -551,5 +551,11 @@
 @media (max-width: 639px) {
   :where(.rc-day__add), :where(.rc-fav), :where(.rc-link) { position: relative; }
   .rc-day__add::before, .rc-fav::before, .rc-link::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
-  .rc-small { font-size: 15px; }
+  .rc-small { font-size: 16px; }
+}
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
+  .rc-hint, .rc-tag--sm, .rc-meal__hit, .rc-ingr__note, .rc-step__title, .rc-tl__legend, .rc-gantt__min, .rc-gantt__tip, .rc-select--sm,
+  .rc-in--steptitle, .rc-timer__label, .rc-idea { font-size: 13px; }
 }

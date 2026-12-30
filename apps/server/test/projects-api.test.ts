@@ -45,7 +45,7 @@ test("projects: create, find, update, move, reference", async () => {
   assert.equal((await call("POST", `/projects/${p.json.id}/references`, { kind: "link", url: "javascript:alert(1)" })).status, 400);
   const got = await call("GET", `/projects/${p.json.id}`);
   assert.equal(got.json.references.length, 1);
-  assert.equal(got.json.todoList, null);
+  assert.deepEqual(got.json.lists, []);
   assert.equal((await call("POST", "/projects", { name: "x", categoryId: "nope" })).status, 400);
 });
 
@@ -70,4 +70,24 @@ test("another person's projects", async () => {
   assert.equal((await call("POST", `/projects/${p.json.id}/move`, { stage: "planning" }, b)).status, 404);
   assert.equal((await call("DELETE", `/projects/${p.json.id}`, undefined, b)).status, 404);
   assert.equal((await call("GET", "/projects", undefined, b)).json.items.length, 0);
+});
+
+test("lists: any number per project, one project each, in the order placed; old to-do and shopping lists carry over", async () => {
+  const api = (method: string, path: string, body?: unknown) => req(s.base, method, `/api/projects${path}`, { cookie, body });
+  const a = (await api("POST", "/projects", { name: "Shed" })).json;
+  const b = (await api("POST", "/projects", { name: "Garden" })).json;
+  const lists = async (id: string) => (await api("GET", "/all")).json.projects.find((p: any) => p.id === id).listIds;
+  for (const [listId, projectId, index] of [["l1", a.id], ["l2", a.id], ["l3", a.id, 0], ["l1", b.id]] as const) assert.equal((await api("POST", "/place-list", { listId, projectId, index })).status, 200);
+  assert.deepEqual([await lists(a.id), await lists(b.id)], [["l3", "l2"], ["l1"]]);
+  await api("POST", "/place-list", { listId: "l3", projectId: null });
+  assert.deepEqual(await lists(a.id), ["l2"]);
+  assert.equal((await api("POST", "/place-list", { listId: "l2", projectId: "nope" })).status, 404);
+  assert.deepEqual(await lists(a.id), ["l2"], "a bad project changes nothing");
+
+  // A project saved by an earlier version, as a backup holds it.
+  const old = { id: "old1", name: "Old", stage: "idea", position: 0, data: JSON.stringify({ description: "", hero: "", tags: [], todoListId: "t", shoppingListId: "", boardId: "", pageIds: [], refs: [] }) };
+  assert.equal((await api("POST", "/backup", { mode: "merge", data: { projects: [old] } })).status, 200);
+  assert.deepEqual(await lists("old1"), ["t"]);
+  await api("PATCH", "/projects/old1", { name: "Older" });
+  assert.deepEqual(await lists("old1"), ["t"], "an edit keeps them");
 });

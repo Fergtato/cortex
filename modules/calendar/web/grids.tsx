@@ -268,6 +268,9 @@ type Gesture =
   | { kind: "move"; o: LocalOcc; grab: number; day: string; start: number; moved: boolean }
   | { kind: "resize"; o: LocalOcc; end: number };
 
+/** How long a finger rests before it picks something up instead of scrolling. */
+const HOLD_MS = 380;
+
 export function TimeGrid({ date, days: count, occs, agenda, calendars, onOpen, onDay }: ViewProps & { days: 1 | 7 }) {
   const days = useMemo(() => {
     const first = count === 7 ? addDaysW(date, -weekday(date)) : date;
@@ -305,7 +308,54 @@ export function TimeGrid({ date, days: count, occs, agenda, calendars, onOpen, o
   };
   const wall = (day: string, min: number) => addMinutes(`${day}T00:00`, min);
 
+  // A finger scrolls the grid. Holding it still for a moment picks up what's
+  // under it (or starts a new event), and a tap opens or adds. The browser is
+  // told to stop scrolling only while something is held.
+  const finger = useRef<{ x: number; y: number; timer: number; held: boolean; tap: () => void } | null>(null);
+  useEffect(() => {
+    const el = cols.current;
+    if (!el) return;
+    const hold = (e: TouchEvent) => finger.current?.held && e.cancelable && e.preventDefault();
+    el.addEventListener("touchmove", hold, { passive: false });
+    return () => {
+      el.removeEventListener("touchmove", hold);
+      window.clearTimeout(finger.current?.timer);
+    };
+  }, []);
+  const letGo = () => {
+    window.clearTimeout(finger.current?.timer);
+    finger.current = null;
+  };
+
   const onDown = (e: RPointerEvent) => {
+    if (e.pointerType !== "touch") return begin(e);
+    if (!e.isPrimary) {
+      // A second finger: not a tap or a hold.
+      letGo();
+      return setG(null);
+    }
+    const target = e.target as HTMLElement;
+    const press = { button: 0, target, pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, preventDefault: () => {} };
+    finger.current = {
+      x: e.clientX,
+      y: e.clientY,
+      held: false,
+      tap: () => {
+        const o = timed.find((x) => x.key === target.closest<HTMLElement>("[data-occ]")?.dataset.occ);
+        if (o) return onOpen(draftOf(o));
+        const p = at(press);
+        const from = Math.min(23 * 60, Math.floor(p.min / 30) * 30);
+        onOpen({ occ: null, start: wall(p.day, from), end: wall(p.day, from + 60), allDay: false });
+      },
+      timer: window.setTimeout(() => {
+        if (!finger.current) return;
+        finger.current.held = true;
+        navigator.vibrate?.(10);
+        begin(press);
+      }, HOLD_MS),
+    };
+  };
+  const begin = (e: Pick<RPointerEvent, "button" | "target" | "pointerId" | "clientX" | "clientY" | "preventDefault">) => {
     if (e.button !== 0) return;
     const t = e.target as HTMLElement;
     const block = t.closest<HTMLElement>("[data-occ]");
@@ -329,6 +379,8 @@ export function TimeGrid({ date, days: count, occs, agenda, calendars, onOpen, o
     setG({ kind: "create", day: p.day, from, to: from + 60 });
   };
   const onMove = (e: RPointerEvent) => {
+    const f = finger.current;
+    if (f && !f.held && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 10) letGo();
     if (!g) return;
     const p = at(e);
     if (g.kind === "create") setG({ ...g, to: Math.max(g.from + SNAP, p.min) });
@@ -339,6 +391,9 @@ export function TimeGrid({ date, days: count, occs, agenda, calendars, onOpen, o
     }
   };
   const onUp = async () => {
+    const f = finger.current;
+    letGo();
+    if (f && !f.held) return f.tap();
     const cur = g;
     setG(null);
     if (!cur) return;
@@ -402,7 +457,7 @@ export function TimeGrid({ date, days: count, occs, agenda, calendars, onOpen, o
               </span>
             ))}
           </div>
-          <div className="cal-time__cols" ref={cols} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => void onUp()} onPointerCancel={() => setG(null)}>
+          <div className="cal-time__cols" ref={cols} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => void onUp()} onPointerCancel={() => { letGo(); setG(null); }} onContextMenu={(e) => finger.current && e.preventDefault()}>
             {days.map((d) => (
               <div key={d} className={`cal-time__col${d === today ? " is-today" : ""}`}>
                 {layout(d, shown).map((b) => (

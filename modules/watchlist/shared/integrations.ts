@@ -6,6 +6,9 @@
 /** A title on Seerr, from its media and request status. */
 export type SeerrState = "none" | "pending" | "processing" | "partial" | "available" | "declined" | "failed" | "blocked";
 
+/** A season's state by season number; seasons nobody asked for are missing. */
+export type SeerrSeasons = Record<number, SeerrState>;
+
 export const SEERR_LABELS: Record<SeerrState, string> = {
   none: "Not requested",
   pending: "Requested · awaiting approval",

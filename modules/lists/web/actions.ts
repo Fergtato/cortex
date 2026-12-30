@@ -1,9 +1,10 @@
 import { useCallback, useContext, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, useDialog, type ActionDef, type AddItemsInput, type AddItemsResult, type ShareDef, type SimpleListSummary } from "@cortex/core";
-import { isoDay, type Label, type ListItem } from "../shared/types";
+import { type LogIssueInput, type LogIssueResult, api, useDialog, type ActionDef, type AddItemsInput, type AddItemsResult, type ShareDef, type SimpleListSummary } from "@cortex/core";
+import { isoDay, type Label, type ListItem, type Section } from "../shared/types";
 import { quickItem } from "./quickItem";
 import { NavContext, StoreContext } from "./context";
+import { listMarkdown } from "./lib/exportSimple";
 import { isSimple } from "./types";
 
 /*
@@ -93,7 +94,48 @@ function useRemove() {
   );
 }
 
+/** `lists.markdown`: a list as Markdown (Projects' export). Empty when it's gone. */
+function useMarkdown() {
+  const store = useContext(StoreContext);
+  return useCallback(
+    async (input: { id: string; level?: number }): Promise<string> => {
+      const list = store?.getList(input.id);
+      return list ? listMarkdown(list, input.level) : "";
+    },
+    [store],
+  );
+}
+
+export const ISSUE_LIST = "Cortex fixes";
+
+/** `lists.logIssue`: files a fix or idea under its app's section, labelled by kind, with where it was seen. */
+function useLogIssue() {
+  const store = useContext(StoreContext);
+  const nav = useContext(NavContext);
+  const qc = useQueryClient();
+  return useCallback(
+    async (input: LogIssueInput): Promise<LogIssueResult> => {
+      if (!store?.loaded) throw new Error("Lists hasn't loaded yet. Try again in a moment.");
+      const simple = store.lists.filter(isSimple);
+      const found = simple.find((l) => l.id === input.listId) ?? simple.find((l) => l.name === ISSUE_LIST);
+      const listId = found?.id ?? store.createSimple({ name: ISSUE_LIST, icon: "list-todo" });
+      if (!found) await store.flush();
+      const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+      const [{ sections }, { labels }] = await Promise.all([api<{ sections: Section[] }>(`/lists/sections?list=${listId}`), api<{ labels: Label[] }>("/lists/labels")]);
+      const section = sections.find((s) => same(s.name, input.app)) ?? (await api<{ section: Section }>("/lists/sections", { method: "POST", json: { listId, name: input.app } })).section;
+      const label = labels.find((l) => same(l.name, input.kind)) ?? (await api<{ label: Label }>("/lists/labels", { method: "POST", json: { name: input.kind, color: input.kind === "Fix" ? "red" : "blue" } })).label;
+      const description = [input.details?.trim(), `Page: ${input.page}\n${input.url}`].filter(Boolean).join("\n\n").slice(0, 20_000);
+      await api("/lists/items", { method: "POST", json: { listId, sectionId: section.id, title: input.title.trim().slice(0, 500), description, labels: [label.id] } });
+      void qc.invalidateQueries({ queryKey: ["lists"] });
+      return { listId, listName: found?.name || ISSUE_LIST, open: () => nav?.openDatabase(listId) };
+    },
+    [store, nav, qc],
+  );
+}
+
 export const LISTS_ACTIONS: ActionDef[] = [
+  { id: "lists.logIssue", useRun: useLogIssue },
+  { id: "lists.markdown", useRun: useMarkdown },
   { id: "lists.addItems", useRun: useAddItems },
   { id: "lists.create", useRun: useCreate },
   { id: "lists.remove", useRun: useRemove },
@@ -106,4 +148,14 @@ function useSimpleLists(): SimpleListSummary[] | undefined {
   return useMemo(() => (lists ? lists.filter(isSimple).map((l) => ({ id: l.id, name: l.name || "Untitled list", icon: l.icon ?? "list-todo" })) : undefined), [lists]);
 }
 
-export const LISTS_SHARES: ShareDef[] = [{ id: "lists.simple", useValue: useSimpleLists }];
+/** `lists.all`: every list, simple or advanced (Projects links them). */
+function useAllLists(): SimpleListSummary[] | undefined {
+  const store = useContext(StoreContext);
+  const lists = store?.loaded ? store.lists : null;
+  return useMemo(() => (lists ? lists.map((l) => ({ id: l.id, name: l.name || "Untitled list", icon: l.icon ?? (isSimple(l) ? "list-todo" : "table") })) : undefined), [lists]);
+}
+
+export const LISTS_SHARES: ShareDef[] = [
+  { id: "lists.simple", useValue: useSimpleLists },
+  { id: "lists.all", useValue: useAllLists },
+];

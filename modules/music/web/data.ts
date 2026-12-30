@@ -16,6 +16,7 @@ import type {
   QueueItem,
   ReleaseGroup,
   SearchResults,
+  SongRequest,
   Track,
 } from "../shared/types";
 
@@ -40,7 +41,7 @@ export const useGenre = (id: number) =>
 export const useSearch = (q: string, type: "all" | "artist" | "album" | "track") =>
   useQuery({ queryKey: [...KEY, "search", type, q], queryFn: () => api<SearchResults>(`${A}/search?q=${encodeURIComponent(q)}&type=${type}`), enabled: q.length >= 1, staleTime: 5 * 60_000, placeholderData: (prev) => prev });
 export const useArtist = (id: number) => useQuery({ queryKey: [...KEY, "artist", id], queryFn: () => api<ArtistDetails>(`${A}/artist/${id}`), staleTime: LONG });
-export const useArtistTop = (id: number) => useQuery({ queryKey: [...KEY, "artist", id, "top"], queryFn: () => api<Track[]>(`${A}/artist/${id}/top`), staleTime: LONG });
+export const useArtistTop = (id: number) => useQuery({ queryKey: [...KEY, "artist", id, "top"], queryFn: () => api<Track[]>(`${A}/artist/${id}/top`), enabled: id > 0, staleTime: LONG });
 export const useArtistAlbums = (id: number) => useQuery({ queryKey: [...KEY, "artist", id, "albums"], queryFn: () => api<AlbumSummary[]>(`${A}/artist/${id}/albums`), enabled: id > 0, staleTime: LONG });
 export const useRelated = (id: number) => useQuery({ queryKey: [...KEY, "artist", id, "related"], queryFn: () => api<ArtistSummary[]>(`${A}/artist/${id}/related`), staleTime: LONG });
 export const useAlbum = (id: number) => useQuery({ queryKey: [...KEY, "album", id], queryFn: () => api<AlbumDetails>(`${A}/album/${id}`), staleTime: LONG });
@@ -113,6 +114,11 @@ export function useMusicActions() {
       const r = await api<{ result: string }>(`${A}/library/request-album`, { method: "POST", json: input });
       await refresh();
       return r.result;
+    },
+    requestSong: async (input: { artistDeezerId: number; artistName: string; title: string }) => {
+      const r = await api<SongRequest>(`${A}/library/request-song`, { method: "POST", json: input });
+      await refresh();
+      return r;
     },
     sync: async () => setLibrary(await api<LibraryState>(`${A}/library/sync`, { method: "POST" })),
     deezerFor: (id: string) => api<{ deezerId: number }>(`${A}/library/${id}/deezer`),

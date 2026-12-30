@@ -8,7 +8,7 @@ import { libApi, markWatched, useCollection, useDetails, useEntryMap, useEvents,
 import { ago, fmtDate, fmtRuntime, releaseLabel, todayIso as today } from "./format";
 import { TrailerModal } from "./player";
 import { Frame } from "./views";
-import { SeerrRequest } from "./seerr";
+import { SeerrRequest, SeerrSeason } from "./seerr";
 
 export function DetailPage({ type, id }: { type: MediaType; id: number }) {
   const q = useDetails(type, id);
@@ -96,7 +96,7 @@ function Detail({ d }: { d: MediaDetails }) {
             <div className="wl-actions">
               <Segmented
                 className="wl-status"
-                aria-label="Status"
+                fold="always" aria-label="Status"
                 options={[
                   { value: "none", label: "Not tracked" },
                   { value: "watchlist", label: STATUS_LABELS.watchlist },
@@ -469,11 +469,14 @@ function SeasonBlock({ showId, season, seasons, watched }: { showId: number; sea
             </span>
           </span>
         </button>
+        <span className="wl-season__acts">
+        {season.seasonNumber > 0 && <SeerrSeason id={showId} season={season.seasonNumber} />}
         {season.seasonNumber > 0 && done < season.episodeCount && (
           <Button size="sm" variant="ghost" onClick={() => markSeason.mutate()} disabled={markSeason.isPending}>
             Mark season
           </Button>
         )}
+        </span>
       </div>
       {open && (
         <ul className="wl-episodes">

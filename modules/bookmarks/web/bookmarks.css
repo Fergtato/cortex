@@ -500,10 +500,11 @@ button.bm-chip:hover { border-color: var(--line-300); color: var(--ink-100); }
   .bm-add__form, .bm-catdlg form { padding: var(--space-4); }
   .bm-add__thumb { width: 84px; height: 64px; }
   .bm-toolbar { gap: var(--space-2); top: calc(-1 * var(--space-4)); }
-  .bm-search { width: 100%; flex: 1 1 100%; order: 0; }
-  .bm-kinds { order: 2; flex: 1 1 100%; }
-  .bm-toolbar__end { order: 1; position: absolute; right: var(--space-2); top: var(--space-2); }
-  .bm-search { padding-right: 132px; }
+  /* Search, sort and select on one row; kinds and layout under it. */
+  .bm-search { width: auto; flex: 1 1 calc(100% - 120px); }
+  .bm-toolbar__end { display: contents; }
+  .bm-kinds { order: 2; flex: 1 1 200px; }
+  .bm-toolbar .cx-seg { order: 3; flex: none; }
   .bm-sort .cx-btn__label { display: none; }
   .bm-sort { width: var(--control-h-sm); padding: 0; }
   .bm-row { grid-template-columns: 52px minmax(0, 1fr) 40px; gap: var(--space-3); padding: 8px 4px; }
@@ -639,15 +640,15 @@ a.cx-btn { text-decoration: none; }
 
 /* Phones: iOS-sized text and 44pt hit areas. */
 @media (max-width: 639px) {
-  .bm-card__kind, .bm-card__count { font-size: 12px; }
+  .bm-card__kind, .bm-card__count { font-size: 13px; }
   :where(.bm-card__tool), :where(.bm-card__check), :where(.bm-kindchip) { position: relative; }
   /* Tools in a toolbar are static on purpose (undoing the check box's absolute place); their hit area needs a box. */
   .bm-card__tools .bm-card__tool, .bm-row__tools .bm-card__tool { position: relative; }
   .bm-card__tool::before, .bm-card__check::before, .bm-kindchip::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
-  .bm-card__desc { font-size: 15px; line-height: 20px; }
-  .bm-card__date, .bm-card__site, .bm-card__textkind { font-size: 12px; }
+  .bm-card__desc { font-size: 16px; line-height: 20px; }
+  .bm-card__date, .bm-card__site, .bm-card__textkind { font-size: 13px; }
   /* The letter badge sizes itself inline from the favicon size. */
-  .bm-favicon--blank { font-size: 12px !important; }
+  .bm-favicon--blank { font-size: 13px !important; }
 }
 
 /* ---------- a post's pictures (an Instagram gallery) ---------- */
@@ -676,3 +677,72 @@ a.cx-btn { text-decoration: none; }
 .bm-gallery__dots span.is-on { background: var(--ink-100); }
 /* Phones swipe; the arrows would sit on the picture. */
 @media (max-width: 639px) { .bm-gallery__arrow { display: none; } }
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
+  .bm-kindchip, .bm-chip, .bm-chip__n, .bm-kind, .bm-link, .bm-card__tags, .bm-card__meta, .bm-row__sub, .bm-row__site, .bm-row__tag, .bm-row__kind,
+  .bm-row__date, .bm-menu__hint, .bm-tags-input .bm-chip, .bm-add__site, .bm-detail__site, .bm-detail__site.is-static, .bm-detail__byline,
+  .bm-detail__meta, .bm-copy__pct, .bm-copy__meta, .bm-w__n, .bm-w__text, .bm-w__cap, .bm-w__empty, .bm-pin__name .settings-muted, .bm-dl__line,
+  .bm-dl__n, .bm-store__list dd, .bm-sidebar__storage, .bm-embed__site { font-size: 13px; }
+  .bm-kindchip { height: 38px; padding: 0 14px; font-size: 15px; }
+  .bm-kindchip .cx-icon { width: 16px; height: 16px; }
+  .bm-card__title { font-size: 15px; line-height: 20px; }
+}
+
+/* ---------- inbox: dump links in, sort them one by one ---------- */
+.bm-inbox__tabs, .bm-head__inbox { margin-left: auto; flex: none; }
+.bm-dump { width: 100%; min-height: 140px; padding: 10px 12px; resize: vertical; background: var(--bg-200); border: 1px solid var(--line-200); border-radius: var(--radius-sm); color: var(--ink-100); font: inherit; font-size: 13px; line-height: 20px; outline: 0; }
+.bm-dump:focus { border-color: var(--ink-200); }
+.bm-dump::placeholder { color: var(--ink-300); }
+.bm-dump__file { display: flex; align-items: center; gap: var(--space-3); font: var(--text-body-sm); color: var(--ink-300); }
+.bm-dump__file > span { min-width: 0; overflow-wrap: anywhere; }
+.bm-dump__file .cx-btn { flex: none; }
+.bm-dump__count { font: var(--text-body-sm); color: var(--ink-300); }
+
+.bm-sort-one { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1.1fr) minmax(320px, 1fr); gap: var(--space-4) var(--space-5); align-items: start; }
+.bm-sort__media { position: sticky; top: 0; }
+.bm-sort__media .bm-detail__media { height: min(62vh, 620px); border: 1px solid var(--line-200); border-radius: var(--radius-lg); }
+.bm-sort__media .bm-sort__reading { display: flex; align-items: center; justify-content: center; gap: var(--space-3); color: var(--ink-300); font: var(--text-body-sm); }
+.bm-sort__panel { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+.bm-sort__what { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.bm-sort__what > * { max-width: 100%; }
+.bm-sort__what h2 { margin: 0; font: var(--text-heading); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.bm-sort__what p { margin: 0; font: var(--text-body-sm); color: var(--ink-300); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.bm-sort__section { display: flex; flex-direction: column; gap: var(--space-2); }
+.bm-sort__section h3 { margin: 0; }
+.bm-sort__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.bm-sort__find { height: 34px; padding: 0 12px; background: var(--bg-200); border: 1px solid var(--line-200); border-radius: var(--radius-sm); color: var(--ink-100); font: inherit; font-size: 13px; outline: 0; }
+.bm-sort__find:focus { border-color: var(--ink-200); }
+.bm-sort__find::placeholder { color: var(--ink-300); }
+.bm-sort__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bm-sort__chips--all { max-height: 296px; overflow-y: auto; }
+.bm-sort__hint { font: var(--text-body-sm); color: var(--ink-300); }
+.bm-sort__chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 4px 10px;
+  background: none; border: 1px solid var(--line-200); border-radius: var(--radius-sm); color: var(--ink-200); font: inherit; font-size: 13px; cursor: pointer;
+}
+.bm-sort__chip:hover { color: var(--ink-100); border-color: var(--line-300); }
+.bm-sort__chip[aria-pressed="true"] { background: var(--ink-100); border-color: var(--ink-100); color: var(--bg-000); }
+.bm-sort__chip[aria-pressed="true"] .bm-sort__parent, .bm-sort__chip[aria-pressed="true"] kbd { color: inherit; opacity: .7; }
+.bm-sort__chip--new { border-style: dashed; }
+.bm-sort__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm-sort__parent { color: var(--ink-300); }
+.bm-sort-one kbd { font: var(--text-data); font-size: 11px; color: var(--ink-300); }
+.bm-sort__bar { grid-column: 1 / -1; position: sticky; bottom: calc(-1 * var(--space-5)); z-index: 4; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; background: var(--bg-200); border-top: 1px solid var(--line-200); }
+@media (max-width: 860px) {
+  .bm-sort-one { grid-template: none / minmax(0, 1fr); }
+  .bm-sort__media { position: static; }
+  .bm-sort__media .bm-detail__media { height: 30vh; min-height: 180px; }
+}
+@media (hover: none) { .bm-sort-one kbd { display: none; } }
+@media (max-width: 639px) {
+  /* nothing shows between the bar and the tab bar under it */
+  .bm-sort__bar::after { content: ""; position: absolute; top: 100%; left: calc(-1 * var(--space-4)); right: calc(-1 * var(--space-4)); height: 120px; background: inherit; pointer-events: none; }
+  .bm-sort__chip { min-height: 44px; padding: 4px 14px; font-size: 15px; }
+  .bm-sort__chips { gap: 8px; }
+  .bm-sort__chips--all { max-height: none; }
+  .bm-sort__find, .bm-dump, .bm-sort__panel .bm-tags-input input { font-size: 16px; }
+  .bm-sort__what .bm-link { min-width: 44px; min-height: 44px; margin-block: -8px; font-size: 15px; }
+  .bm-sort__find { height: 44px; }
+  .bm-sort__what p, .bm-sort__hint, .bm-dump__file, .bm-dump__count { font-size: 15px; line-height: 20px; }
+}

@@ -3,6 +3,25 @@
  * and DOM imports: the server imports it through `@cortex/core/server`.
  */
 
+/** `lists.logIssue`: something to fix, filed on a simple list under a section for its app. */
+export interface LogIssueInput {
+  /** The list to file it on; none (or one that's gone) makes "Cortex fixes". */
+  listId?: string;
+  kind: "Fix" | "Idea";
+  title: string;
+  details?: string;
+  /** The app's name, which becomes the section. */
+  app: string;
+  /** Where the person was: the page's name and address. */
+  page: string;
+  url: string;
+}
+export interface LogIssueResult {
+  listId: string;
+  listName: string;
+  open: () => void;
+}
+
 /** Per-user preferences, stored as one JSON blob in `user_settings`. */
 export interface UserSettings {
   /** Selected theme + overrides (see `ThemePrefs` in hexium). */
@@ -25,6 +44,8 @@ export interface UserSettings {
   /** Module ids the person has switched off. */
   disabledModules: string[];
   /** Clock times: follow the locale, or force 12- or 24-hour. */
+  /** Global search also looks in film, music and book catalogues (default on). */
+  searchCatalogues?: boolean;
   timeFormat?: "auto" | "12" | "24";
   /** IANA time zone, for "today" in API calls (Settings → API). The server falls back to its own. */
   timeZone?: string;
@@ -229,10 +250,17 @@ export interface SaveLinkResult {
   open: () => void;
 }
 
-/** `projects.startList`: make a project's to-do or shopping list (a Lists simple list) and link it. */
+/** `projects.startList`: make a list in a project (a Lists simple list named after it, or `name`). */
 export interface StartListInput {
   projectId: string;
-  kind: "todo" | "shopping";
+  name?: string;
+}
+
+/** `projects.placeList`: put a list in a project (`index` from the top, else last), or in none. */
+export interface PlaceListInput {
+  listId: string;
+  projectId: string | null;
+  index?: number;
 }
 
 /** One result from global search (Ctrl+K), from a module's `search` hook. */

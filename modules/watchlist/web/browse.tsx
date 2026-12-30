@@ -75,7 +75,7 @@ export function BrowsePage({ type }: { type: MediaType }) {
     <Frame crumbs={["Watchlist", type === "movie" ? "Movies" : "TV shows"]} feed>
       <section className="wl-section">
         <div className="wl-shelfbar">
-          <Segmented size="sm" aria-label="Category" options={CATEGORIES[type]} value={category} onChange={setCategory} />
+          <Segmented size="sm" fold="always" aria-label="Category" options={CATEGORIES[type]} value={category} onChange={setCategory} />
           <span className="wl-shelfbar__end">
             <GridSizePref />
           </span>
@@ -101,7 +101,7 @@ export function AnimePage() {
       <div className="wl-shelfbar">
         <Segmented
           size="sm"
-          aria-label="Anime type"
+          fold="always" aria-label="Anime type"
           options={[
             { value: "tv", label: "Series" },
             { value: "movie", label: "Movies" },
@@ -111,7 +111,7 @@ export function AnimePage() {
         />
         <Segmented
           size="sm"
-          aria-label="Anime list"
+          fold="always" aria-label="Anime list"
           options={[
             { value: "popular", label: "Popular" },
             ...(kind === "tv" ? [{ value: "airing", label: "Airing now" }] : []),
@@ -193,7 +193,7 @@ export function SearchPage() {
         <Input icon="search" placeholder="Title" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" autoFocus={!genre} />
         <Segmented
           size="sm"
-          aria-label="Type"
+          fold="always" aria-label="Type"
           options={[
             { value: "all", label: "All" },
             { value: "movie", label: "Movies" },
@@ -219,7 +219,7 @@ export function SearchPage() {
               </option>
             ))}
           </select>
-          <Segmented size="sm" aria-label="Sort" options={SORTS} value={sort} onChange={(v) => set("sort", v, "popular")} />
+          <Segmented size="sm" fold="always" aria-label="Sort" options={SORTS} value={sort} onChange={(v) => set("sort", v, "popular")} />
           <span className="wl-shelfbar__end">
             <GridSizePref />
           </span>

@@ -1,6 +1,6 @@
 import type { Kysely } from "kysely";
 import { forUser, newId, type ServerContext } from "@cortex/core/server";
-import { findTitle, normName, type LibraryArtist, type LidarrInfo, type MonitorOption } from "../shared/types";
+import { findSingle, findTitle, type SongRequest, normName, type LibraryArtist, type LidarrInfo, type MonitorOption } from "../shared/types";
 import * as dz from "./deezer";
 import * as lid from "./lidarr";
 import * as mb from "./musicbrainz";
@@ -400,4 +400,31 @@ export async function requestAlbum(ctx: ServerContext, uid: string, input: { art
   if (!g) throw new Invalid("Couldn't match this album on MusicBrainz. Add the artist and choose albums instead.");
   await addArtist(ctx, uid, { deezerId: input.artistDeezerId, name: input.artistName, picture: input.picture, mbid, monitor: "pick", albums: [g.mbid], search: true });
   return "requested";
+}
+
+/**
+ * Asks for one song. Lidarr only fetches whole releases, so this finds the
+ * single the song came out on. Without one (or when Lidarr's metadata profile
+ * leaves singles out) nothing is requested and the answer says why, so the
+ * person can choose the album instead.
+ */
+export async function requestSong(ctx: ServerContext, uid: string, input: { artistDeezerId: number; artistName: string; title: string }): Promise<SongRequest> {
+  const conn = await lidarrRow(ctx.db, uid);
+  if (!conn) throw new Invalid("Connect Lidarr to request songs.");
+  const c = credsOf(ctx, conn);
+  const mbid = await resolveMbid(ctx, uid, input.artistDeezerId, input.artistName);
+  if (!mbid) throw new Invalid("Couldn't find this artist on MusicBrainz, which Lidarr needs.");
+  const single = findSingle(await mb.releaseGroups(ctx, mbid), input.title);
+  if (!single) return { result: "album-only", reason: "It wasn't released as a single, and Lidarr can only download whole releases." };
+  const hidden: SongRequest = { result: "album-only", reason: "Your Lidarr metadata profile leaves out singles." };
+  const row = await findRow(ctx.db, uid, { deezerId: input.artistDeezerId, mbid, name: input.artistName });
+  if (row?.lidarr_id) {
+    const n = await monitorByMbid(ctx, c, num(row.lidarr_id), [single.mbid], true);
+    if (!n) return hidden;
+    await syncOne(ctx, uid, c, row.id, num(row.lidarr_id));
+  } else {
+    if (conn.metadata_profile_id !== null && !(await lid.allowsSingles(ctx, c, num(conn.metadata_profile_id)))) return hidden;
+    await addArtist(ctx, uid, { deezerId: input.artistDeezerId, name: input.artistName, picture: null, mbid, monitor: "pick", albums: [single.mbid], search: true });
+  }
+  return { result: "requested", title: single.title };
 }

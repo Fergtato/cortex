@@ -260,7 +260,7 @@ function RunsPage() {
           <span className="fl-muted">{flow ? "Run history" : "Every flow, newest first. Kept for 30 days."}</span>
         </div>
         <div className="fl-filters">
-          <Segmented size="sm" value={status} options={STATUS_FILTERS} onChange={(v) => setParam("status", v)} aria-label="Status" />
+          <Segmented size="sm" value={status} options={STATUS_FILTERS} onChange={(v) => setParam("status", v)} fold="always" aria-label="Status" />
           {flow && (
             <Button size="sm" variant="ghost" icon="x" onClick={() => setParam("flow", "")}>
               All flows

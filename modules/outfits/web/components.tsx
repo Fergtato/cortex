@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import { storedSrc, storeImageFile } from "@cortex/core";
+import { useMemo, useState, type ReactNode } from "react";
+import { pickImage, storedSrc, storeImageFile } from "@cortex/core";
 import { Button, Icon } from "hexium";
 import { CATEGORIES, COLOURS, LAUNDRY, SEASONS, type CategoryId, type ColourId, type Item, type Outfit, type Season, type WearStats } from "../shared/types";
 
@@ -219,9 +219,12 @@ export function TagInput({ value, onChange, suggestions = [], placeholder = "Add
 
 /** A photo: click to choose, or drop an image on it. Uploads straight away; returns the `cortex-file:` ref. */
 export function PhotoField({ value, onChange, label = "Photo", fit = "contain", hint }: { value: string; onChange: (ref: string) => void; label?: string; fit?: "contain" | "cover"; hint?: string }) {
-  const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const choose = async () => {
+    const ref = await pickImage({ maxDim: 2000 });
+    if (ref) onChange(ref);
+  };
   const [over, setOver] = useState(false);
   const take = async (file: File | undefined) => {
     if (!file) return;
@@ -243,7 +246,7 @@ export function PhotoField({ value, onChange, label = "Photo", fit = "contain", 
       <button
         type="button"
         className={`of-photofield__drop of-photofield__drop--${fit}${over ? " is-over" : ""}${src ? " has-photo" : ""}`}
-        onClick={() => input.current?.click()}
+        onClick={() => void choose()}
         onDragOver={(e) => {
           e.preventDefault();
           setOver(true);
@@ -260,10 +263,9 @@ export function PhotoField({ value, onChange, label = "Photo", fit = "contain", 
         {src ? <img src={src} alt="" /> : <span className="of-photofield__empty"><Icon name="image" size={20} />{busy ? "Uploading…" : "Add a photo, or drop one here"}</span>}
         {busy && src && <span className="of-photofield__busy">Uploading…</span>}
       </button>
-      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => void take(e.target.files?.[0] ?? undefined)} />
       {src && (
         <div className="of-photofield__actions">
-          <Button size="sm" variant="ghost" icon="image" onClick={() => input.current?.click()} disabled={busy}>
+          <Button size="sm" variant="ghost" icon="image" onClick={() => void choose()} disabled={busy}>
             Replace
           </Button>
           <Button size="sm" variant="ghost" icon="x" onClick={() => onChange("")} disabled={busy}>

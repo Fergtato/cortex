@@ -66,6 +66,17 @@ function Provider({ children }: { children: ReactNode }) {
 
 export const healthModule: CortexModule = {
   id: "health",
+  places: [
+    { to: "/health/workouts", label: "Workouts" },
+    { to: "/health/history", label: "History" },
+    { to: "/health/progress", label: "Progress" },
+    { to: "/health/exercises", label: "Exercises" },
+    { to: "/health/timers", label: "Timers" },
+    { to: "/health/food", label: "Food" },
+    { to: "/health/meds", label: "Medication" },
+    { to: "/health/appointments", label: "Appointments" },
+    { to: "/health/records", label: "Records" },
+  ],
   name: "Health",
   icon: "pulse",
   Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),

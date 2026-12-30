@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ActionRegistryProvider, EmbedRegistryProvider, ShareRegistryProvider, WidgetRegistryProvider, type CortexModule } from "@cortex/core";
+import { ActionRegistryProvider, AppsProvider, EmbedRegistryProvider, ShareRegistryProvider, WidgetRegistryProvider, type CortexModule } from "@cortex/core";
 import { bookmarksModule } from "@cortex/module-bookmarks/web";
 import { booksModule } from "@cortex/module-books/web";
 import { calendarModule } from "@cortex/module-calendar/web";
@@ -39,6 +39,7 @@ export function orderModules(order: string[] | undefined): CortexModule[] {
 const WIDGETS = MODULES.flatMap((m) => (m.widgets ?? []).map((w) => ({ ...w, app: w.app ?? { id: m.id, name: m.name, icon: m.icon } })));
 const EMBEDS = MODULES.flatMap((m) => m.embeds ?? []);
 const ACTIONS = MODULES.flatMap((m) => m.actions ?? []);
+const APPS = MODULES.map((m) => ({ id: m.id, name: m.name, icon: m.icon, places: m.places ?? [] }));
 const SHARES = MODULES.flatMap((m) => m.shares ?? []);
 
 /** Every module's count (`useBadge`), by id. Hooks run over the fixed registry, in order, on every render. */
@@ -51,6 +52,7 @@ export function useBadges(): Record<string, number> {
 /** Nests every module's Provider around the app (registry order) inside the widget and embed registries. */
 export function ModuleProviders({ children }: { children: ReactNode }) {
   return (
+    <AppsProvider apps={APPS}>
     <WidgetRegistryProvider defs={WIDGETS}>
       <EmbedRegistryProvider defs={EMBEDS}>
         <ActionRegistryProvider defs={ACTIONS}>
@@ -60,5 +62,6 @@ export function ModuleProviders({ children }: { children: ReactNode }) {
         </ActionRegistryProvider>
       </EmbedRegistryProvider>
     </WidgetRegistryProvider>
+    </AppsProvider>
   );
 }

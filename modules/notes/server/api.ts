@@ -181,6 +181,7 @@ export const notesApi: ApiOperation[] = [
         for (const c of pages) if (c.parentId === id) walk(c.id);
       };
       walk(p.id);
+      if (ids.some((id) => call.hidden.has(id))) throw new ApiError("forbidden", "This page holds something hidden from AI, so only its owner can delete it");
       const rows = await rowsWhere(call.ctx.db, call.userId, "notes_pages", "id", ids);
       trash({ module: "notes", kind: "page", title: p.title || "Untitled", rows: { notes_pages: rows } });
       await forUser(call.ctx.db, call.userId).deleteFrom("notes_pages").where("id", "in", ids).execute();

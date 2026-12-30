@@ -50,6 +50,11 @@ function ListsProvider({ children }: { children: ReactNode }) {
 
 export const listsModule: CortexModule = {
   id: "lists",
+  places: [
+    { to: "/lists/today", label: "Due today" },
+    { to: "/lists/upcoming", label: "Upcoming" },
+    { to: "/lists/priority", label: "Priority" },
+  ],
   name: "Lists",
   icon: "checklist",
   Provider: ListsProvider,

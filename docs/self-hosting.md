@@ -48,6 +48,12 @@ a NAS. You can also download everything (notes, dashboards…) as one JSON file
 from **Settings → Backup**. API connection tokens are not in that file; they
 stay encrypted in the database.
 
+**Saved backups** (also in Settings → Backup) are copies Cortex keeps for each
+person in `backups/` inside the data folder, daily, weekly or monthly. They
+undo mistakes; they don't replace backing up the volume, because they live on
+it. A downloaded one can be uploaded again only to the same server (it's signed
+with the server's secret) and the same account.
+
 ## TrueNAS (custom app, YAML)
 
 GitHub Actions builds the image on every push to `main` and publishes it to

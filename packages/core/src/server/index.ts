@@ -149,6 +149,12 @@ export interface CortexServerModule {
    * most `limit` hits; match with `textMatch()` so it works on both databases.
    */
   search?: (ctx: ServerContext, userId: string, q: string, limit: number) => Promise<SearchHit[]>;
+  /**
+   * Global search's second half: things the person doesn't have yet, from a
+   * public catalogue (films, artists, books). Asked for after `search`, only
+   * when the person leaves catalogue results on. Leave out what `search` finds.
+   */
+  searchCatalogue?: (ctx: ServerContext, userId: string, q: string, limit: number) => Promise<SearchHit[]>;
   /** Events this module emits with `ctx.events.emit` that a flow can start from. */
   triggers?: TriggerDef[];
   /** Things a flow can make this module do. */
@@ -164,6 +170,12 @@ export interface CortexServerModule {
   hooks?: (ctx: ServerContext) => Hono;
   /** Operations published to API tokens (REST, MCP, OpenAPI). */
   api?: ApiOperation[];
+  /**
+   * Ids hidden from API tokens along with `hidden` (Hide from AI): this
+   * module's things that belong to a hidden one, such as a list's items. Asked
+   * again until nothing new comes back, so direct children are enough.
+   */
+  hiddenWith?: (ctx: ServerContext, userId: string, hidden: ReadonlySet<string>) => Promise<string[]>;
   /** One line under the app's name in Settings → API, when its permission needs explaining. */
   apiNote?: string;
   /** Called once at boot after migrations (subscriptions to `ctx.events`). Returns an optional stop function. */

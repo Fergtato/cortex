@@ -56,7 +56,7 @@ export const bookmarksApi: ApiOperation[] = [
     method: "GET",
     path: "/bookmarks",
     title: "List bookmarks",
-    description: "Saved links, newest first. q searches titles, descriptions, notes and addresses; collectionId and tag narrow it; status is saved, later or archived.",
+    description: "Saved links, newest first. q searches titles, descriptions, notes and addresses; collectionId and tag narrow it; status is inbox (waiting to be sorted), saved, later or archived.",
     input: page.extend({ q: z.string().trim().max(200).optional(), collectionId: ID.optional(), tag: z.string().max(80).optional(), status: z.enum(STATUSES).optional(), favourite: flag.optional() }),
     async run(i, call) {
       const [items, categories] = await Promise.all([svc.listItems(call.ctx.db, call.userId), cats(call)]);
@@ -100,7 +100,7 @@ export const bookmarksApi: ApiOperation[] = [
     method: "POST",
     path: "/bookmarks",
     title: "Save a bookmark",
-    description: "Saves a link (http or https, public addresses only); its title, picture and site are read from the page unless given. A link already saved isn't saved twice: it gains the new tags and collections (existing: true).",
+    description: "Saves a link (http or https, public addresses only); its title, picture and site are read from the page unless given. A link already saved isn't saved twice: it gains the new tags and collections (existing: true). status inbox leaves it for the person to sort.",
     input: z.object({ url: URL_SCHEMA, title: z.string().trim().max(500).optional(), note: z.string().max(20_000).optional(), tags: TAGS.optional(), collectionIds: z.array(ID).max(100).optional(), status: z.enum(STATUSES).optional() }),
     async run(i, call) {
       const known = await cats(call);

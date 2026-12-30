@@ -8,11 +8,14 @@ import { FloatingBar } from "./phone/FloatingBar";
 import { HOME_ID, orderModules, useBadges } from "./modules";
 import { SettingsPage, SettingsSidebar } from "./settings/SettingsPage";
 import { UndoToast } from "./UndoToast";
+import { currentPlace, LogIssue, type IssuePlace } from "./LogIssue";
+import { authClient } from "./auth";
 import { useIsDemo } from "./AuthGate";
 
 const SETTINGS_ID = "settings";
 const SEARCH_ID = "search";
 const NEW_CAPTURE_ID = "new-capture";
+const LOG_ISSUE_ID = "log-issue";
 const loadSearch = () => import("./search/SearchPalette");
 const SearchPalette = lazy(loadSearch);
 const LAST_KEY = "cortex.lastPaths";
@@ -181,14 +184,19 @@ export function Shell() {
       /* storage unavailable: memory still works for this tab */
     }
   }, [activeId, path, search, replaced]);
+  const isSettings = activeId === SETTINGS_ID;
   const openApp = (id: string) => {
     if (id === SEARCH_ID) return openSearch();
     if (id === NEW_CAPTURE_ID) return openCapture();
+    if (id === LOG_ISSUE_ID) return setIssue(currentPlace(isSettings ? "Settings" : (mod?.name ?? "Cortex")));
     const root = id === HOME_ID ? "/" : `/${id}`;
     // Clicking the app you're in goes to its start; another app resumes where you left it.
     navigate(id === activeId ? root : (last.current[id] ?? root));
   };
 
+  const session = authClient.useSession();
+  const canLog = (session.data?.user as { role?: string } | undefined)?.role === "admin" && enabled.some((m) => m.id === "lists");
+  const [issue, setIssue] = useState<IssuePlace | null>(null);
   const badges = useBadges();
   const badge = (id: string) => (badges[id] ? badges[id] : undefined);
   const capturing = enabled.some((m) => m.id === "capture");
@@ -196,10 +204,10 @@ export function Shell() {
     ...enabled.map((m) => ({ id: m.id, label: m.name, icon: m.icon, badge: badge(m.id) })),
     { id: SEARCH_ID, label: "Search (Ctrl+K)", icon: "search", bottom: true },
     ...(capturing ? [{ id: NEW_CAPTURE_ID, label: "New capture (Ctrl+Shift+Space)", icon: "plus" as const, bottom: true }] : []),
+    ...(canLog ? [{ id: LOG_ISSUE_ID, label: "Log an issue", icon: "flag" as const, bottom: true }] : []),
     { id: SETTINGS_ID, label: "Settings", icon: "sliders", bottom: true },
   ];
 
-  const isSettings = activeId === SETTINGS_ID;
   const demo = useIsDemo();
   const Sidebar = isSettings ? SettingsSidebar : mod?.Sidebar;
   const slots = barSlots(enabled.map((m) => m.id), !!Sidebar);
@@ -259,9 +267,11 @@ export function Shell() {
             active={activeId}
             onOpen={openApp}
             onSettings={() => openApp(SETTINGS_ID)}
+            onLogIssue={canLog ? () => openApp(LOG_ISSUE_ID) : undefined}
           />
         </>
       )}
+      {issue && <LogIssue place={issue} onClose={() => setIssue(null)} />}
       {searching && (
         <Suspense fallback={null}>
           <SearchPalette modules={enabled} takeTyped={takeTyped} onClose={closeSearch} />

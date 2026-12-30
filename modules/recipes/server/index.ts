@@ -5,7 +5,7 @@ import { z } from "zod";
 import { AiError, forUser, newId, rowsWhere, snippetOf, textMatch, trash, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import type { PlanEntry, Recipe, RecipeData } from "../shared/types";
 import type { SearchHit } from "@cortex/core/server";
-import { findRecipe, mapRecipe, pagePhoto } from "./import";
+import { findRecipe, mapRecipe } from "./import";
 import { aiRecipe, recipePrompt, toDraft } from "./ai";
 import { recipesTriggers } from "./automation";
 
@@ -203,15 +203,9 @@ function routes(ctx: ServerContext) {
    */
   const IMAGE_TYPES = /^image\/(jpeg|png|webp|gif|avif)$/;
   const UA = "Mozilla/5.0 (compatible; Cortex recipe import)";
-  async function savePhoto(userId: string, url: string, name: string, followPage = false): Promise<string | null> {
-    let res = await ctx.outbound(url, { "user-agent": UA, accept: followPage ? "image/*,text/html;q=0.9" : "image/*" });
-    let type = String(res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
-    if (followPage && res.status < 400 && /html/.test(type)) {
-      const found = pagePhoto(res.text(), url);
-      if (!found) return null;
-      res = await ctx.outbound(found, { "user-agent": UA, accept: "image/*" });
-      type = String(res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
-    }
+  async function savePhoto(userId: string, url: string, name: string): Promise<string | null> {
+    const res = await ctx.outbound(url, { "user-agent": UA, accept: "image/*" });
+    const type = String(res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
     if (res.status >= 400 || !IMAGE_TYPES.test(type)) return null;
     return ctx.files.save(userId, res.bytes(), `${name.slice(0, 80)}.${type.split("/")[1]}`, type);
   }
@@ -238,20 +232,6 @@ function routes(ctx: ServerContext) {
       if (id) draft.hero = `cortex-file:${id}`; // else the placeholder stands in
     }
     return c.json(draft);
-  });
-
-  // ---- a photo from a link: an image address, or a page whose picture we take.
-  app.post("/photo", async (c) => {
-    const b = z.object({ url: z.string().trim().url().max(2000) }).safeParse(await c.req.json().catch(() => null));
-    if (!b.success || !/^https?:\/\//i.test(b.data.url)) return bad(c, "Paste a full link, starting with https://");
-    try {
-      const id = await savePhoto(c.get("userId"), b.data.url, "photo", true);
-      if (!id) return c.json({ error: "No picture found at that link." }, 422);
-      return c.json({ hero: `cortex-file:${id}` });
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "";
-      return c.json({ error: /private/.test(msg) ? "That address isn't allowed." : /large/.test(msg) ? "That picture is too big." : "Couldn't reach that link." }, 502);
-    }
   });
 
   // ---- create from an idea with the person's AI. Returns a draft; nothing is saved.

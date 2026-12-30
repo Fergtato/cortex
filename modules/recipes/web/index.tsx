@@ -56,6 +56,10 @@ const backup: ModuleBackup = {
 
 export const recipesModule: CortexModule = {
   id: "recipes",
+  places: [
+    { to: "/recipes/all", label: "All recipes" },
+    { to: "/recipes/all?fav=1", label: "Favourites" },
+  ],
   name: "Recipes",
   icon: "pot",
   Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),

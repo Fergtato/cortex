@@ -257,6 +257,10 @@ export function FlowEditor({ id, kind, template }: { id: string | null; kind: Fl
     if (!(await dialog.confirm("Turn this into an advanced flow? You'll edit it on a canvas from now on; it can't go back to a sentence.", { confirmLabel: "Convert" }))) return;
     change({ kind: "advanced", graph: layoutLinear(draft.graph) });
   };
+  const rename = async () => {
+    const name = (await dialog.prompt("Flow name", draft.name))?.trim().slice(0, 120);
+    if (name) change({ name });
+  };
   const remove = async () => {
     if (!idRef.current) return navigate(BASE);
     if (!(await dialog.confirm(`Delete "${draft.name}"? It goes to the trash, and any waits in progress stop.`, { confirmLabel: "Delete", danger: true }))) return;
@@ -287,6 +291,7 @@ export function FlowEditor({ id, kind, template }: { id: string | null; kind: Fl
         className="cx-btn cx-btn--ghost cx-btn--sm cx-btn--icon"
         title="More"
         items={[
+          { id: "rename", label: "Rename", icon: "pencil", onSelect: () => void rename() },
           ...(draft.kind === "simple" ? [{ id: "convert", label: "Convert to advanced", icon: "canvas" as const, onSelect: () => void convert() }] : []),
           { id: "runs", label: "Run history", icon: "timeline", disabled: !idRef.current, onSelect: () => navigate(`${BASE}/runs?flow=${idRef.current}`) },
           { id: "dup", label: "Duplicate", icon: "copy", disabled: !idRef.current, onSelect: () => void act.duplicate(idRef.current!).then((f) => navigate(`${BASE}/f/${f.id}`)) },

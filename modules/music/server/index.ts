@@ -323,6 +323,11 @@ function routes(ctx: ServerContext) {
     return c.json({ result: await lib.requestAlbum(ctx, uid(c), b) });
   });
 
+  app.post("/library/request-song", noDemo, async (c) => {
+    const b = await body(c, z.object({ artistDeezerId: DEEZER_ID, artistName: z.string().trim().min(1).max(300), title: z.string().trim().min(1).max(300) }));
+    return c.json(await lib.requestSong(ctx, uid(c), b));
+  });
+
   /* ---- backup (Settings → Backup): the artists you added ---- */
   app.get("/backup", async (c) => {
     const rows = (await forUser(ctx.db, uid(c)).selectFrom(T.artists).select(["name", "mbid", "deezer_id", "picture", "added_at"]).execute()) as any[];
@@ -364,12 +369,29 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
   }));
 }
 
+/** Global search beyond the library: artists, albums and songs on Deezer. A song opens its album. */
+async function searchCatalogue(ctx: ServerContext, userId: string, q: string, limit: number): Promise<SearchHit[]> {
+  const r = await dz.search(ctx, q, "all", 4);
+  const rows = (await forUser(ctx.db, userId).selectFrom(T.artists).select(["deezer_id"]).execute()) as any[];
+  const have = new Set(rows.map((x) => Number(x.deezer_id)));
+  const hit = (id: string, title: string, snippet: string, href: string): SearchHit => ({ source: "music", id, title, snippet, href, icon: "music" });
+  const artists = r.artists.filter((a) => !have.has(a.id)).slice(0, 2);
+  const albums = r.albums.slice(0, 2);
+  const songs = r.tracks.filter((t) => t.albumId).slice(0, limit - artists.length - albums.length);
+  return [
+    ...artists.map((a) => hit(`artist:${a.id}`, a.name, "Artist", `/music/artist/${a.id}`)),
+    ...albums.map((a) => hit(`album:${a.id}`, a.title, `Album · ${a.artistName}`, `/music/album/${a.id}`)),
+    ...songs.map((t) => hit(`track:${t.id}`, t.title, `Song · ${t.artistName}`, `/music/album/${t.albumId}`)),
+  ];
+}
+
 export const musicServer: CortexServerModule = {
   id: "music",
   api: musicApi,
   migrations,
   routes,
   search,
+  searchCatalogue,
   jobs: [
     {
       // keep the library in step with Lidarr: what's monitored and what's on disk

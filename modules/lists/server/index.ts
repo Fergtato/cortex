@@ -2,11 +2,10 @@ import { listsApi } from "./api";
 import { Hono, type Context } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import type { AppEnv, CortexServerModule, ServerContext } from "@cortex/core/server";
+import { forUser, type AppEnv, type CortexServerModule, type ServerContext } from "@cortex/core/server";
 import { DAY, ID, itemBulk, itemCreate, itemMove, itemPatch, labelCreate, labelPatch, sectionCreate, sectionPatch } from "../shared/schema";
 import type { ListItem, SmartView } from "../shared/types";
 import { ListsError, listsService, T } from "./service";
-import { imageRoutes } from "./images";
 import { itemEvents, listsActions, listsTriggers, type ItemEvent } from "./automation";
 
 /*
@@ -238,7 +237,6 @@ function routes(ctx: ServerContext) {
   });
 
   /* pictures for image columns and covers (link, search) */
-  app.route("/images", imageRoutes(ctx));
 
   /* backup */
   app.get("/backup", async (c) => c.json(await svc(c).exportAll()));
@@ -256,6 +254,14 @@ export const listsServer: CortexServerModule = {
   api: listsApi,
   migrations,
   routes,
+  hiddenWith: async (ctx, userId, hidden) => {
+    const ids: string[] = [];
+    for (const table of [T.items, T.sections]) {
+      const rows = (await forUser(ctx.db, userId).selectFrom(table).select(["id", "list_id"]).execute()) as { id: string; list_id: string }[];
+      for (const r of rows) if (hidden.has(r.list_id)) ids.push(r.id);
+    }
+    return ids;
+  },
   agenda: (ctx, userId, range) => listsService(ctx.db, userId).agenda(range),
   search: (ctx, userId, q, limit) => listsService(ctx.db, userId).search(q, limit),
   triggers: listsTriggers,

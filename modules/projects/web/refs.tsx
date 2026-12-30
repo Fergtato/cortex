@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from "react";
-import { newId, storedSrc, storeImageFile, StoredImg, useEmbed, useShared } from "@cortex/core";
+import { useMemo, useState } from "react";
+import { newId, pickImages, storedSrc, StoredImg, useEmbed, useShared } from "@cortex/core";
 import { Button, EmptyState, Icon, Input, Modal } from "hexium";
 import { hostOf, youtubeId, type Project, type Ref } from "../shared/types";
 import type { ProjectPatch } from "./data";
@@ -36,29 +36,12 @@ export function References({ project: p, save }: { project: Project; save: (patc
   const hasBookmarks = useShared<BookmarkSummary[]>("bookmarks.items") !== undefined || !!card;
   const [adding, setAdding] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const file = useRef<HTMLInputElement>(null);
   const add = (refs: Ref[]) => save({ refs: [...p.refs, ...refs].slice(0, 200) });
   const removeRef = (id: string) => save({ refs: p.refs.filter((r) => r.id !== id) });
 
-  const upload = async (files: FileList | null) => {
-    if (!files?.length) return;
-    setBusy(true);
-    setError("");
-    try {
-      const refs: Ref[] = [];
-      for (const f of [...files].slice(0, 20)) {
-        if (!f.type.startsWith("image/")) continue;
-        refs.push({ id: newId(), kind: "image", url: "", title: f.name.replace(/\.[^.]+$/, ""), image: await storeImageFile(f, { maxDim: 2000 }), bookmarkId: "" });
-      }
-      if (refs.length) await add(refs);
-      else setError("Pick pictures to upload.");
-    } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "The picture didn't upload.");
-    } finally {
-      setBusy(false);
-    }
+  const addPictures = async () => {
+    const refs = await pickImages({ multiple: true, maxDim: 2000 });
+    if (refs.length) await add(refs.map((image) => ({ id: newId(), kind: "image", url: "", title: "", image, bookmarkId: "" })));
   };
 
   return (
@@ -66,9 +49,8 @@ export function References({ project: p, save }: { project: Project; save: (patc
       <div className="pj-section__bar">
         <span className="pj-muted">{p.refs.length ? `${p.refs.length} reference${p.refs.length === 1 ? "" : "s"}` : "Pictures, videos and pages this project draws on."}</span>
         <span className="pj-section__actions">
-          <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => (void upload(e.target.files), (e.target.value = ""))} />
-          <Button size="sm" variant="ghost" icon="image" disabled={busy} onClick={() => file.current?.click()}>
-            {busy ? "Uploading…" : "Upload pictures"}
+          <Button size="sm" variant="ghost" icon="image" onClick={() => void addPictures()}>
+            Add pictures
           </Button>
           {hasBookmarks && card && (
             <Button size="sm" variant="ghost" icon="bookmark" onClick={() => setPicking(true)}>
@@ -80,10 +62,9 @@ export function References({ project: p, save }: { project: Project; save: (patc
           </Button>
         </span>
       </div>
-      {error && <p className="pj-error">{error}</p>}
       {p.refs.length === 0 ? (
         <EmptyState icon="link" title="No references yet" compact>
-          Add a link to a page, a picture or a video, upload pictures, or attach things you saved in Bookmarks.
+          Add a link to a page, a picture or a video, add pictures, or attach things you saved in Bookmarks.
         </EmptyState>
       ) : (
         <div className="pj-refgrid">

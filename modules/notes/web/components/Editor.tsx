@@ -17,7 +17,7 @@ import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
 import type { Page } from "../types";
 import { useStoreContext } from "../context";
-import { api, useAiStatus, type SearchHit } from "@cortex/core";
+import { findPlaces, useApps, useSettings, api, useAiStatus, type SearchHit } from "@cortex/core";
 import { Toolbar } from "./Toolbar";
 import { SubpageLink } from "./SubpageLink";
 import { DatabaseEmbed } from "./DatabaseEmbed";
@@ -40,6 +40,7 @@ import { FormatBubble } from "./editor/Format";
 import { LinkPopover, type LinkEditRequest } from "./editor/LinkPopover";
 import { FindPanel } from "./editor/FindReplace";
 import { Behaviors, type BehaviorHost } from "./editor/Behaviors";
+import { linkTo } from "./editor/ownLinks";
 
 interface Props {
   page: Page;
@@ -80,6 +81,8 @@ export function Editor({
     aiWrite: () => {},
     aiAvailable: () => false,
   });
+  const apps = useApps();
+  const { settings } = useSettings();
   // [[ / @ links: the extension reads pages and search through this ref.
   const mentionRef = useRef<MentionHost>({ pages: () => [], createPage: () => "", search: async () => [] });
   mentionRef.current = {
@@ -103,19 +106,33 @@ export function Editor({
     createPage: (title) => store.createPage(page.id, title),
     newPageHint: () => `New page in ${page.title || "Untitled"}`,
     search: async (q) => {
-      const r = await api<{ hits: SearchHit[] }>(`/search?q=${encodeURIComponent(q)}`);
-      return r.hits
-        .filter((h) => h.source !== "notes")
-        .map((h): MentionTarget => ({ kind: "app", key: `${h.source}:${h.id}`, title: h.title, hint: h.source[0].toUpperCase() + h.source.slice(1), href: h.href, source: h.source, icon: h.icon }));
+      const names = new Map(apps.map((a) => [a.id, a.name]));
+      const target = (h: SearchHit): MentionTarget => ({ kind: "app", key: `${h.source}:${h.id}`, title: h.title, hint: [names.get(h.source) ?? h.source, h.snippet].filter(Boolean).join(" · ").slice(0, 60), href: h.href, source: h.source, icon: h.icon });
+      const places = findPlaces(apps, q)
+        .filter((p) => p.app.id !== "notes")
+        .map((p): MentionTarget => ({ kind: "app", key: `place:${p.to}`, title: p.title, hint: p.title === p.app.name ? "App" : p.app.name, href: p.to, source: p.app.id, icon: p.app.icon }));
+      const mine = await api<{ hits: SearchHit[] }>(`/search?q=${encodeURIComponent(q)}`);
+      const own = mine.hits.filter((h) => h.source !== "notes" && names.has(h.source)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+      // Little of their own by that name: films, artists and books nobody has saved yet, unless that's turned off.
+      const more =
+        places.length + own.length < 3 && q.length >= 3 && settings.searchCatalogues !== false
+          ? await Promise.race([
+              api<{ hits: SearchHit[] }>(`/search/catalogue?q=${encodeURIComponent(q)}&apps=${apps.map((a) => a.id).join(",")}`).catch(() => ({ hits: [] })),
+              // The menu shows nothing until this answers: don't let a slow site hold it up.
+              new Promise<{ hits: SearchHit[] }>((r) => setTimeout(() => r({ hits: [] }), 1200)),
+            ])
+          : { hits: [] };
+      return [...places.slice(0, 3), ...own.slice(0, 8), ...more.hits.slice(0, 5)].map((x) => ("kind" in x ? x : target(x)));
     },
   };
   const [aiReq, setAiReq] = useState<AiRequestState | null>(null);
   const [linkReq, setLinkReq] = useState<LinkEditRequest | null>(null);
   const [find, setFind] = useState<{ replace: boolean; n: number } | null>(null);
   const showToolbar = useToolbarPref();
-  const behaviorRef = useRef<BehaviorHost>({ editLink: () => {}, openFind: () => {} });
+  const behaviorRef = useRef<BehaviorHost>({ ownLink: () => null, editLink: () => {}, openFind: () => {} });
   behaviorRef.current = {
     editLink: (r) => setLinkReq(r),
+    ownLink: (path) => linkTo(path, apps),
     openFind: (replace) => setFind((f) => ({ replace: replace || !!f?.replace, n: (f?.n ?? 0) + 1 })),
   };
   const aiAvailable = !!useAiStatus().data?.available;

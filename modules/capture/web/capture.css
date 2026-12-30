@@ -62,16 +62,21 @@
 
 @media (max-width: 639px) {
   .cp-box__text { font-size: 16px; min-height: 6.5em; }
-  .cp-send__label { font-size: 12px; }
-  .cp-send__hint, .cp-box__error { font-size: 15px; }
+  .cp-send__label { font-size: 13px; }
+  .cp-send__hint, .cp-box__error { font-size: 16px; }
   .cp-send__row .cx-btn { min-height: 44px; }
   .cp-pick__item { min-height: 44px; font-size: 17px; }
-  .cp-pick__hint { font-size: 12px; }
+  .cp-pick__hint { font-size: 13px; }
   .cp-compose__text, .cp-row__edit { font-size: 16px; }
   .cp-row { padding: var(--space-3) var(--space-3); }
   .cp-row { flex-wrap: wrap; }
   .cp-row__tools { width: 100%; justify-content: flex-end; margin-top: calc(-1 * var(--space-1)); }
-  .cp-row__meta, .cp-selbar__count { font-size: 12px; }
-  .cp-error { font-size: 15px; }
+  .cp-row__meta, .cp-selbar__count { font-size: 13px; }
+  .cp-error { font-size: 16px; }
   .cp-selbar { bottom: calc(var(--page-bottom) - var(--space-4)); }
+}
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
+  .cp-box__hint, .cp-box__keys { font-size: 13px; }
 }

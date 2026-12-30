@@ -140,6 +140,8 @@ export function LibraryPage() {
         <div className="mu-toolbar">
           <Segmented
             size="sm"
+            fold="always"
+            aria-label="Show"
             value={filter}
             onChange={(v) => setParam("show", v, "all")}
             options={[

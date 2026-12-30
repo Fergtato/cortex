@@ -1,4 +1,5 @@
 import { Extension, type Editor } from "@tiptap/core";
+import type { OwnLink } from "./ownLinks";
 import { Plugin } from "@tiptap/pm/state";
 import { storeImageFile, uploadFile } from "@cortex/core";
 import { markdownToHtml } from "../../lib/markdown";
@@ -15,6 +16,8 @@ import type { LinkEditRequest } from "./LinkPopover";
  */
 
 export interface BehaviorHost {
+  /** Another app's page by its address on this site, or null when it has no known name. */
+  ownLink: (path: string) => OwnLink | null;
   editLink: (r: LinkEditRequest) => void;
   openFind: (replace: boolean) => void;
 }
@@ -51,7 +54,7 @@ export const Behaviors = Extension.create<{ host: () => BehaviorHost }>({
   name: "nxBehaviors",
 
   addOptions() {
-    return { host: () => ({ editLink: () => {}, openFind: () => {} }) };
+    return { host: () => ({ ownLink: () => null, editLink: () => {}, openFind: () => {} }) };
   },
 
   addKeyboardShortcuts() {
@@ -109,6 +112,16 @@ export const Behaviors = Extension.create<{ host: () => BehaviorHost }>({
               return true;
             }
             const text = data.getData("text/plain");
+            // An address on this site becomes a link with the page's name (over selected text, it links the text).
+            const own = text.trim();
+            if (own.startsWith(`${location.origin}/`) && !/\s/.test(own) && editor.state.selection.empty && !view.state.selection.$from.parent.type.spec.code) {
+              const to = this.options.host().ownLink(own.slice(location.origin.length));
+              if (to) {
+                event.preventDefault();
+                editor.chain().focus().insertContent([{ type: "pageMention", attrs: { pageId: null, ...to } }, { type: "text", text: " " }]).run();
+                return true;
+              }
+            }
             if (html || !text || view.state.selection.$from.parent.type.spec.code) return false;
             if (!looksLikeMarkdown(text)) return false;
             event.preventDefault();

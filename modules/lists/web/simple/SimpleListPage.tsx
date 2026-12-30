@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Icon, Segmented, Toggle } from "hexium";
 import { Icon as CatalogueIcon, IconPicker } from "@cortex/icons";
@@ -9,14 +9,15 @@ import type { DbItem, SimpleList } from "../types";
 import { between, keys, useItemActions, useItems, useListActions, useSectionActions, useSections, useToday } from "./api";
 import { ItemDetail } from "./ItemDetail";
 import { QuickAdd, useLabelMap, useQuickEdit } from "./parts";
-import { ItemRow, zoneOf, type DropZone, type RowDnd } from "./rows";
+import { ItemRow, type RowDnd } from "./rows";
+import { useRowDrag, type DropZone, type Nest } from "./rowDrag";
 import { PickBar, usePicker } from "./selection";
 import { ListActions, ListTitle, type MenuEntry } from "../components/ListChrome";
 import { Popover } from "../components/Popover";
 
 /*
  * A simple list: items above the first section, then each section. Rows edit
- * in place; drag a row to reorder it or move it to another section (drop on
+ * in place; drag a row by its grip to reorder it or move it to another section (drop on
  * a section's heading to put it at the end).
  */
 
@@ -41,8 +42,6 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
   const listActions = useListActions();
   const [openId, setOpenId] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
-  type Drag = { id: string; target: string | null; zone: DropZone | null; nest?: "in" | "out" | null };
-  const [drag, setDrag] = useState<Drag>({ id: "", target: null, zone: null });
   const [adding, setAdding] = useState<string | null>(null);
   const quickEdit = useQuickEdit();
   const clearFocus = useCallback(() => setFocusId(null), []);
@@ -104,8 +103,8 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
 
   /* ------------------------------ dragging ---------------------------- */
 
-  function dropOn(target: ListItem, zone: DropZone, nest: "in" | "out" | null | undefined) {
-    const d = all.find((i) => i.id === drag.id);
+  function dropOn(id: string, target: ListItem, zone: DropZone, nest: Nest) {
+    const d = all.find((i) => i.id === id);
     if (!d || d.id === target.id) return;
     const hasKids = all.some((i) => i.parentId === d.id);
     if (nest === "in" && !hasKids && !target.parentId) {
@@ -134,57 +133,30 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
     actions.move([{ id: d.id, sectionId: t.sectionId, parentId: t.parentId, position: between(before?.position, after?.position) }]);
   }
 
-  function dropAtEnd(sectionId: string | null) {
-    const d = all.find((i) => i.id === drag.id);
+  function dropAtEnd(id: string, sectionId: string | null) {
+    const d = all.find((i) => i.id === id);
     if (!d) return;
     const tops = all.filter((i) => i.id !== d.id && !i.parentId && i.sectionId === sectionId).sort(byPos);
     actions.move([{ id: d.id, sectionId, parentId: null, position: (tops.at(-1)?.position ?? 0) + 1 }]);
   }
 
-  const dndFor = (it: ListItem): RowDnd => ({
-    dragging: drag.id === it.id,
-    zone: drag.target === it.id ? drag.zone : null,
-    nest: drag.target === it.id ? drag.nest : null,
-    onDragStart: (e: DragEvent) => {
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", it.title);
-      setDrag({ id: it.id, target: null, zone: null });
+  const { drag, start } = useRowDrag(
+    (id, over) => {
+      const target = all.find((i) => i.id === over);
+      return { nestIn: !!target && !target.parentId && !all.some((i) => i.parentId === id), nestOut: !!target?.parentId };
     },
-    onDragEnd: () => setDrag({ id: "", target: null, zone: null }),
-    onDragOver: (e: DragEvent) => {
-      if (!drag.id || drag.id === it.id) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const zone = zoneOf(e);
-      // Horizontal position decides nesting: right of the tick box under a
-      // top-level item nests; left edge under a subtask lifts it out.
-      const left = e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left;
-      const dragged = all.find((i) => i.id === drag.id);
-      const canNest = !!dragged && !it.parentId && !all.some((i) => i.parentId === dragged.id);
-      const nest = zone === "after" && canNest && left > 64 ? "in" : zone === "after" && it.parentId && left < 28 ? "out" : null;
-      if (drag.target !== it.id || drag.zone !== zone || drag.nest !== nest) setDrag({ ...drag, target: it.id, zone, nest });
+    (id, to) => {
+      if ("section" in to) return dropAtEnd(id, to.section);
+      const target = all.find((i) => i.id === to.row);
+      if (target) dropOn(id, target, to.zone, to.nest);
     },
-    onDragLeave: () => drag.target === it.id && setDrag({ ...drag, target: null, zone: null }),
-    onDrop: (e: DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (drag.zone) dropOn(it, drag.zone, drag.nest);
-      setDrag({ id: "", target: null, zone: null });
-    },
-  });
-
-  const sectionDrop = (sectionId: string | null) => ({
-    onDragOver: (e: DragEvent) => {
-      if (!drag.id) return;
-      e.preventDefault();
-      if (drag.target !== `s:${sectionId}`) setDrag({ ...drag, target: `s:${sectionId}`, zone: null });
-    },
-    onDrop: (e: DragEvent) => {
-      e.preventDefault();
-      dropAtEnd(sectionId);
-      setDrag({ id: "", target: null, zone: null });
-    },
-  });
+  );
+  const over = drag?.target;
+  const dndFor = (it: ListItem): RowDnd => {
+    const here = over && "row" in over && over.row === it.id ? over : null;
+    return { dragging: drag?.id === it.id, zone: here?.zone ?? null, nest: here?.nest ?? null, onGrip: (e) => start(it.id, e) };
+  };
+  const overSection = (id: string | null) => !!over && "section" in over && over.section === id;
 
   /* ------------------------------- render ----------------------------- */
 
@@ -293,13 +265,13 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
       <div className="ls-page">
         <ListTitle list={list} />
 
-        <div className={`ls-group${drag.target === "s:null" ? " is-drop" : ""}`} {...sectionDrop(null)}>
+        <div className={`ls-group${overSection(null) ? " is-drop" : ""}`} data-section="">
           <ul className="ls-items">{renderGroup(null)}</ul>
           <QuickAdd
             listId={list.id}
             today={today}
             nestTarget={ordered(items, null).at(-1)?.item ?? null}
-            placeholder={sections.length ? "Add item" : "Add item: try “Milk tomorrow #shop !!”"}
+            placeholder={sections.length ? "Add item, / for a section" : "Add item: try “Milk tomorrow #shop !!”"}
           />
         </div>
 
@@ -310,8 +282,7 @@ export function SimpleListPage({ list, crumbs }: { list: SimpleList; crumbs: str
             count={items.filter((x) => x.sectionId === s.id && !x.parentId && !x.done).length}
             first={i === 0}
             last={i === sections.length - 1}
-            dropping={drag.target === `s:${s.id}`}
-            drop={sectionDrop(s.id)}
+            dropping={overSection(s.id)}
             onMove={(dir) => {
               const other = sections[i + dir];
               if (!other) return;
@@ -366,7 +337,6 @@ function SectionBlock({
   first,
   last,
   dropping,
-  drop,
   onMove,
   actions,
   onAdd,
@@ -377,7 +347,6 @@ function SectionBlock({
   first: boolean;
   last: boolean;
   dropping: boolean;
-  drop: { onDragOver: (e: DragEvent) => void; onDrop: (e: DragEvent) => void };
   onMove: (dir: -1 | 1) => void;
   actions: ReturnType<typeof useSectionActions>;
   onAdd: () => void;
@@ -412,7 +381,7 @@ function SectionBlock({
   ];
 
   return (
-    <section className={`ls-section${dropping ? " is-drop" : ""}`} {...drop}>
+    <section className={`ls-section${dropping ? " is-drop" : ""}`} data-section={section.id}>
       <header className="ls-section__head">
         <button
           type="button"

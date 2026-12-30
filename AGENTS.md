@@ -84,7 +84,7 @@ its last commit if you need to look something up.
   `data-phone` on `<html>`; components read `usePhone()` (`hexium`).
   `phone.css` holds the phone tokens (body 17px, page title 34px, controls
   44px; Dynamic Type through `-apple-system-body`) and the floors: running
-  text 15px, labels 12px, fields 16px (iOS zooms below that), tap targets
+  text 15px (aim for 16), labels 13px, fields 16px (iOS zooms below that), tap targets
   44pt. A control drawn smaller gets an invisible `::before` hit area that
   reaches 44pt. Exempt: Calendar week/day grids, advanced-list cells, the
   Canvas editor, Notes editor internals, the advanced Flows editor, links in
@@ -118,7 +118,10 @@ its last commit if you need to look something up.
     back (Hexium's `attachSwipeBack`); anything that uses horizontal swipes or
     pinches itself sets `data-own-swipe` / `data-own-pinch` (the Canvas
     stage does). The router keeps a history index for `canGoBack`.
-  - **Checking.** `npm run phone:seed` fills a test account, `npm run
+  - **Tabs and filters.** A `Segmented` with four or more options, or with
+    counts, takes `fold="always"`: a dropdown on phones.
+  - **Checking.** Needs a server with `WEB_DIST` set (restart it after each web
+    build). `npm run phone:seed` fills a test account, `npm run
     phone:audit` (`--large-text`, `--desktop`) screenshots every app at
     393×852 and lists overflow, small text, fields and targets, and
     hover-only controls. Never point either at real data.
@@ -132,6 +135,16 @@ its last commit if you need to look something up.
   `navigator.clipboard`.
 - **Uploads are same-origin.** `/api/files/:id` sends a sandbox CSP and
   `nosniff`, and serves only images, video and PDF inline. Keep it that way.
+- **Choosing a picture is the same everywhere.** Call `pickImage()` /
+  `pickImages()` from `@cortex/core`: upload, link (a page link takes the
+  page's picture) or search, always ending as a `cortex-file:` ref. Never add
+  a bare file input for a picture. The dialog is a lazy chunk
+  (`packages/core/src/images`, shown by `apps/web/src/ImagePicking.tsx`).
+  `/api/images` (`apps/server/src/images.ts`) searches Openverse and
+  Wikimedia Commons through `ctx.outbound`; a result is kept by id, never by
+  an address from the client. `OPENVERSE_API_BASE` / `WIKIMEDIA_API_BASE` for
+  fakes; keep the licence credits. Don't put `max-height` on the results grid
+  itself: Firefox squeezes its rows and tiles overlap.
 - **Public hosting is the threat model.** Cortex runs on the open internet
   behind a Cloudflare Tunnel (docs/self-hosting.md), with a shared demo
   login. `apps/server/src/security.ts` holds the request-wide rules:
@@ -273,7 +286,9 @@ its last commit if you need to look something up.
   `IntegrationError`). Imports and syncs write watches only through
   `server/history.ts` `planWatches` / `applyPlan`, which skip events
   already logged. Seerr: `seerrOnWatchlisted` requests a title when it is
-  added (skips requested/available) plus a request button. Jellyfin: job
+  added (skips requested/available) plus a request button, and one per season
+  (`seerrSeasons`; the body's `seasons` is refused when malformed, never read
+  as "all"). Jellyfin: job
   `watchlist.jellyfin-sync` inside `ctx.asUser`, per-person cursor. Plex:
   sign-in by PIN, no stored token, so manual import only; a scan is an
   in-memory task the page polls (never one long request: the tunnel cuts
@@ -293,6 +308,9 @@ its last commit if you need to look something up.
   palette in `UserSettings.modules.books.spinePalette`, `web/palettes.ts`,
   validated; "cover" samples covers in the browser and caches them in
   `cortex.books.coverColours`).
+  Collections (`books_collections`, `books_collection_books`,
+  `web/collections.tsx`) hold their own snapshot of each book, so a book
+  needn't be in the library to be in one.
 - **Recipes** (`modules/recipes`): queryable fields (title, favourite,
   cook_count, last_cooked) are columns, and the card is one JSON `data`
   column validated by zod in `server/index.ts`. The whole cookbook loads at
@@ -300,8 +318,7 @@ its last commit if you need to look something up.
   `parseIngredient` / `formatQty` (scaling) and `schedule()`, the timeline:
   a step starts when the cook is free and its `after` step is done, and a
   `handsOff` step frees the cook as soon as it starts. The hero is a
-  `cortex-file:` photo (uploads keep 3200px for sharp banners; `POST
-  /photo` takes an image or page link) or empty (one generic placeholder; old `art:` values
+  `cortex-file:` photo (`pickImage` at 3200px for sharp banners) or empty (one generic placeholder; old `art:` values
   mean the same). Photos are cropped only by CSS, centred on `heroFocus`.
   Link import (`server/import.ts`) reads schema.org JSON-LD only, through
   `ctx.outbound`, and saves the photo with `ctx.files.save`. It returns a
@@ -398,7 +415,11 @@ its last commit if you need to look something up.
   (`components/database/ColumnMenu.tsx`), portalled to `<body>` so the
   table can't clip it; hidden columns are per view (`hiddenPropIds`).
   Quick-add words also apply when editing a title (`useQuickEdit`);
-  dragging an item right of the tick box nests it. Multi-select (`simple/selection.tsx`): Ctrl/⌘ and Shift clicks, a long
+  dragging an item right of the tick box nests it. Rows drag by their grip
+  with pointer events (`simple/rowDrag.ts`), so touch works; never make a row
+  `draggable`, because its title input then can't place a caret or select
+  text. "/" in the add field offers the list's sections (`sectionHint`,
+  `quickAdd`'s `sections` option). Multi-select (`simple/selection.tsx`): Ctrl/⌘ and Shift clicks, a long
   press, or the top bar's Select button; the bar sends one `POST
   /lists/items/bulk` (`service.bulkItems`, one transaction). Lists offers the
   `lists.addItems` action (`web/actions.ts`): it asks which simple list,
@@ -408,10 +429,10 @@ its last commit if you need to look something up.
   Floating menus go through `components/Popover.tsx`; inputs that handle
   their own Escape set `data-own-escape`. Table keyboard: Tab/Enter move
   between cells and past the end add a row (an untouched keyboard row is
-  removed on leave); empty cells sort last. Image cells and gallery covers
-  use `ImagePicker` (upload, link, search via `/lists/images`, Openverse
-  through `ctx.outbound`, `OPENVERSE_API_BASE` for a fake; keep the
-  licence credit).
+  removed on leave); empty cells sort last. "New row" goes through
+  `useAddRow` (`components/database/AddRow.tsx`): on phones it opens a sheet
+  with every field, since the new row would sit behind the keyboard. Image cells and gallery covers
+  show core's image chooser in a popover (`ImagePicker`).
 - **Calendar** (`modules/calendar`): `calendar_calendars` (local, or
   `subscription` with a URL) and `calendar_events`. Times are wall
   strings (`YYYY-MM-DD` all-day, else `YYYY-MM-DDTHH:MM`) plus `tz`:
@@ -433,6 +454,9 @@ its last commit if you need to look something up.
   name (no match stays in the title). Events are solid in the calendar's
   colour with contrast-picked text. Finance's expected payments are an
   agenda source ("Payments").
+  In the week and day grids a finger scrolls, a tap adds or opens, and
+  holding still (`HOLD_MS`) picks up an event or starts one to drag out; the
+  grid stays `touch-action: pan-y`.
   Phones open on `PhoneMonth` (`web/grids.tsx`): a compact grid with a
   dot per thing, the address's date listed underneath (tapping a day sets
   it), sideways swipes for months (`data-own-swipe`); agenda rows stack
@@ -484,6 +508,14 @@ its last commit if you need to look something up.
   (https, `tiktokcdn` hosts only); older TikToks update on "Read the link
   again". `server/html.ts` parses, extracts the article and serialises an allowlist.
   Saved pages render only through `web/sanitize.ts` (DOMParser allowlist).
+  The inbox is `status` "inbox": out of All bookmarks until sorted, still in
+  search and in any collection it has. `/inbox/import` saves up to 1000 links
+  unread (`read_state` "waiting"); `server/reader.ts` reads them three at a
+  time inside `ctx.publicOnly`, resumed at boot and by the `copies` job.
+  Links already saved are left alone. `shared/links.ts` finds links in text
+  and exports (browser HTML, CSV, JSON) in the browser; TikTok's JSON gives
+  only the favourites. `web/inbox.tsx` is the one-by-one page (keys: 1-9, /,
+  T, R, Enter, S, L, Del, left arrow).
   Local copies: the DB is the queue (`copy_status`, `server/copies.ts`), one
   per person inside `ctx.asUser`, two videos server-wide, resumed at boot.
   yt-dlp (`server/ytdlp.ts`): `execFile`, no shell, fixed args,
@@ -597,7 +629,10 @@ its last commit if you need to look something up.
   failed send keeps the library row and says so. Removing trashes the row
   and deletes the artist in Lidarr with `deleteFiles=false`: Cortex never
   deletes music files. Album "Request" monitors and searches a Lidarr album
-  matched by title, or adds the artist with just that release group.
+  matched by title, or adds the artist with just that release group. Lidarr can't fetch one track,
+  so a song's button (`web/song.tsx`, `requestSong`) asks for its single
+  (`findSingle`, never an album of the same name); with none, or when the
+  metadata profile leaves singles out, it offers the album and asks first.
   Titles match through `findTitle` (`shared/types.ts`), never by a shared
   beginning: a wrong match downloads the wrong record. `normName` is saved as
   `name_key`, so changing it needs a migration like `0002_name_keys`.
@@ -609,15 +644,19 @@ its last commit if you need to look something up.
   its lists, pages and board in one JSON `data` column, zod-validated whole;
   a PATCH merges, then validates) and `projects_categories` (a `--sel-*`
   colour). Deleting a category keeps its projects, uncategorised, and trashes
-  both so Undo restores the links. A project's to-do and shopping lists are
-  Lists simple lists, its pages Notes pages and its board a Canvas board:
+  both so Undo restores the links. A project's lists
+  (`listIds`, any number, simple or advanced) are Lists', its pages Notes pages and its board a Canvas board:
   Projects stores only their ids and makes, deletes and shows them through
   `lists.create`/`lists.remove`, `notes.createPage`/`notes.removePage`,
   `canvas.create`/`canvas.remove`, the `lists.list`, `canvas.thumb` and
   `bookmarks.card` embeds and the `notes.pages`, `canvas.boards` and
-  `bookmarks.items` shares. It never imports those apps. It shares
-  `projects.groups`; Lists, Notes and Canvas read it with core's
-  `useProjectGroups` (`linked.tsx`) to draw a Projects section in their
+  `bookmarks.items` shares. It never imports those apps. A list is in one project at
+  most: `POST /place-list` moves it (the `projects.placeList` action, used by
+  Lists' sidebar drags and "Move to…"). `readData` folds the older
+  `todoListId` / `shoppingListId` fields into `listIds`. It shares
+  `projects.groups`; Notes and Canvas read it with core's
+  `useProjectGroups` (`linked.tsx`), and Lists with its own folding
+  `ProjectTree`, to draw a Projects section in their
   sidebars and leave those items out of the main tree, so without Projects
   everything is where it was. References: links, pictures (uploads or https)
   and videos (YouTube thumbnails from i.ytimg.com), plus attached bookmarks;
@@ -683,7 +722,11 @@ its last commit if you need to look something up.
   redirects to the name-based path. The palette (`apps/web/src/search/`)
   is a lazy chunk preloaded 4 s after start; keys typed before it focuses
   are buffered into it, and Enter waits for the current words' results.
-  With an empty box it shows Recent: pages opened on this device
+  A second question, `GET /api/search/catalogue`, asks modules'
+  `searchCatalogue` (TMDB, Deezer, Open Library) for things not saved yet;
+  its rows go under "More in …", after the person's own, so nothing on screen
+  moves. Settings → Apps turns it off (`UserSettings.searchCatalogues`),
+  because it sends the typed words to those sites. With an empty box it shows Recent: pages opened on this device
   (`recent.ts`; PageFrame records any page whose last crumb is a title).
 - **Shares**: `CortexModule.shares` (`ShareDef { id, useValue }`) +
   `useShared(id)`: read-only data one app lets others see, undefined while
@@ -799,6 +842,26 @@ its last commit if you need to look something up.
 - **Backup.** Every module with data declares `CortexModule.backup`
   (`useBackup`, `fromV0`, `describe`). The shell's Settings → Backup builds
   one v2 file across modules and imports v0/v2 files.
+- **Saved backups** (`apps/server/src/backups.ts`, Settings → Backup): copies
+  of one person's rows from every table with a `user_id`, on a schedule or by
+  hand, in `DATA_DIR/backups`. A new table is included by itself; one that
+  holds a secret, a queue or a log goes in `EXCLUDED` (a test checks for
+  secret-looking columns). Files are signed for this server and person,
+  because restored rows skip the modules' checks.
+- **Hide from AI** (`apps/server/src/private.ts`): `runOperation` refuses
+  hidden ids and cuts them out of every answer, so API operations get it for
+  free. A module with things inside things declares `hiddenWith`. An operation
+  that deletes a group must check `call.hidden` first. On the web:
+  `useHideFromAi(app, id)`.
+- **App pages**: `CortexModule.places` lists an app's own pages as plain
+  data. `useApps()` and `findPlaces()` give them to search ("Go to") and to
+  links in notes, so a new page goes there too.
+- **Log an issue** (`apps/web/src/LogIssue.tsx`, admins only: the rail's flag,
+  or the app drawer on phones) files on one of the admin's own simple lists
+  through `lists.logIssue`: a section per app, a Fix or Idea label, and the
+  page's name and address. The list is `UserSettings.modules.lists.issueList`.
+- **Exports**: `downloadFile` and `fileName` from core; `lists.markdown` and
+  `notes.markdown` give one thing as Markdown to another app.
 - **npm.** Install with `npm install --cache /tmp/cortex-npm-cache`. Pin exact
   versions that are at least two weeks old (`--before=<date>`).
 
@@ -868,7 +931,9 @@ its last commit if you need to look something up.
 - **Editor menus.** `editor/suggestMenu.ts` builds the `/` and `[[` rows
   once per update; hover only toggles a class and one `mousedown` handler
   picks by `data-index`. Never re-render rows on `mouseenter` (it made rows
-  unclickable). `[[` → New page creates a child of the current page.
+  unclickable). `menuBox.ts` places the menu inside the visual viewport,
+  so it never opens behind the on-screen keyboard; don't measure against
+  `window.innerHeight`, which iOS leaves unchanged. `[[` → New page creates a child of the current page.
 - **Blocks.** `editor/blocks.ts` (`BLOCKS`, `turnInto`, `insertBlock`) is
   shared by the `/` menu, the block handle, the toolbar's Insert and the
   bubble; a block hides when its node isn't in the schema, and `insertBlock`

@@ -1,5 +1,7 @@
+import { useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
+import { AiOff } from "./private";
 import { useRouter } from "./router";
 import type { AiStatus } from "./shared";
 
@@ -10,7 +12,9 @@ import type { AiStatus } from "./shared";
  */
 
 export function useAiStatus() {
-  return useQuery({ queryKey: ["ai", "status"], queryFn: () => api<AiStatus>("/ai/status"), staleTime: 60_000 });
+  const off = useContext(AiOff);
+  const q = useQuery({ queryKey: ["ai", "status"], queryFn: () => api<AiStatus>("/ai/status"), staleTime: 60_000 });
+  return off && q.data ? { ...q, data: { ...q.data, available: false } } : q;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { pageMarkdown } from "./lib/exportPage";
 import { useCallback, useContext, useMemo } from "react";
 import { useRouter, type ActionDef, type AppendToPageInput, type AppendToPageResult, type ShareDef } from "@cortex/core";
 import { StoreContext } from "./context";
@@ -91,7 +92,20 @@ function usePages(): PageSummary[] | undefined {
   return useMemo(() => (pages ? Object.values(pages).map((p) => ({ id: p.id, title: p.title || "Untitled", icon: p.icon ?? "", topLevel: !p.parentId })) : undefined), [pages]);
 }
 
+/** `notes.markdown`: a page as Markdown (Projects' export). Empty when it's gone. */
+function useMarkdown() {
+  const store = useContext(StoreContext);
+  return useCallback(
+    async (input: { id: string; level?: number }): Promise<string> => {
+      const page = store?.pages[input.id];
+      return page ? pageMarkdown(page, input.level) : "";
+    },
+    [store],
+  );
+}
+
 export const NOTES_ACTIONS: ActionDef[] = [
+  { id: "notes.markdown", useRun: useMarkdown },
   { id: "notes.createPage", useRun: useCreatePage },
   { id: "notes.removePage", useRun: useRemovePage },
   { id: "notes.appendToPage", useRun: useAppendToPage },

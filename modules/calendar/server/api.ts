@@ -129,6 +129,10 @@ export const calendarApi: ApiOperation[] = [
     input: z.object({ id: ID }),
     async run(i, call) {
       const c = await mustLocal(call, i.id);
+      if (call.hidden.size) {
+        const rows = (await call.ctx.db.selectFrom(T.events).select("id").where("user_id", "=", call.userId).where("calendar_id", "=", i.id).execute()) as { id: string }[];
+        if (rows.some((r) => call.hidden.has(r.id))) throw new ApiError("forbidden", "This calendar holds something hidden from AI, so only its owner can delete it");
+      }
       await guard(() => svc(call).deleteCalendar(i.id));
       return { deleted: true, name: c.name };
     },

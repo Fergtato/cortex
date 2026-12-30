@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@cortex/core";
-import type { BookDetails, BookStatus, BookSummary, LibraryBook } from "../shared/types";
+import type { BookCollection, BookDetails, BookStatus, BookSummary, LibraryBook } from "../shared/types";
 
 /* Books data: TanStack queries under ["books", …]. */
 
@@ -21,6 +21,28 @@ export function useLibrary() {
 export function useLibraryMap(): Map<string, LibraryBook> {
   const q = useLibrary();
   return useMemo(() => new Map((q.data ?? []).map((b) => [b.key, b])), [q.data]);
+}
+
+export function useCollections() {
+  return useQuery({ queryKey: [...KEY, "collections"], queryFn: () => api<{ collections: BookCollection[] }>(`${B}/collections`).then((r) => r.collections) });
+}
+
+export function useCollectionActions() {
+  const qc = useQueryClient();
+  const run = async <T,>(p: Promise<T>) => {
+    try {
+      return await p;
+    } finally {
+      await qc.invalidateQueries({ queryKey: [...KEY, "collections"] });
+    }
+  };
+  return {
+    create: (name: string) => run(api<BookCollection>(`${B}/collections`, { method: "POST", json: { name } })),
+    update: (id: string, patch: { name?: string; description?: string }) => run(api(`${B}/collections/${id}`, { method: "PATCH", json: patch })),
+    remove: (id: string) => run(api(`${B}/collections/${id}`, { method: "DELETE" })),
+    add: (id: string, key: string) => run(api(`${B}/collections/${id}/books/${key}`, { method: "PUT" })),
+    take: (id: string, key: string) => run(api(`${B}/collections/${id}/books/${key}`, { method: "DELETE" })),
+  };
 }
 
 export function useSearch(q: string) {

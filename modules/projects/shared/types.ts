@@ -1,7 +1,7 @@
 /*
  * Projects: shared shapes for the server and the web. A project keeps its
  * queryable fields as columns and the rest in one JSON `data` column. Its
- * to-do and shopping lists, pages and board belong to Lists, Notes and
+ * lists, pages and board belong to Lists, Notes and
  * Canvas; a project only holds their ids.
  */
 
@@ -40,9 +40,8 @@ export interface ProjectData {
   /** `cortex-file:` ref or an https picture link; empty for none. */
   hero: string;
   tags: string[];
-  /** Lists list ids (simple lists); empty until started. */
-  todoListId: string;
-  shoppingListId: string;
+  /** Lists list ids, in the order shown. */
+  listIds: string[];
   /** Canvas board id; empty for none. */
   boardId: string;
   /** Notes page ids, in the order shown. */
@@ -75,7 +74,7 @@ export interface ProjectsState {
   categories: Category[];
 }
 
-export const blankProject = (): ProjectData => ({ description: "", hero: "", tags: [], todoListId: "", shoppingListId: "", boardId: "", pageIds: [], refs: [] });
+export const blankProject = (): ProjectData => ({ description: "", hero: "", tags: [], listIds: [], boardId: "", pageIds: [], refs: [] });
 
 /** What other apps' sidebars see through the `projects.groups` share. */
 export interface ProjectGroup {
@@ -85,8 +84,12 @@ export interface ProjectGroup {
   listIds: string[];
   pageIds: string[];
   boardIds: string[];
-  todoListId: string;
-  shoppingListId: string;
+}
+
+/** Project data as stored. Projects once had exactly a to-do and a shopping list, each in its own field. */
+export function readData(stored: Partial<ProjectData> & { todoListId?: string; shoppingListId?: string }): ProjectData {
+  const { todoListId, shoppingListId, ...rest } = stored;
+  return { ...blankProject(), ...rest, listIds: rest.listIds ?? [todoListId, shoppingListId].filter((x): x is string => !!x) };
 }
 
 /** A YouTube watch/short/embed link's video id, for a thumbnail. */

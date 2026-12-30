@@ -17,9 +17,6 @@ export interface ProjectGroup {
   listIds: string[];
   pageIds: string[];
   boardIds: string[];
-  /** The project's to-do and shopping lists ("" when none). */
-  todoListId: string;
-  shoppingListId: string;
 }
 
 export type ProjectField = "listIds" | "pageIds" | "boardIds";

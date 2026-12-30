@@ -1033,7 +1033,9 @@ const STATUS_LABEL: Record<string, string> = { watchlist: "Watchlist", watching:
 async function search(ctx: ServerContext, userId: string, q: string, limit: number): Promise<SearchHit[]> {
   const rows = (await forUser(ctx.db, userId).selectFrom(T.entries).select(["media_type", "tmdb_id", "title", "status", "release_date"]).where(textMatch("title", q)).limit(limit).execute()) as any[];
   const ql = q.toLowerCase();
-  return rows.map((r) => ({
+  const lists = (await forUser(ctx.db, userId).selectFrom(T.lists).select(["id", "name"]).where(textMatch("name", q)).limit(3).execute()) as any[];
+  const own: SearchHit[] = lists.map((l) => ({ source: "watchlist", id: `list:${l.id}`, title: l.name, snippet: "List", href: `/watchlist/lists/${l.id}`, icon: "list", score: 2 }));
+  const titles: SearchHit[] = rows.map((r) => ({
     source: "watchlist",
     id: `${r.media_type}:${num(r.tmdb_id)}`,
     title: r.title,
@@ -1042,6 +1044,19 @@ async function search(ctx: ServerContext, userId: string, q: string, limit: numb
     icon: r.media_type === "tv" ? "tv" : "film",
     score: String(r.title).toLowerCase().startsWith(ql) ? 3 : 2,
   }));
+  return [...own, ...titles].slice(0, limit);
+}
+
+/** Global search beyond the library: films and shows on TMDB. */
+async function searchCatalogue(ctx: ServerContext, userId: string, q: string, limit: number): Promise<SearchHit[]> {
+  const found = toPaged(await tmdb<any>(ctx, "/search/multi", { query: q, page: 1, include_adult: "false" }, TTL.search)).results;
+  const ids = found.map((m) => m.id);
+  const rows = ids.length ? ((await forUser(ctx.db, userId).selectFrom(T.entries).select(["media_type", "tmdb_id"]).where("tmdb_id", "in", ids).execute()) as any[]) : [];
+  const have = new Set(rows.map((r) => `${r.media_type}:${num(r.tmdb_id)}`));
+  return found
+    .filter((m) => !have.has(`${m.mediaType}:${m.id}`))
+    .slice(0, limit)
+    .map((m) => ({ source: "watchlist", id: `${m.mediaType}:${m.id}`, title: m.title, snippet: [m.mediaType === "tv" ? "Show" : "Film", String(m.releaseDate ?? "").slice(0, 4)].filter(Boolean).join(" · "), href: `/watchlist/${m.mediaType}/${m.id}`, icon: m.mediaType === "tv" ? "tv" : "film" }));
 }
 
 export const watchlistServer: CortexServerModule = {
@@ -1051,6 +1066,7 @@ export const watchlistServer: CortexServerModule = {
   routes,
   agenda,
   search,
+  searchCatalogue,
   triggers: watchlistTriggers,
   jobs: [
     jellyfinJob(historyDeps),

@@ -137,6 +137,16 @@ const connections: ConnectionDef[] = [
 
 export const watchlistModule: CortexModule = {
   id: "watchlist",
+  places: [
+    { to: "/watchlist/movies", label: "Movies" },
+    { to: "/watchlist/tv", label: "TV shows" },
+    { to: "/watchlist/anime", label: "Anime" },
+    { to: "/watchlist/discover", label: "Discover" },
+    { to: "/watchlist/stats", label: "Stats" },
+    { to: "/watchlist/queue", label: "Up next" },
+    { to: "/watchlist/library", label: "Library" },
+    { to: "/watchlist/lists", label: "Lists" },
+  ],
   name: "Watchlist",
   icon: "film",
   Sidebar: withSuspense<ModuleViewProps>(LazySidebar, <aside className="cx-side" />),

@@ -187,7 +187,7 @@ export const BLOCKS: BlockDef[] = [
 
   // ---- pages
   { id: "subpage", title: "Page", hint: "New page inside this one", icon: "page-plus", group: "Pages", keywords: "page subpage child new", run: (_e, h) => h.insertSubpage() },
-  { id: "link", title: "Link to page", hint: "Link to a page or anything", icon: "link", group: "Pages", keywords: "link mention page reference", kbd: "[[", run: (_e, h) => h.insertPageLink() },
+  { id: "link", title: "Link to a page or app", hint: "A page, project, artist, bookmark…", icon: "link", group: "Pages", keywords: "link mention page reference app bookmark outfit artist project item", kbd: "[[", run: (_e, h) => h.insertPageLink() },
   { id: "list", title: "List", hint: "Embed one of your lists", icon: "list", group: "Pages", keywords: "list table database db embed tasks", run: (_e, h) => h.insertDatabase() },
 
   // ---- AI

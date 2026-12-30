@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, pickImage, useRouter } from "@cortex/core";
+import { pickImage, useRouter } from "@cortex/core";
 import { Button, Icon, Input, Modal as UiModal } from "hexium";
 import { formatMinutes, searchText, totalMinutes, type Recipe } from "../shared/types";
 import { dishWords, hasPhoto, Hero } from "./hero";
@@ -162,37 +162,13 @@ export function TagInput({ value, onChange }: { value: string[]; onChange: (tags
   );
 }
 
-/** Upload, replace or remove the photo, and choose which part shows when it's cropped. */
+/** Add, replace or remove the photo, and choose which part shows when it's cropped. */
 export function HeroPicker({ value, focus, onChange }: { value: string; focus: number; onChange: (patch: { hero?: string; heroFocus?: number }) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [link, setLink] = useState("");
   const photo = hasPhoto(value);
-  const upload = async () => {
-    setBusy(true);
-    setNote("");
+  const choose = async () => {
     // Banners run the full page width, so keep enough pixels for a sharp crop on a 2x screen.
     const ref = await pickImage({ maxDim: HERO_MAX_DIM });
-    setBusy(false);
     if (ref) onChange({ hero: ref, heroFocus: 50 });
-    else setNote("Upload cancelled or failed.");
-  };
-  const fromLink = async () => {
-    const url = link.trim();
-    if (!url) return;
-    setBusy(true);
-    setNote("");
-    try {
-      const r = await api<{ hero: string }>("/recipes/photo", { method: "POST", json: { url: /^https?:\/\//i.test(url) ? url : `https://${url}` } });
-      onChange({ hero: r.hero, heroFocus: 50 });
-      setLink("");
-      setLinkOpen(false);
-    } catch (e) {
-      setNote(e instanceof Error ? e.message : "Couldn't get that picture.");
-    } finally {
-      setBusy(false);
-    }
   };
   return (
     <div className="rc-heropick">
@@ -214,11 +190,8 @@ export function HeroPicker({ value, focus, onChange }: { value: string; focus: n
         </label>
       )}
       <div className="rc-heropick__actions">
-        <Button size="sm" variant="secondary" icon="image" disabled={busy} onClick={upload}>
-          {busy && !linkOpen ? "Uploading…" : photo ? "Replace photo" : "Upload photo"}
-        </Button>
-        <Button size="sm" variant="ghost" icon="link" disabled={busy} onClick={() => setLinkOpen((o) => !o)} aria-expanded={linkOpen}>
-          From link
+        <Button size="sm" variant="secondary" icon="image" onClick={() => void choose()}>
+          {photo ? "Replace photo" : "Add photo"}
         </Button>
         {(photo || value) && (
           <Button size="sm" variant="ghost" onClick={() => onChange({ hero: "", heroFocus: 50 })}>
@@ -226,29 +199,7 @@ export function HeroPicker({ value, focus, onChange }: { value: string; focus: n
           </Button>
         )}
       </div>
-      {linkOpen && (
-        // Not a <form>: the recipe editor already is one, and forms can't nest.
-        <div className="rc-heropick__link">
-          <Input
-            autoFocus
-            icon="link"
-            placeholder="Image or page address"
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void fromLink();
-              }
-            }}
-            aria-label="Image or page address"
-          />
-          <Button size="sm" variant="secondary" disabled={busy || !link.trim()} onClick={() => void fromLink()}>
-            {busy ? "Fetching…" : "Use picture"}
-          </Button>
-        </div>
-      )}
-      <p className="rc-hint">{note || "Any shape works. A page link uses that page's main picture. The picture is cropped to fit each place it appears."}</p>
+      <p className="rc-hint">Any shape works. The picture is cropped to fit each place it appears.</p>
     </div>
   );
 }
