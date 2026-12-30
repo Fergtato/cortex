@@ -439,6 +439,9 @@ its last commit if you need to look something up.
   name (no match stays in the title). Events are solid in the calendar's
   colour with contrast-picked text. Finance's expected payments are an
   agenda source ("Payments").
+  In the week and day grids a finger scrolls, a tap adds or opens, and
+  holding still (`HOLD_MS`) picks up an event or starts one to drag out; the
+  grid stays `touch-action: pan-y`.
   Phones open on `PhoneMonth` (`web/grids.tsx`): a compact grid with a
   dot per thing, the address's date listed underneath (tapping a day sets
   it), sideways swipes for months (`data-own-swipe`); agenda rows stack
@@ -874,7 +877,9 @@ its last commit if you need to look something up.
 - **Editor menus.** `editor/suggestMenu.ts` builds the `/` and `[[` rows
   once per update; hover only toggles a class and one `mousedown` handler
   picks by `data-index`. Never re-render rows on `mouseenter` (it made rows
-  unclickable). `[[` → New page creates a child of the current page.
+  unclickable). `menuBox.ts` places the menu inside the visual viewport,
+  so it never opens behind the on-screen keyboard; don't measure against
+  `window.innerHeight`, which iOS leaves unchanged. `[[` → New page creates a child of the current page.
 - **Blocks.** `editor/blocks.ts` (`BLOCKS`, `turnInto`, `insertBlock`) is
   shared by the `/` menu, the block handle, the toolbar's Insert and the
   bubble; a block hides when its node isn't in the schema, and `insertBlock`

@@ -630,3 +630,11 @@ body.nx-resizing, body.nx-resizing * { cursor: ew-resize !important; user-select
   .nx-page-head .nx-page-head__actions { opacity: 1; }
   .nx-columns > .nx-columns__bar { opacity: 1; pointer-events: auto; }
 }
+
+/* Phones: the / and @ menus span the screen, with rows a finger can hit. */
+@media (max-width: 639px) {
+  .nx-menu { width: calc(100vw - 16px); }
+  .nx-menu__item { min-height: 44px; font-size: 16px; }
+  .nx-menu__hint { font-size: 13px; }
+  .nx-menu__kbd { display: none; }
+}
