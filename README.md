@@ -133,7 +133,7 @@ and **AI features**, which appear once someone connects a provider.
       <img src="docs/images/projects.webp" alt="Projects as a board by stage: idea, planning, development and deployed, with categories and deadlines">
       <h4>Projects</h4>
       Ideas through to done, as cards or a board by stage. Each project
-      gathers its own to-do and shopping lists, pages, board, references
+      gathers its own lists, pages, board, references
       and bookmarks.
     </td>
     <td width="50%" valign="top">

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, useOnRestored, useRouter } from "@cortex/core";
+import { api, useOnRestored, useRouter, type PlaceListInput } from "@cortex/core";
 import { dateLocale } from "hexium";
 import { STAGES, type Category, type Project, type ProjectData, type ProjectsState, type Stage } from "../shared/types";
 
@@ -57,7 +57,28 @@ export function useProjectActions() {
     }
   };
 
+  const placeList = async (input: PlaceListInput) => {
+    // Straight away, so a dragged row stays where it was dropped.
+    patchCache((s) => ({
+      ...s,
+      projects: s.projects.map((p) => {
+        if (p.id !== input.projectId && !p.listIds.includes(input.listId)) return p;
+        const listIds = p.listIds.filter((x) => x !== input.listId);
+        if (p.id === input.projectId) listIds.splice(input.index ?? listIds.length, 0, input.listId);
+        return { ...p, listIds };
+      }),
+    }));
+    try {
+      const r = await api<{ projects: Project[] }>(`${P}/place-list`, { method: "POST", json: input });
+      patchCache((s) => ({ ...s, projects: r.projects.reduce(swap, s.projects) }));
+    } catch (e) {
+      void refetch();
+      throw e;
+    }
+  };
+
   return {
+    placeList,
     create: async (input: { name: string; stage?: Stage; categoryId?: string | null; deadline?: string | null; data?: Partial<ProjectData> }) => {
       const p = await api<Project>(`${P}/projects`, { method: "POST", json: input });
       patchCache((s) => ({ ...s, projects: swap(s.projects, p) }));

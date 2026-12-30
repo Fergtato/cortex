@@ -1,9 +1,11 @@
 import {
   createContext,
+  Fragment,
   useContext,
   useRef,
   useState,
   type DragEvent as ReactDragEvent,
+  type ReactNode,
 } from "react";
 import { Icon } from "@cortex/icons";
 import { isFolder, isSimple, type AnyList, type DbItem, type Folder } from "../types";
@@ -20,6 +22,8 @@ interface DndState {
   draggingFolder: boolean;
   target: { id: string; zone: DropZone } | null;
   begin: (id: string, isFolder: boolean) => void;
+  /** Puts a list in a project, or in none (when it was in none already, nothing happens). */
+  place: (listId: string, projectId: string | null, index?: number) => void;
   hover: (id: string, zone: DropZone) => void;
   clear: (id: string) => void;
   end: () => void;
@@ -48,6 +52,37 @@ export function ListGlyph({ list, size = 14 }: { list: AnyList; size?: number })
   return <Icon name={list.icon || (isSimple(list) ? "list-todo" : "table")} size={size} color={list.iconColor} className="tree-icon" />;
 }
 
+/**
+ * One drag across the whole sidebar: the lists and folders above and the
+ * projects below, so a list can go from one to the other. `onPlace` puts a
+ * list in a project, or in none.
+ */
+export function ListDnd({ onPlace, children }: { onPlace: (listId: string, projectId: string | null, index?: number) => void; children: ReactNode }) {
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [draggingFolder, setDraggingFolder] = useState(false);
+  const [target, setTarget] = useState<{ id: string; zone: DropZone } | null>(null);
+  const dnd: DndState = {
+    draggingId,
+    draggingFolder,
+    target,
+    place: onPlace,
+    // After the browser has taken its picture of the row: changing the page during dragstart can cancel the drag.
+    begin: (id, isF) => {
+      setTimeout(() => {
+        setDraggingId(id);
+        setDraggingFolder(isF);
+      });
+    },
+    hover: (id, zone) => setTarget({ id, zone }),
+    clear: (id) => setTarget((t) => (t?.id === id ? null : t)),
+    end: () => {
+      setDraggingId(null);
+      setTarget(null);
+    },
+  };
+  return <DbDnd.Provider value={dnd}>{children}</DbDnd.Provider>;
+}
+
 export function ListTree({
   store,
   selectedId,
@@ -57,36 +92,32 @@ export function ListTree({
   counts,
   hide,
 }: Props) {
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [draggingFolder, setDraggingFolder] = useState(false);
-  const [target, setTarget] = useState<{ id: string; zone: DropZone } | null>(null);
-
-  const dnd: DndState = {
-    draggingId,
-    draggingFolder,
-    target,
-    begin: (id, isF) => {
-      setDraggingId(id);
-      setDraggingFolder(isF);
-    },
-    hover: (id, zone) => setTarget({ id, zone }),
-    clear: (id) => setTarget((t) => (t?.id === id ? null : t)),
-    end: () => {
-      setDraggingId(null);
-      setTarget(null);
-    },
-  };
-
+  const dnd = useContext(DbDnd)!;
   const items = hide?.size ? store.topLevelDbItems.filter((i) => !hide.has(i.id)) : store.topLevelDbItems;
 
   if (items.length === 0) {
-    return <p className="empty-hint">{hide?.size ? "No other lists." : "No lists yet."}</p>;
+    return (
+      <p
+        className={`empty-hint${dnd.target?.id === "top" ? " is-target" : ""}`}
+        onDragOver={(e) => dnd.draggingId && (e.preventDefault(), dnd.hover("top", "inside"))}
+        onDragLeave={() => dnd.clear("top")}
+        onDrop={(e) => {
+          e.preventDefault();
+          const id = dnd.draggingId;
+          dnd.end();
+          if (!id) return;
+          dnd.place(id, null);
+          store.moveDbItem(id, null, 0);
+        }}
+      >
+        {dnd.draggingId ? "Drop here to take it out of its project." : hide?.size ? "No other lists." : "No lists yet."}
+      </p>
+    );
   }
 
   return (
     <CountsContext.Provider value={counts}>
     <HideContext.Provider value={hide}>
-    <DbDnd.Provider value={dnd}>
       <ul className="db-list">
         {items.map((item) =>
           isFolder(item) ? (
@@ -110,35 +141,114 @@ export function ListTree({
           )
         )}
       </ul>
-    </DbDnd.Provider>
     </HideContext.Provider>
     </CountsContext.Provider>
   );
 }
 
-const NO_DND: DndState = { draggingId: null, draggingFolder: false, target: null, begin: () => {}, hover: () => {}, clear: () => {}, end: () => {} };
+const CLOSED_KEY = "cortex.lists.closedProjects";
+const readClosed = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+};
 
-/** Rows for the given lists (a project's, in the sidebar's Projects section). Not draggable. */
-export function ListRowsFor({ store, ids, selectedId, onOpenDatabase, counts }: { store: Store; ids: string[]; selectedId: string | null; onOpenDatabase: (id: string) => void; counts?: Record<string, number> }) {
-  const lists = ids.map((id) => store.getList(id)).filter((l): l is AnyList => !!l);
+/**
+ * The sidebar's Projects: each project folds like a folder and takes lists
+ * dropped on it. Projects without lists show only while a list is dragged.
+ */
+export function ProjectTree({ store, groups, selectedId, onOpenDatabase, onOpenProject, counts }: { store: Store; groups: ListProject[]; selectedId: string | null; onOpenDatabase: (id: string) => void; onOpenProject: (id: string) => void; counts?: Record<string, number> }) {
+  const dnd = useContext(DbDnd)!;
+  const [closed, setClosed] = useState(() => new Set(readClosed()));
+  const toggle = (id: string, open = closed.has(id)) => {
+    const next = new Set(closed);
+    if (open) next.delete(id);
+    else next.add(id);
+    setClosed(next);
+    try {
+      localStorage.setItem(CLOSED_KEY, JSON.stringify([...next]));
+    } catch {
+      /* storage unavailable: it still folds for this visit */
+    }
+  };
+  const dragging = !!dnd.draggingId && !dnd.draggingFolder;
+  const has = (g: ListProject) => g.listIds.some((id) => store.getList(id));
+  // The rest go last, so the rows above don't move under the pointer.
+  const shown = [...groups.filter(has), ...(dragging ? groups.filter((g) => !has(g)) : [])];
   return (
     <CountsContext.Provider value={counts}>
-      <DbDnd.Provider value={NO_DND}>
-        <ul className="db-list">
-          {lists.map((l) => (
-            <DbRow key={l.id} store={store} db={l} selectedId={selectedId} onOpenDatabase={onOpenDatabase} fixed />
-          ))}
-        </ul>
-      </DbDnd.Provider>
+      <ul className="db-list">
+        {shown.map((g) => {
+          const lists = g.listIds.map((id) => store.getList(id)).filter((l): l is AnyList => !!l);
+          const open = !closed.has(g.id);
+          return (
+            <Fragment key={g.id}>
+              <li
+                className={`db-list-row db-folder-row${dnd.target?.id === g.id ? " drop-inside" : ""}`}
+                aria-expanded={open}
+                onClick={() => toggle(g.id)}
+                onDragOver={(e) => {
+                  if (!dragging) return;
+                  e.preventDefault();
+                  dnd.hover(g.id, "inside");
+                }}
+                onDragLeave={() => dnd.clear(g.id)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const id = dnd.draggingId;
+                  dnd.end();
+                  if (!id || !dragging) return;
+                  dnd.place(id, g.id);
+                  toggle(g.id, true);
+                }}
+              >
+                <span className="tree-toggle db-folder-toggle">{open ? "▼" : "▶"}</span>
+                <span className="tree-icon lists-project-dot" style={{ background: g.colour ? `var(--sel-${g.colour})` : "var(--ink-300)" }} aria-hidden />
+                <span className="db-list-name">{g.name}</span>
+                <span className="tree-actions">
+                  <button
+                    type="button"
+                    className="row-btn row-btn-menu"
+                    title={`Open ${g.name} in Projects`}
+                    aria-label={`Open ${g.name} in Projects`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenProject(g.id);
+                    }}
+                  >
+                    ↗
+                  </button>
+                </span>
+              </li>
+              {open && lists.map((l) => <DbRow key={l.id} store={store} db={l} selectedId={selectedId} onOpenDatabase={onOpenDatabase} inFolder project={g} />)}
+              {open && lists.length === 0 && <li className="db-folder-empty">Empty. Drop a list here.</li>}
+            </Fragment>
+          );
+        })}
+      </ul>
     </CountsContext.Provider>
   );
 }
 
+/** A project as the Lists sidebar needs it (from the `projects.groups` share). */
+export interface ListProject {
+  id: string;
+  name: string;
+  colour: string;
+  listIds: string[];
+}
+
+/** Where a list's "Move to…" can put it: every project (undefined without Projects). */
+export const ListProjects = createContext<ListProject[] | undefined>(undefined);
+
 /** Common before/after drop math for a top-level row. */
-function topLevelDrop(store: Store, targetItem: DbItem, zone: "before" | "after", dragId: string) {
+function topLevelDrop(dnd: DndState, store: Store, targetItem: DbItem, zone: "before" | "after", dragId: string) {
   const items = store.topLevelDbItems;
   let idx = items.findIndex((it) => it.id === targetItem.id);
   if (zone === "after") idx += 1;
+  dnd.place(dragId, null);
   store.moveDbItem(dragId, null, idx);
 }
 
@@ -148,21 +258,36 @@ function DbRow({
   selectedId,
   onOpenDatabase,
   inFolder,
-  fixed,
+  project,
 }: {
   store: Store;
   db: AnyList;
   selectedId: string | null;
   onOpenDatabase: (id: string) => void;
   inFolder?: boolean;
-  /** Can't be dragged (shown under a project). */
-  fixed?: boolean;
+  /** The project it's shown under. */
+  project?: ListProject;
 }) {
   const dnd = useContext(DbDnd)!;
   const dialog = useDialog();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLSpanElement>(null);
   const [renaming, setRenaming] = useState(false);
+  const projects = useContext(ListProjects);
+  // The way to move a list without dragging: phones, keyboards.
+  const moveTo = async () => {
+    const pick = await dialog.choose(`Move "${db.name || "Untitled"}" to`, [
+      ...(project || db.folderId ? [{ label: "Lists", value: "top" }] : []),
+      ...store.folders.filter((f) => project || f.id !== db.folderId).map((f) => ({ label: `Folder: ${f.name}`, value: `f:${f.id}` })),
+      ...(projects ?? []).filter((p) => p.id !== project?.id).map((p) => ({ label: `Project: ${p.name}`, value: `p:${p.id}` })),
+    ]);
+    if (!pick) return;
+    if (pick.startsWith("p:")) return dnd.place(db.id, pick.slice(2));
+    if (project) dnd.place(db.id, null);
+    const folder = pick === "top" ? null : pick.slice(2);
+    store.moveDbItem(db.id, folder, folder ? store.listsInFolder(folder).length : store.topLevelDbItems.length);
+  };
+  const canMove = !!project || !!db.folderId || store.folders.length > 0 || !!projects?.length;
   const count = useContext(CountsContext)?.[db.id];
   const dragging = dnd.draggingId === db.id;
   const zone = dnd.target?.id === db.id ? dnd.target.zone : null;
@@ -170,7 +295,7 @@ function DbRow({
   const showZone = zone === "inside" ? null : zone;
 
   function onDragOver(e: ReactDragEvent) {
-    if (!dnd.draggingId || dnd.draggingId === db.id) return;
+    if (!dnd.draggingId || dnd.draggingId === db.id || (project && dnd.draggingFolder)) return;
     e.preventDefault();
     const rect = e.currentTarget.getBoundingClientRect();
     if (!rect.height) return;
@@ -184,14 +309,20 @@ function DbRow({
     const z = dnd.target?.id === db.id ? dnd.target.zone : null;
     dnd.end();
     if (!dragId || dragId === db.id || z === "inside" || !z) return;
-    if (inFolder && db.folderId) {
+    if (project) {
+      if (dnd.draggingFolder) return;
+      // Its place among the project's other lists, not counting itself.
+      const rest = project.listIds.filter((x) => x !== dragId);
+      dnd.place(dragId, project.id, rest.indexOf(db.id) + (z === "after" ? 1 : 0));
+    } else if (inFolder && db.folderId) {
+      dnd.place(dragId, null);
       // Reorder within the same folder.
       const list = store.listsInFolder(db.folderId);
       let idx = list.findIndex((d) => d.id === db.id);
       if (z === "after") idx += 1;
       store.moveDbItem(dragId, db.folderId, idx);
     } else {
-      topLevelDrop(store, db, z, dragId);
+      topLevelDrop(dnd, store, db, z, dragId);
     }
   }
 
@@ -203,7 +334,7 @@ function DbRow({
         `${dragging ? " tree-dragging" : ""}` +
         `${showZone ? ` drop-${showZone}` : ""}`
       }
-      draggable={!renaming && !fixed}
+      draggable={!renaming}
       onClick={() => {
         if (!renaming) onOpenDatabase(db.id);
       }}
@@ -271,6 +402,20 @@ function DbRow({
                 >
                   Rename
                 </button>
+                {canMove && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="ls-menu__item"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMenuOpen(false);
+                      void moveTo();
+                    }}
+                  >
+                    Move to…
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"
@@ -348,11 +493,12 @@ function FolderRow({
     if (!dragId || dragId === folder.id || !z) return;
     if (z === "inside") {
       if (!allowInside) return;
+      dnd.place(dragId, null);
       store.moveDbItem(dragId, folder.id, store.listsInFolder(folder.id).length);
       setOpen(true);
       return;
     }
-    topLevelDrop(store, folder, z, dragId);
+    topLevelDrop(dnd, store, folder, z, dragId);
   }
 
   const menuItems = [

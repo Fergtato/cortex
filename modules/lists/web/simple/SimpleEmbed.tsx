@@ -1,6 +1,8 @@
+import { useDialog } from "@cortex/core";
+import { Icon } from "hexium";
 import type { ListItem } from "../../shared/types";
 import type { SimpleList } from "../types";
-import { useItemActions, useItems, useSections, useToday } from "./api";
+import { useItemActions, useItems, useSectionActions, useSections, useToday } from "./api";
 import { ItemCheck, ItemMeta, QuickAdd, useLabelMap } from "./parts";
 
 /*
@@ -30,6 +32,8 @@ export function CompactItems({ items, plain, today, listNames }: { items: ListIt
 
 export function SimpleEmbed({ list, limit }: { list: SimpleList; limit?: number }) {
   const today = useToday();
+  const dialog = useDialog();
+  const sectionActions = useSectionActions(list.id);
   const items = useItems({ list: list.id });
   const sections = (useSections(list.id).data ?? []).slice().sort((a, b) => a.position - b.position);
   const open = (items.data ?? []).filter((i) => !i.done);
@@ -38,7 +42,11 @@ export function SimpleEmbed({ list, limit }: { list: SimpleList; limit?: number 
   const groups = [
     { id: "none", name: "", items: flat(null) },
     ...sections.map((s) => ({ id: s.id, name: s.name, items: flat(s.id) })),
-  ].filter((g) => g.items.length);
+  ].filter((g) => g.items.length || (g.id !== "none" && limit === undefined));
+  const addSection = async () => {
+    const name = (await dialog.prompt("New section"))?.trim();
+    if (name) await sectionActions.create({ name: name.slice(0, 200), position: (sections.at(-1)?.position ?? -1) + 1 });
+  };
   let shown = 0;
   const plain = list.layout === "plain";
 
@@ -51,13 +59,19 @@ export function SimpleEmbed({ list, limit }: { list: SimpleList; limit?: number 
         return (
           <div key={g.id} className="ls-embed__group">
             {g.name && <div className="ls-embed__section">{g.name}</div>}
-            <CompactItems items={part} plain={plain} today={today} />
+            {part.length > 0 && <CompactItems items={part} plain={plain} today={today} />}
+            {part.length === 0 && <p className="ls-embed__none">Nothing open. Type /{g.name.split(" ")[0].toLowerCase()} below to add here.</p>}
           </div>
         );
       })}
-      {items.isSuccess && open.length === 0 && <p className="ls-empty ls-empty--small">All done.</p>}
+      {items.isSuccess && open.length === 0 && !sections.length && <p className="ls-empty ls-empty--small">All done.</p>}
       {limit !== undefined && open.length > shown && <p className="ls-hint">{open.length - shown} more</p>}
       <QuickAdd listId={list.id} today={today} />
+      {limit === undefined && (
+        <button type="button" className="ls-embed__addsec" onClick={() => void addSection()}>
+          <Icon name="plus" size={12} /> Add section
+        </button>
+      )}
     </div>
   );
 }

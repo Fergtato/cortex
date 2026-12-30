@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { forUser, newId, rowsWhere, snippetOf, textMatch, trash, type AgendaItem, type AgendaRange, type AppEnv, type CortexServerModule, type SearchHit, type ServerContext } from "@cortex/core/server";
-import { blankProject, COLOURS, REF_KINDS, STAGE_IDS, stageLabel, type Category, type Project, type ProjectData } from "../shared/types";
+import { blankProject, COLOURS, readData, REF_KINDS, STAGE_IDS, stageLabel, type Category, type Project, type ProjectData } from "../shared/types";
 
 /*
  * Projects. A project keeps name, stage, category, deadline and board order
@@ -36,8 +36,7 @@ const dataSchema = z.object({
   description: z.string().max(20_000),
   hero: PICTURE,
   tags: z.array(z.string().trim().toLowerCase().min(1).max(40)).max(40, "Up to 40 tags"),
-  todoListId: ID,
-  shoppingListId: ID,
+  listIds: z.array(z.string().min(1).max(64)).max(100, "Up to 100 lists"),
   boardId: ID,
   pageIds: z.array(z.string().min(1).max(64)).max(100, "Up to 100 pages"),
   refs: z.array(refSchema).max(200, "Up to 200 references"),
@@ -94,8 +93,7 @@ const parse = <V>(text: unknown, fallback: V): V => {
 };
 
 const toProject = (r: any): Project => ({
-  ...blankProject(),
-  ...parse<Partial<ProjectData>>(r.data, {}),
+  ...readData(parse<Partial<ProjectData>>(r.data, {})),
   id: r.id,
   name: r.name,
   stage: r.stage,
@@ -112,7 +110,7 @@ const DATA_KEYS = Object.keys(blankProject()) as (keyof ProjectData)[];
 const COLUMN_KEYS = ["name", "stage", "categoryId", "deadline", "position"] as const;
 
 function clean(d: ProjectData): ProjectData {
-  return { ...d, tags: [...new Set(d.tags)], pageIds: [...new Set(d.pageIds)] };
+  return { ...d, tags: [...new Set(d.tags)], listIds: [...new Set(d.listIds)], pageIds: [...new Set(d.pageIds)] };
 }
 
 function routes(ctx: ServerContext) {
@@ -183,6 +181,34 @@ function routes(ctx: ServerContext) {
     const res = await q(c).updateTable(T.projects).set({ deadline: r.data.dueDate, updated_at: now() }).where("id", "=", c.req.param("id")).executeTakeFirst();
     if (!num(res.numUpdatedRows)) return gone(c);
     return c.json({ ok: true });
+  });
+
+  // Puts a list in a project at a place, or in none. A list is in one project at most.
+  app.post("/place-list", async (c) => {
+    const r = z.object({ listId: z.string().min(1).max(64), projectId: ID.nullable(), index: z.number().int().min(0).max(100).optional() }).safeParse(await body(c));
+    if (!r.success) return bad(c, "Expected { listId, projectId, index }");
+    const { listId, projectId, index } = r.data;
+    const changed = await ctx.db.transaction().execute(async (trx) => {
+      const u = forUser(trx, uid(c));
+      const all = (await u.selectFrom(T.projects).selectAll().execute()).map(toProject);
+      const target = projectId ? all.find((p) => p.id === projectId) : undefined;
+      if (projectId && !target) return null;
+      if (target && !target.listIds.includes(listId) && target.listIds.length >= 100) return "full" as const;
+      const out: string[] = [];
+      for (const p of all) {
+        const next = p.listIds.filter((x) => x !== listId);
+        if (p === target) next.splice(index ?? next.length, 0, listId);
+        if (next.join() === p.listIds.join()) continue;
+        const data = Object.fromEntries(DATA_KEYS.map((k) => [k, k === "listIds" ? next : p[k]]));
+        await u.updateTable(T.projects).set({ data: JSON.stringify(data), updated_at: now() }).where("id", "=", p.id).execute();
+        out.push(p.id);
+      }
+      return out;
+    });
+    if (!changed) return gone(c);
+    if (changed === "full") return bad(c, "Up to 100 lists");
+    const rows = changed.length ? await q(c).selectFrom(T.projects).selectAll().where("id", "in", changed).execute() : [];
+    return c.json({ projects: rows.map(toProject) });
   });
 
   app.delete("/projects/:id", async (c) => {

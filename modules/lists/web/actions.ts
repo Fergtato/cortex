@@ -106,4 +106,14 @@ function useSimpleLists(): SimpleListSummary[] | undefined {
   return useMemo(() => (lists ? lists.filter(isSimple).map((l) => ({ id: l.id, name: l.name || "Untitled list", icon: l.icon ?? "list-todo" })) : undefined), [lists]);
 }
 
-export const LISTS_SHARES: ShareDef[] = [{ id: "lists.simple", useValue: useSimpleLists }];
+/** `lists.all`: every list, simple or advanced (Projects links them). */
+function useAllLists(): SimpleListSummary[] | undefined {
+  const store = useContext(StoreContext);
+  const lists = store?.loaded ? store.lists : null;
+  return useMemo(() => (lists ? lists.map((l) => ({ id: l.id, name: l.name || "Untitled list", icon: l.icon ?? (isSimple(l) ? "list-todo" : "table") })) : undefined), [lists]);
+}
+
+export const LISTS_SHARES: ShareDef[] = [
+  { id: "lists.simple", useValue: useSimpleLists },
+  { id: "lists.all", useValue: useAllLists },
+];

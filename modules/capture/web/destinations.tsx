@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useAction, useShared, type AddItemsInput, type AddItemsResult, type AppendToPageInput, type AppendToPageResult, type ProjectGroup, type SaveLinkInput, type SaveLinkResult, type StartListInput } from "@cortex/core";
+import { useAction, useShared, type AddItemsInput, type AddItemsResult, type AppendToPageInput, type AppendToPageResult, type ProjectGroup, type SaveLinkInput, type SaveLinkResult, type SimpleListSummary, type StartListInput } from "@cortex/core";
 import type { IconName } from "hexium";
 import type { Sent } from "./file";
 import { firstLink, listLines } from "./text";
@@ -61,6 +61,7 @@ export function useDestinations(text: string, pick: Pick): Destination[] {
   const startList = useAction<StartListInput, { listId: string }>("projects.startList");
   const pages = useShared<PageSummary[]>("notes.pages");
   const groups = useShared<ProjectGroup[]>("projects.groups");
+  const simple = useShared<SimpleListSummary[]>("lists.simple");
   const link = firstLink(text);
 
   return useMemo(() => {
@@ -112,15 +113,15 @@ export function useDestinations(text: string, pick: Pick): Destination[] {
             const g = groups.find((x) => x.id === pid)!;
             const opts: PickOption[] = [];
             if (addItems) {
-              if (g.todoListId) opts.push({ value: `l:${g.todoListId}`, label: "To do", icon: "checklist" });
-              else if (startList) opts.push({ value: START, label: "Start a to-do list", icon: "plus" });
-              if (g.shoppingListId) opts.push({ value: `l:${g.shoppingListId}`, label: "Shopping list", icon: "basket" });
+              const mine = g.listIds.map((id) => simple?.find((l) => l.id === id)).filter((l) => !!l);
+              for (const l of mine) opts.push({ value: `l:${l.id}`, label: l.name, icon: "checklist" });
+              if (!mine.length && startList) opts.push({ value: START, label: "Start a to-do list", icon: "plus" });
             }
             if (append) for (const id of g.pageIds) opts.push({ value: `p:${id}`, label: titleOf(id), icon: "note" });
             const where = await pick(g.name, opts);
             if (!where) continue; // back to the projects
             if (where === START) {
-              const { listId } = await startList!({ projectId: g.id, kind: "todo" });
+              const { listId } = await startList!({ projectId: g.id });
               return toList(t, listId);
             }
             return where.startsWith("l:") ? toList(t, where.slice(2)) : toPage(t, where.slice(2));
@@ -141,5 +142,5 @@ export function useDestinations(text: string, pick: Pick): Destination[] {
       });
     }
     return out;
-  }, [addItems, append, saveLink, startList, pages, groups, link?.url, link?.rest, pick]);
+  }, [addItems, append, saveLink, startList, pages, groups, simple, link?.url, link?.rest, pick]);
 }

@@ -633,15 +633,19 @@ its last commit if you need to look something up.
   its lists, pages and board in one JSON `data` column, zod-validated whole;
   a PATCH merges, then validates) and `projects_categories` (a `--sel-*`
   colour). Deleting a category keeps its projects, uncategorised, and trashes
-  both so Undo restores the links. A project's to-do and shopping lists are
-  Lists simple lists, its pages Notes pages and its board a Canvas board:
+  both so Undo restores the links. A project's lists
+  (`listIds`, any number, simple or advanced) are Lists', its pages Notes pages and its board a Canvas board:
   Projects stores only their ids and makes, deletes and shows them through
   `lists.create`/`lists.remove`, `notes.createPage`/`notes.removePage`,
   `canvas.create`/`canvas.remove`, the `lists.list`, `canvas.thumb` and
   `bookmarks.card` embeds and the `notes.pages`, `canvas.boards` and
-  `bookmarks.items` shares. It never imports those apps. It shares
-  `projects.groups`; Lists, Notes and Canvas read it with core's
-  `useProjectGroups` (`linked.tsx`) to draw a Projects section in their
+  `bookmarks.items` shares. It never imports those apps. A list is in one project at
+  most: `POST /place-list` moves it (the `projects.placeList` action, used by
+  Lists' sidebar drags and "Move to…"). `readData` folds the older
+  `todoListId` / `shoppingListId` fields into `listIds`. It shares
+  `projects.groups`; Notes and Canvas read it with core's
+  `useProjectGroups` (`linked.tsx`), and Lists with its own folding
+  `ProjectTree`, to draw a Projects section in their
   sidebars and leave those items out of the main tree, so without Projects
   everything is where it was. References: links, pictures (uploads or https)
   and videos (YouTube thumbnails from i.ytimg.com), plus attached bookmarks;

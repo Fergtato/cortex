@@ -231,10 +231,17 @@ export interface SaveLinkResult {
   open: () => void;
 }
 
-/** `projects.startList`: make a project's to-do or shopping list (a Lists simple list) and link it. */
+/** `projects.startList`: make a list in a project (a Lists simple list named after it, or `name`). */
 export interface StartListInput {
   projectId: string;
-  kind: "todo" | "shopping";
+  name?: string;
+}
+
+/** `projects.placeList`: put a list in a project (`index` from the top, else last), or in none. */
+export interface PlaceListInput {
+  listId: string;
+  projectId: string | null;
+  index?: number;
 }
 
 /** One result from global search (Ctrl+K), from a module's `search` hook. */

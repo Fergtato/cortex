@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { PageFrame, pickImage, storeImageFile, StoredImg, useAction, useDialog, useEmbed, useRouter, useShared } from "@cortex/core";
+import { PageFrame, pickImage, storeImageFile, StoredImg, useAction, useDialog, useEmbed, useRouter, useShared, type SimpleListSummary } from "@cortex/core";
 import { Button, DateField, EmptyState, Icon, Menu, MenuItem, MenuSeparator } from "hexium";
 import { type Project } from "../shared/types";
 import { BASE, longDate, useProjectActions, useProjects, type ProjectPatch } from "./data";
@@ -51,7 +51,7 @@ export function ProjectPage({ id }: { id: string }) {
     );
 
   const save = (patch: ProjectPatch) => act.update(p.id, patch).catch((e) => dialog.confirm(e instanceof Error && e.message ? e.message : "That change didn't save.", { confirmLabel: "OK" }));
-  const linked = [p.todoListId, p.shoppingListId].filter(Boolean).length + p.pageIds.length + (p.boardId ? 1 : 0);
+  const linked = p.listIds.length + p.pageIds.length + (p.boardId ? 1 : 0);
 
   const remove = async () => {
     let also = false;
@@ -64,7 +64,7 @@ export function ProjectPage({ id }: { id: string }) {
       also = choice === "all";
     } else if (!(await dialog.confirm(`Delete ${p.name}?`, { confirmLabel: "Delete", danger: true }))) return;
     if (also) {
-      for (const lid of [p.todoListId, p.shoppingListId].filter(Boolean)) await removeList?.({ id: lid }).catch(() => {});
+      for (const lid of p.listIds) await removeList?.({ id: lid }).catch(() => {});
       for (const pid of p.pageIds) await removePage?.({ id: pid }).catch(() => {});
       if (p.boardId) await removeBoard?.({ id: p.boardId }).catch(() => {});
     }
@@ -236,8 +236,7 @@ function Overview({ project: p, save }: { project: Project; save: (patch: Projec
         <Description value={p.description} onSave={(description) => void save({ description })} />
       </section>
       <div className="pj-overview__lists">
-        <ListSlot project={p} field="todoListId" title="To do" start="Start a to-do list" icon="list-todo" save={save} />
-        <ListSlot project={p} field="shoppingListId" title="Shopping list" start="Start a shopping list" icon="shopping-cart" save={save} />
+        <ProjectLists project={p} />
       </div>
     </div>
   );
@@ -267,48 +266,121 @@ function Description({ value, onSave }: { value: string; onSave: (v: string) => 
   );
 }
 
-/** The to-do or shopping list: a Lists list shown in place, or a button that makes one. */
-function ListSlot({ project: p, field, title, start, icon, save }: { project: Project; field: "todoListId" | "shoppingListId"; title: string; start: string; icon: string; save: (patch: ProjectPatch) => unknown }) {
+/** The project's lists: each a Lists list shown in place, folded away with its name. */
+function ProjectLists({ project: p }: { project: Project }) {
   const embed = useEmbed("lists.list");
+  const lists = useShared<SimpleListSummary[]>("lists.all");
   const startList = useStartList();
+  const { placeList } = useProjectActions();
+  const { projects } = useProjects();
+  const dialog = useDialog();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const id = p[field];
+  const [closed, setClosed] = useClosedLists();
   if (!embed || !startList)
     return (
       <section className="pj-section">
-        <h2 className="pj-section__head">{title}</h2>
-        <p className="pj-muted">Turn on the Lists app to keep a {title.toLowerCase()} here.</p>
+        <h2 className="pj-section__head">Lists</h2>
+        <p className="pj-muted">Turn on the Lists app to keep lists here.</p>
       </section>
     );
-  const make = async () => {
+  const attempt = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError("");
     try {
-      await startList(p, field === "todoListId" ? "todo" : "shopping", icon);
+      await fn();
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "The list wasn't made.");
+      setError(e instanceof Error && e.message ? e.message : "That didn't save.");
     } finally {
       setBusy(false);
     }
   };
+  const add = async () => {
+    const name = (await dialog.prompt("New list", p.listIds.length ? "" : "To do"))?.trim();
+    if (name) await attempt(() => startList(p, name));
+  };
+  const link = async () => {
+    const taken = new Set(projects.flatMap((x) => x.listIds));
+    const free = (lists ?? []).filter((l) => !taken.has(l.id)).sort((a, b) => a.name.localeCompare(b.name));
+    if (!free.length) return void dialog.confirm("Every list is already in a project. Make a new list instead.", { confirmLabel: "OK" });
+    const pick = await dialog.choose("Link a list", free.map((l) => ({ label: l.name, value: l.id })));
+    if (pick) await attempt(() => placeList({ listId: pick, projectId: p.id }));
+  };
+  const nameOf = new Map((lists ?? []).map((l) => [l.id, l.name]));
+  // A list deleted in Lists stays out of sight; Undo there brings it back here.
+  const shown = lists ? p.listIds.filter((id) => nameOf.has(id)) : [];
   return (
     <section className="pj-section">
-      <h2 className="pj-section__head">{title}</h2>
-      {id ? (
-        <div className="pj-embed">
-          <embed.Component attrs={{ dbId: id, viewId: null }} update={(patch) => typeof patch.dbId === "string" && void save({ [field]: patch.dbId })} remove={() => void save({ [field]: "" })} />
-        </div>
-      ) : (
-        <div className="pj-start">
-          <Button size="sm" icon="plus" disabled={busy} onClick={() => void make()}>
-            {start}
+      <div className="pj-section__bar">
+        <h2 className="pj-section__head">Lists</h2>
+        <span className="pj-section__actions">
+          <Button size="sm" variant="ghost" icon="link" onClick={() => void link()} disabled={!lists || busy}>
+            Link a list
           </Button>
-          {error && <span className="pj-error">{error}</span>}
-        </div>
-      )}
+          <Button size="sm" icon="plus" onClick={() => void add()} disabled={busy}>
+            New list
+          </Button>
+        </span>
+      </div>
+      {error && <span className="pj-error">{error}</span>}
+      {lists && shown.length === 0 && <p className="pj-muted">No lists yet. A list made here also lives in Lists, under this project.</p>}
+      {shown.map((id, i) => {
+        const open = !closed.has(id);
+        const name = nameOf.get(id)!;
+        return (
+          <div key={id} className="pj-list">
+            <div className="pj-list__head">
+              <button type="button" className="pj-list__toggle" aria-expanded={open} onClick={() => setClosed(id, open)}>
+                <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />
+                <span>{name}</span>
+              </button>
+              {i > 0 && <Button size="sm" variant="ghost" icon="arrow-up" aria-label={`Move ${name} up`} title="Move up" onClick={() => void attempt(() => placeList({ listId: id, projectId: p.id, index: p.listIds.indexOf(shown[i - 1]) }))} />}
+              <Button size="sm" variant="ghost" icon="x" aria-label={`Unlink ${name}`} title="Unlink (keeps the list)" onClick={() => void attempt(() => placeList({ listId: id, projectId: null }))} />
+            </div>
+            {open && (
+              <div className="pj-embed">
+                <embed.Component
+                  attrs={{ dbId: id, viewId: null }}
+                  update={(patch) => typeof patch.dbId === "string" && patch.dbId !== id && void attempt(async () => {
+                    await placeList({ listId: patch.dbId as string, projectId: p.id, index: p.listIds.indexOf(id) });
+                    await placeList({ listId: id, projectId: null });
+                  })}
+                  remove={() => void attempt(() => placeList({ listId: id, projectId: null }))}
+                />
+              </div>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
+}
+
+const CLOSED_KEY = "cortex.projects.closedLists";
+
+/** Lists folded away on project pages, remembered on this device. */
+function useClosedLists(): [ReadonlySet<string>, (id: string, closed: boolean) => void] {
+  const [ids, setIds] = useState<ReadonlySet<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "[]") as string[]);
+    } catch {
+      return new Set();
+    }
+  });
+  return [
+    ids,
+    (id, closed) => {
+      const next = new Set(ids);
+      if (closed) next.add(id);
+      else next.delete(id);
+      setIds(next);
+      try {
+        localStorage.setItem(CLOSED_KEY, JSON.stringify([...next].slice(-300)));
+      } catch {
+        /* storage unavailable: it still folds for this visit */
+      }
+    },
+  ];
 }
 
 /* ---------------------------------------------------------------- notes and board */

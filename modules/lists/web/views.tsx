@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon as CatalogueIcon } from "@cortex/icons";
-import { api, PageFrame, ProjectGroupHead, useDialog, useProjectGroups, useRouter, type ModuleViewProps } from "@cortex/core";
+import { api, PageFrame, useAction, useDialog, useRouter, useShared, type ModuleViewProps, type PlaceListInput, type ProjectGroup } from "@cortex/core";
 import { Button, Icon, Sidebar } from "hexium";
 import "./advanced.css";
 import "./lists.css";
@@ -10,7 +10,7 @@ import { BASE, buildRouteTable, parsePath, siblingSlugs, type Selection } from "
 import { TEMPLATES } from "../shared/templates";
 import { SMART_VIEWS, type Label, type SmartView } from "../shared/types";
 import { importFromCSV, importFromJSON } from "./lib/importDB";
-import { ListRowsFor, ListTree } from "./components/ListTree";
+import { ListDnd, ListProjects, ListTree, ProjectTree } from "./components/ListTree";
 import { ListActions, ListTitle } from "./components/ListChrome";
 import { DatabaseBlock } from "./components/database/DatabaseBlock";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -209,7 +209,13 @@ export function ListsSidebar({ subpath }: ModuleViewProps) {
   const labelActions = useLabelActions();
   const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
   const newList = useNewList();
-  const projects = useProjectGroups("listIds", (id) => !!store.getList(id));
+  const groups = useShared<ProjectGroup[]>("projects.groups");
+  const inProject = useMemo(() => new Set((groups ?? []).flatMap((g) => g.listIds)), [groups]);
+  const placeList = useAction<PlaceListInput, void>("projects.placeList");
+  const place = (listId: string, projectId: string | null, index?: number) => {
+    if (!placeList || (projectId === null && !inProject.has(listId))) return;
+    placeList({ listId, projectId, index }).catch((e) => void dialog.confirm(e instanceof Error && e.message ? e.message : "The list wasn't moved.", { confirmLabel: "OK" }));
+  };
   const openList = (id: string) => navigate(BASE + (table.pathOf.get(id) ?? ""));
 
   const viewCount = (v: SmartView) => (v === "today" ? counts?.today : v === "upcoming" ? counts?.upcoming : v === "priority" ? counts?.priority : undefined);
@@ -226,6 +232,8 @@ export function ListsSidebar({ subpath }: ModuleViewProps) {
       }
     >
       {newList.input}
+      <ListProjects.Provider value={groups}>
+      <ListDnd onPlace={place}>
       <ul className="cx-side__list">
         {SMART_VIEWS.map((v) => {
           const n = viewCount(v.id);
@@ -258,21 +266,18 @@ export function ListsSidebar({ subpath }: ModuleViewProps) {
           renamingId={renamingFolderId}
           onRenameEnd={() => setRenamingFolderId(null)}
           counts={counts?.lists}
-          hide={projects.hidden}
+          hide={inProject}
         />
       )}
 
-      {store.loaded && projects.groups.length > 0 && (
+      {store.loaded && !!groups?.length && (
         <>
           <SectionHead label="Projects" />
-          {projects.groups.map((g) => (
-            <div key={g.id}>
-              <ProjectGroupHead group={g} />
-              <ListRowsFor store={store} ids={g.ids} selectedId={sel?.kind === "list" ? sel.id : null} onOpenDatabase={openList} counts={counts?.lists} />
-            </div>
-          ))}
+          <ProjectTree store={store} groups={groups} selectedId={sel?.kind === "list" ? sel.id : null} onOpenDatabase={openList} onOpenProject={(id) => navigate(`/projects/p/${id}`)} counts={counts?.lists} />
         </>
       )}
+      </ListDnd>
+      </ListProjects.Provider>
 
       <SectionHead label="Labels">
         <Button

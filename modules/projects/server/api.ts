@@ -39,8 +39,7 @@ function projectOut(p: Project, cats: Category[], full = false) {
     ...base,
     description: p.description,
     references: p.refs.map(refOut),
-    todoList: p.todoListId ? { id: p.todoListId, url: `/lists/l/${p.todoListId}` } : null,
-    shoppingList: p.shoppingListId ? { id: p.shoppingListId, url: `/lists/l/${p.shoppingListId}` } : null,
+    lists: p.listIds.map((id) => ({ id, url: `/lists/l/${id}` })),
     pages: p.pageIds.map((id) => ({ id, url: `/notes/id/${id}` })),
     board: p.boardId ? { id: p.boardId, url: `/canvas/b/${p.boardId}` } : null,
     createdAt: p.createdAt,
@@ -100,7 +99,7 @@ export const projectsApi: ApiOperation[] = [
     method: "GET",
     path: "/projects/{id}",
     title: "Read a project",
-    description: "A project with its description, references, and links to its to-do and shopping lists, pages and board.",
+    description: "A project with its description, references, and links to its lists, pages and board.",
     input: z.object({ id: ID }),
     async run(i, call) {
       const { p, cats } = await mustProject(call, i.id);
