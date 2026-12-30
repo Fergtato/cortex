@@ -60,10 +60,10 @@
   .td-add { flex-wrap: wrap; row-gap: 0; }
   .td-add__field { order: 1; flex: 1 1 0; }
   .td-add__go { order: 2; width: 44px; flex: none; padding: 0; justify-content: center; }
-  .td-add__list { order: 3; flex: 1 0 100%; max-width: calc(100% + var(--space-2)); justify-content: flex-start; height: 36px; margin-left: calc(var(--space-2) * -1); font-size: 15px; position: relative; }
+  .td-add__list { order: 3; flex: 1 0 100%; max-width: calc(100% + var(--space-2)); justify-content: flex-start; height: 36px; margin-left: calc(var(--space-2) * -1); font-size: 16px; position: relative; }
   .td-add__list::before { content: ""; position: absolute; inset: -4px 0; }
   .td-capture { min-height: 44px; font-size: 16px; }
-  .td-status { font-size: 15px; }
+  .td-status { font-size: 16px; }
   .td-row { grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: var(--space-3); min-height: 56px; }
   .td-row--skel { grid-template-columns: 28px minmax(0, 1fr); }
   .td-row .cx-check__box { width: 22px; height: 22px; border-radius: 6px; }
@@ -77,7 +77,11 @@
   .td-row__when { font-size: 14px; }
   .td-row__end { flex-direction: column; align-items: flex-end; gap: 4px; }
   /* "Tomorrow" draws small and answers across 44pt. */
-  .td-row__later.cx-btn { position: relative; height: 30px; min-height: 30px; padding: 0 10px; font-size: 12px; }
+  .td-row__later.cx-btn { position: relative; height: 30px; min-height: 30px; padding: 0 10px; font-size: 13px; }
   .td-row__later.cx-btn::before { content: ""; position: absolute; inset: -7px -4px; }
-  .td-section__head { font-size: 12px; }
+  .td-section__head { font-size: 13px; }
+}
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
 }

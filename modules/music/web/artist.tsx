@@ -38,6 +38,7 @@ function LidarrDiscography({ albums, covers, deezer, rowId, onManage }: { albums
         </h2>
         <div className="mu-inline">
           <Segmented
+            fold="always"
             size="sm"
             value={kind}
             onChange={setKind}

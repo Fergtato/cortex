@@ -767,6 +767,19 @@ button.hl-tag:hover { color: var(--ink-100); border-color: var(--ink-300); }
 @media (max-width: 639px) {
   :where(.hl-card__more), :where(.hl-dose__btn) { position: relative; }
   .hl-card__more::before, .hl-dose__btn::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
-  .hl-calcard__macros, .hl-calcard__sub, .hl-weekdot__l, .hl-heat__days span { font-size: 12px; }
-  .hl-small { font-size: 15px; }
+  .hl-calcard__macros, .hl-calcard__sub, .hl-weekdot__l, .hl-heat__days span { font-size: 13px; }
+  .hl-small { font-size: 16px; }
+}
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
+  .hl-hint, .hl-count, .hl-credit, .hl-section-head__meta, .hl-select--sm select, .hl-num__suffix, .hl-weekdays button, .hl-chip, .hl-chip__n, .hl-tag,
+  .hl-wcard__meta, .hl-block__n, .hl-mini-log button > span:nth-child(2), .hl-ed__bkind, .hl-ed__setn, .hl-ed__addbtns button span,
+  .hl-picker__name > span, .hl-excard__meta, .hl-excard__mine, .hl-setpill, .hl-logmonth__title .hl-muted, .hl-logrow__main > span, .hl-logrow__figs,
+  .hl-sets td, .hl-feel button, .hl-habit__stat .hl-muted, .hl-habit__count .hl-muted, .hl-table th, .hl-table .is-num, .hl-card__more,
+  .hl-todayw__text > span, .hl-dose__time, .hl-dose__name .hl-muted, .hl-dose__btn, .hl-medcard__text > span, .hl-appt__text > span, .hl-datetile__m,
+  .hl-doc__text > span, .hl-doc__links, .hl-record__text > span, .hl-record__files, .hl-foodsum__sub, .hl-macro__val, .hl-meal__head > .hl-muted,
+  .hl-meal__macros, .hl-meal__kcal, .hl-weeklist button > span:last-child, .hl-foodpick__name > span, .hl-foodpick__kcal, .hl-timer__phase,
+  .hl-timer__sub, .hl-timer__total, .hl-setting__text .hl-muted, .hl-play__where, .hl-play__ringsub, .hl-play__next .hl-muted, .hl-play__wake { font-size: 13px; }
+  .hl-weeklist button { align-items: center; min-height: 44px; font-size: 16px; }
 }

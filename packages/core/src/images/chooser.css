@@ -77,10 +77,10 @@
 .img-pick__filters > * { min-width: 0; width: 100%; }
 
 @media (max-width: 639px) {
-  .img-pick__tab { height: 44px; font-size: 15px; }
+  .img-pick__tab { height: 44px; font-size: 16px; }
   .img-pick__remove { width: 44px; height: 44px; }
   .img-pick__input, .img-pick__go { height: 44px; font-size: 16px; }
-  .img-pick__hint, .img-pick__empty, .img-pick__error, .img-pick__more { font-size: 15px; }
+  .img-pick__hint, .img-pick__empty, .img-pick__error, .img-pick__more { font-size: 16px; }
   .img-pick__more { height: 44px; }
-  .img-pick__credit { font-size: 12px; }
+  .img-pick__credit { font-size: 13px; }
 }

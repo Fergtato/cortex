@@ -198,7 +198,7 @@ export function DiscoverPage() {
         <div className="wl-shelfbar wl-dsc__bar">
           <Segmented
             size="sm"
-            aria-label="Type"
+            fold="always" aria-label="Type"
             options={[
               { value: "movie", label: "Movies" },
               { value: "tv", label: "TV" },
@@ -209,7 +209,7 @@ export function DiscoverPage() {
           />
           <Segmented
             size="sm"
-            aria-label="Source"
+            fold="always" aria-label="Source"
             options={[
               { value: "popular", label: "Popular" },
               { value: "rating", label: "Top rated" },

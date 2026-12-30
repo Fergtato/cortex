@@ -96,7 +96,7 @@ function Detail({ d }: { d: MediaDetails }) {
             <div className="wl-actions">
               <Segmented
                 className="wl-status"
-                aria-label="Status"
+                fold="always" aria-label="Status"
                 options={[
                   { value: "none", label: "Not tracked" },
                   { value: "watchlist", label: STATUS_LABELS.watchlist },

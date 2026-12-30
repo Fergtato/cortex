@@ -91,7 +91,7 @@ export function KeywordPage({ id }: { id: number }) {
       <div className="wl-shelfbar">
         <Segmented
           size="sm"
-          aria-label="Type"
+          fold="always" aria-label="Type"
           options={[
             { value: "movie", label: "Movies" },
             { value: "tv", label: "TV" },
@@ -99,7 +99,7 @@ export function KeywordPage({ id }: { id: number }) {
           value={type}
           onChange={setType}
         />
-        <Segmented size="sm" aria-label="Sort" options={KEYWORD_SORTS} value={sort} onChange={setSort} />
+        <Segmented size="sm" fold="always" aria-label="Sort" options={KEYWORD_SORTS} value={sort} onChange={setSort} />
         <span className="wl-shelfbar__end">
           <GridSizePref />
         </span>

@@ -342,6 +342,11 @@
   .pj-select, .pj-tab { min-height: 44px; }
   :where(.pj-track__step), :where(.pj-tag button) { position: relative; }
   .pj-track__step::before, .pj-tag button::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
-  .pj-section__head, .pj-due, .pj-tag, .pj-track__label, .pj-track--compact .pj-track__label, .pj-track__name { font-size: 12px; }
-  .pj-card__name { font-size: 15px; }
+  .pj-section__head, .pj-due, .pj-tag, .pj-track__label, .pj-track--compact .pj-track__label, .pj-track__name { font-size: 13px; }
+  .pj-card__name { font-size: 16px; }
+}
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
+  .pj-cat, .pj-chip, .pj-table__tags, .pj-col__name, .pj-col__empty, .pj-tab__count, .pj-refcard__host { font-size: 13px; }
 }

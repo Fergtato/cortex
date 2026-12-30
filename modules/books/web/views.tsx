@@ -277,7 +277,7 @@ function LibraryPage() {
       actions={
         <Segmented
           size="sm"
-          aria-label="Sort"
+          fold="always" aria-label="Sort"
           value={sort}
           onChange={(v) => setSort(v as typeof sort)}
           options={[

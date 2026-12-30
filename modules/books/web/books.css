@@ -197,5 +197,10 @@
   .bk-inset__take:hover { color: var(--ink-100); }
 }
 @media (max-width: 639px) {
-  .bk-inset__take { min-height: 44px; font-size: 15px; }
+  .bk-inset__take { min-height: 44px; font-size: 16px; }
+}
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
+  .bk-credit, .bk-cover__blank, .bk-subject { font-size: 13px; }
 }

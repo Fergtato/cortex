@@ -177,7 +177,7 @@ function Filmography({ credits }: { credits: PersonCredit[] }) {
         <h2 className="cx-label">Acting · {rows.length}</h2>
         <Segmented
           size="sm"
-          aria-label="Credit type"
+          fold="always" aria-label="Credit type"
           options={[
             { value: "all", label: "All" },
             { value: "movie", label: "Movies" },

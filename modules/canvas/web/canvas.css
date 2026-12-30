@@ -416,5 +416,12 @@
 @media (max-width: 639px) {
   :where(.cv-iconbtn), :where(.cv-title), :where(.cv-zoombar__pct) { position: relative; }
   .cv-iconbtn::before, .cv-title::before, .cv-zoombar__pct::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
-  .cv-status { font-size: 12px; }
+  .cv-status { font-size: 13px; }
+}
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
+  .cv-small, .cv-error, .cv-select, .cv-media__empty, .cv-media__bar, .cv-link__desc, .cv-link__host, .cv-mermaid__error, .cv-zoombar__pct,
+  .cv-row__label, .cv-seg__btn, .cv-action, .cv-defaults__note, .cv-num, .cv-mmd-code, .cv-w__title, .cv-topmenu__kbd, .cv-topmenu__group,
+  .cv-topmenu__note { font-size: 13px; }
 }

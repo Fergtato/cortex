@@ -51,7 +51,7 @@
   }
   .gs__results { overscroll-behavior: contain; }
   .gs__row { min-height: 50px; font-size: 17px; }
-  .gs__snippet { font-size: 15px; }
+  .gs__snippet { font-size: 16px; }
 }
 .gs__cancel { display: none; }
 @media (max-width: 639px) {

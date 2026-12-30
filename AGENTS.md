@@ -84,7 +84,7 @@ its last commit if you need to look something up.
   `data-phone` on `<html>`; components read `usePhone()` (`hexium`).
   `phone.css` holds the phone tokens (body 17px, page title 34px, controls
   44px; Dynamic Type through `-apple-system-body`) and the floors: running
-  text 15px, labels 12px, fields 16px (iOS zooms below that), tap targets
+  text 15px (aim for 16), labels 13px, fields 16px (iOS zooms below that), tap targets
   44pt. A control drawn smaller gets an invisible `::before` hit area that
   reaches 44pt. Exempt: Calendar week/day grids, advanced-list cells, the
   Canvas editor, Notes editor internals, the advanced Flows editor, links in
@@ -118,7 +118,10 @@ its last commit if you need to look something up.
     back (Hexium's `attachSwipeBack`); anything that uses horizontal swipes or
     pinches itself sets `data-own-swipe` / `data-own-pinch` (the Canvas
     stage does). The router keeps a history index for `canGoBack`.
-  - **Checking.** `npm run phone:seed` fills a test account, `npm run
+  - **Tabs and filters.** A `Segmented` with four or more options, or with
+    counts, takes `fold="always"`: a dropdown on phones.
+  - **Checking.** Needs a server with `WEB_DIST` set (restart it after each web
+    build). `npm run phone:seed` fills a test account, `npm run
     phone:audit` (`--large-text`, `--desktop`) screenshots every app at
     393×852 and lists overflow, small text, fields and targets, and
     hover-only controls. Never point either at real data.

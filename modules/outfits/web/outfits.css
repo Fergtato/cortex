@@ -311,3 +311,8 @@
   .of-colour::before, .of-iconbtn::before, .of-inline::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }
   .of-sort { min-height: 44px; }
 }
+
+/* Phones: no label under 13px. */
+@media (max-width: 639px) {
+  .of-day__add { min-height: 44px; }
+}
